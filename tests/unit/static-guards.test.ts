@@ -103,4 +103,31 @@ describe('repository static zero-regression invariants', () => {
       expect(css).not.toMatch(/\.entry-mist-veil\s*\{[^}]*backdrop-filter/);
     }
   });
+
+  it('enforces WebGL2 shader edge-case invariants across sanctuary', () => {
+    const materialsPath = path.join(SRC_DIR, 'packages/sanctuary/lib/craft/materials.ts');
+    const materialsTxt = fs.readFileSync(materialsPath, 'utf8');
+    expect(materialsTxt).not.toContain('pow((vDir.y');
+
+    const goldenHallPath = path.join(
+      SRC_DIR,
+      'packages/sanctuary/lib/acts34/summit-golden-hall.ts',
+    );
+    const goldenHallTxt = fs.readFileSync(goldenHallPath, 'utf8');
+    expect(goldenHallTxt).toContain('#include <tonemapping_fragment>');
+    expect(goldenHallTxt).not.toContain("replace('#include <fog_fragment>'");
+
+    const zixiaoAssetsPath = path.join(
+      SRC_DIR,
+      'packages/sanctuary/lib/act2-zixiao/zixiao-blender-assets.ts',
+    );
+    const zixiaoAssetsTxt = fs.readFileSync(zixiaoAssetsPath, 'utf8');
+    expect(zixiaoAssetsTxt).toContain('#include <tonemapping_fragment>');
+    expect(zixiaoAssetsTxt).not.toContain("replace('#include <fog_fragment>'");
+
+    const ipShadersPath = path.join(SRC_DIR, 'packages/sanctuary/lib/ip-apparitions/ip-shaders.ts');
+    const ipShadersTxt = fs.readFileSync(ipShadersPath, 'utf8');
+    expect(ipShadersTxt).toContain('vec3 _fPosSync = position;');
+    expect(ipShadersTxt).toContain('transformed = _fPosSync;');
+  });
 });

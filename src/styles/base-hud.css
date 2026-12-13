@@ -578,6 +578,8 @@ body.inspecting .brand-tag::before {
   45% { transform: scaleY(1); opacity: 1; }
   100% { transform: scaleY(0.15) translateY(10px); opacity: 0; }
 }
+#replayIntroBtn[hidden],
+#insExplodeBtn[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .sound-bars i,
   .scroll-cue-line { animation: none !important; }

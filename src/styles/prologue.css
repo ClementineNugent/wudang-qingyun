@@ -375,7 +375,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 @media (max-width: 640px) {
   /* Make the 3D replay action reachable on phones too. */
   body:not(.locked) .top-actions { gap: 13px; }
-  body:not(.locked):not(.in-epilogue) #replayIntroBtn:not([style*="display:none"]) { display: inline-flex !important; }
+  body:not(.locked):not(.in-epilogue) #replayIntroBtn:not([hidden]):not([style*="display:none"]) { display: inline-flex !important; }
   body:not(.locked) #replayIntroBtn { font-size: 0; letter-spacing: 0; }
   body:not(.locked) #replayIntroBtn::before { content: "重播"; font-size: 12px; }
   body:not(.locked) .hair-btn { font-size: 11px; letter-spacing: .02em; min-height: 36px; }
