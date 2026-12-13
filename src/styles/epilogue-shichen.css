@@ -867,6 +867,7 @@ body.lightbox-open {
   letter-spacing: 2.2px;
   padding: 4px 0;
   cursor: pointer;
+  touch-action: manipulation;
   transition: color 0.3s ease, border-color 0.3s ease;
 }
 .epi-link-btn:hover {
@@ -917,6 +918,8 @@ body.lightbox-open {
   font-size: clamp(13px, 1.2vw, 15px);
   letter-spacing: 3px;
   color: rgba(246, 241, 231, 0.76);
+  text-wrap: balance;
+  max-width: 38ch;
   margin-bottom: clamp(32px, 5vh, 52px);
 }
 .epi-poem-actions {
@@ -937,6 +940,7 @@ body.lightbox-open {
   letter-spacing: 3px;
   padding: 8px 2px 9px;
   cursor: pointer;
+  touch-action: manipulation;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -1131,6 +1135,18 @@ body.lightbox-open {
   inset: 0;
   transform-style: preserve-3d;
   pointer-events: none;
+}
+.wcat-row:empty::after {
+  content: "正在展卷三十四幅武当实拍长卷……";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: rgba(212, 175, 106, 0.72);
+  background: radial-gradient(ellipse 48% 42% at 50% 50%, rgba(212, 175, 106, 0.06) 0%, transparent 72%);
 }
 .wcat-card {
   position: absolute;
@@ -1670,6 +1686,7 @@ body.lightbox-open {
   color: var(--epi-ink-70);
   text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
   transition: color 0.25s ease;
 }
 .epi-fin a:hover,
@@ -1833,7 +1850,20 @@ body.lightbox-open {
   .sh-memory { display: none; }
 }
 @media (max-width: 640px), (pointer: coarse) {
-  .epi-link-btn, .wcat-ch-btn, .sh-quick-btn, .epi-lb-nav button { min-height: 36px; display: inline-flex; align-items: center; }
+  .epi-link-btn,
+  .epi-hair-action,
+  .epi-fin-btn,
+  .wcat-ch-btn,
+  .sh-quick-btn,
+  .epi-lb-nav button,
+  .hair-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .epi-fin-btn {
+    padding: 10px 4px;
+  }
 }
 @media (max-width: 640px) {
   .sh-quick-row { gap: 8px; padding: 2px 14px; flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - 24px); }
@@ -1887,12 +1917,12 @@ body.lightbox-open {
   .alt-ruler { right: calc(6px + env(safe-area-inset-right, 0px)); padding: 8px 2px 8px 4px; gap: 8px; }
   .alt-num { font-size: 10.5px; letter-spacing: 1.2px; }
   .alt-place { font-size: 9.5px; letter-spacing: 1px; }
-  .alt-track { gap: 10px; padding-right: 10px; }
+  .alt-track { gap: 2px; padding-right: 10px; }
   .alt-stop {
     font-size: 0;
     letter-spacing: 0;
-    width: 34px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     opacity: 1 !important;
     transform: none !important;

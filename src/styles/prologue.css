@@ -429,9 +429,11 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 .wdi-root {
   z-index: 55;
   background: transparent;
-  outline: none;
   touch-action: none;
   pointer-events: auto;
+}
+.wdi-root:focus:not(:focus-visible) {
+  outline: none;
 }
 .wdi-root::before {
   content: "";
@@ -522,10 +524,16 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 .wdi-bottom {
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.wdi-root.is-quiet .wdi-top { opacity: 0.34; }
-.wdi-root.is-quiet .wdi-bottom { opacity: 0.22; transform: translateY(6px); }
+.wdi-root.is-quiet .wdi-top { opacity: 0.42; }
+.wdi-root.is-quiet .wdi-bottom { opacity: 0.34; transform: translateY(4px); }
 .wdi-root.is-quiet .wdi-top:hover,
-.wdi-root.is-quiet .wdi-bottom:hover { opacity: 1; transform: none; }
+.wdi-root.is-quiet .wdi-bottom:hover,
+.wdi-root.is-quiet .wdi-top:focus-within,
+.wdi-root.is-quiet .wdi-bottom:focus-within { opacity: 1; transform: none; }
+@media (pointer: coarse) {
+  .wdi-root.is-quiet .wdi-top { opacity: 0.72; }
+  .wdi-root.is-quiet .wdi-bottom { opacity: 0.64; transform: none; }
+}
 
 /* Mid-lower editorial cinema verse (sits cleanly above the 2.39:1 bottom black letterbox bar) */
 .wdi-story-block {

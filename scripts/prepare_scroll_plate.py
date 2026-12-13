@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / 'public/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp'
+SRC = ROOT / 'scripts/archive/map_01_songxu_ming_wudang.webp'
 DEST = ROOT / 'public/real_v7/prologue_mix'
 
 

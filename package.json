@@ -9,13 +9,14 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests scripts/bake_pbr_textures.mjs && prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "lint": "eslint src tests scripts/bake_pbr_textures.mjs scripts/sync_r2_assets.mjs && prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "lint:boundaries": "depcruise src",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "bake:pbr": "node scripts/bake_pbr_textures.mjs",
+    "r2:sync": "node scripts/sync_r2_assets.mjs",
     "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm test && npm run build"
   },
   "dependencies": {

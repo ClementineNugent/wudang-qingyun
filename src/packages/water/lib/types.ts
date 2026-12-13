@@ -81,6 +81,7 @@ export interface MirrorWaterUniforms {
   uMorningMix: THREE.IUniform<number>;
   uVogelTaps: THREE.IUniform<number>;
   uLastRippleTime: THREE.IUniform<number>;
+  uReflectorActive: THREE.IUniform<number>;
 }
 
 export interface AncientMirrorUniforms extends MirrorWaterUniforms {

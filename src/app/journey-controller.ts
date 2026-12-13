@@ -282,6 +282,7 @@ export function createJourneyController({
   let finger: { y: number; fresh: boolean } | null = null;
   let frozen = false;
   let inspectSessionActive = false;
+  let pendingEpilogueAction: 'shichen' | 'shop' | null = null;
 
   const cleanups: Array<() => void> = [];
   const listen = <T extends EventTarget>(
@@ -391,6 +392,15 @@ export function createJourneyController({
           } else {
             realEpilogue.scrollToEpilogue();
           }
+        }
+        if (pendingEpilogueAction === 'shichen') {
+          pendingEpilogueAction = null;
+          realEpilogue.openShichenModal();
+        } else if (pendingEpilogueAction === 'shop') {
+          pendingEpilogueAction = null;
+          const shopEl =
+            typeof document !== 'undefined' ? document.getElementById('epiShopSection') : null;
+          shopEl?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
         }
       })
       .catch((err: unknown) => {
@@ -1299,6 +1309,28 @@ export function createJourneyController({
       });
     });
   }
+
+  // Delegate clicks on Epilogue CTA buttons during the lazy chunk download window
+  // so early clicks never drop silently before `mountEpilogueAtelier` finishes binding.
+  listen(epilogueSectionEl, 'click', (ev) => {
+    if (realEpilogue) return;
+    const target = ev.target instanceof Element ? ev.target.closest('button') : null;
+    if (!target) return;
+    const id = target.id;
+    if (id === 'epiOpenShichenBtn' || id === 'epiTopShichenBtn' || id === 'epiFinShichenBtn') {
+      pendingEpilogueAction = 'shichen';
+      ensureEpilogueLoaded();
+    } else if (id === 'epiGotoShopBtn' || id === 'epiTopShopBtn' || id === 'epiFinShopBtn') {
+      pendingEpilogueAction = 'shop';
+      ensureEpilogueLoaded();
+    } else if (id === 'epiReturn3DBtn' || id === 'epiTopReturnBtn') {
+      restore3DFromEpilogue(0.88);
+    } else if (id === 'epiFinGateBtn') {
+      restore3DFromEpilogue(0.0);
+    } else if (id === 'epiAudioBtn') {
+      audioAdapter.toggleAudio();
+    }
+  });
 
   // Decoupled AppEventBus subscriptions
   const unsubInspectOpen = eventBus.on('inspect:opened', () => {

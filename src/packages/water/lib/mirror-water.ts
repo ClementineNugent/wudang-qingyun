@@ -115,6 +115,7 @@ export function createMirrorWaterSystem({
       yPos,
       fogAct1: baseFogColor,
       isMobile,
+      isSoftwareWebGL,
       prefersReduced,
       hasSummitAbyss,
       enableAncientMap,

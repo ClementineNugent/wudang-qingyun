@@ -46,6 +46,26 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     expect(fs.existsSync(path.join(PUBLIC_DIR, 'models/twelve_beams_baked.glb'))).toBe(true);
     expect(fs.existsSync(path.join(PUBLIC_DIR, 'twelve_beams_baked.glb'))).toBe(false);
     expect(fs.existsSync(path.join(PUBLIC_DIR, 'vendor'))).toBe(false);
+    expect(
+      fs.existsSync(path.join(PUBLIC_DIR, 'opening_candidates/ancient_maps')),
+      'archived offline maps must stay outside public/',
+    ).toBe(false);
+
+    // Every published GLB in public/models/ must carry EXT_meshopt_compression
+    const modelsDir = path.join(PUBLIC_DIR, 'models');
+    const glbFiles = fs.readdirSync(modelsDir).filter((f) => f.endsWith('.glb'));
+    expect(glbFiles.length).toBeGreaterThanOrEqual(13);
+    for (const file of glbFiles) {
+      const buf = fs.readFileSync(path.join(modelsDir, file));
+      const jsonLen = buf.readUInt32LE(12);
+      const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+        extensionsUsed?: string[];
+      };
+      expect(
+        gltf.extensionsUsed ?? [],
+        `${file} must be compressed with EXT_meshopt_compression`,
+      ).toContain('EXT_meshopt_compression');
+    }
   });
 
   it('verifies all 34 atlas images, prologue manifest plates, and figurine GLBs exist cleanly', () => {

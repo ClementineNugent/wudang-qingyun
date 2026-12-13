@@ -1025,6 +1025,7 @@ function bootWudangApp(): void {
       curDpr = adaptiveQuality.sampleFrame(rawDt);
     }
 
+    const routeDt = Math.min(0.35, rawDt);
     const summitStep = journey.tickSummit(rawDt);
     if (!summitStep && prefersReduced) {
       route.currentP = route.targetP;
@@ -1042,10 +1043,12 @@ function bootWudangApp(): void {
       const dampRate =
         THREE.MathUtils.lerp(2.25, 1.72, Math.max(onStair1, onStair2, onStair3)) *
         THREE.MathUtils.lerp(1.0, 0.9, inAct4Approach);
-      route.currentP += (route.targetP - route.currentP) * (1.0 - Math.exp(-dampRate * dt));
+      route.currentP += (route.targetP - route.currentP) * (1.0 - Math.exp(-dampRate * routeDt));
     }
 
-    const vel = prefersReduced ? 0 : Math.abs(route.currentP - route.prevP) / Math.max(dt, 0.001);
+    const vel = prefersReduced
+      ? 0
+      : Math.abs(route.currentP - route.prevP) / Math.max(routeDt, 0.001);
     const prevRouteP = route.prevP;
     route.prevP = route.currentP;
     const jumpTargetNow = route.jumpTargetP;
@@ -1095,8 +1098,8 @@ function bootWudangApp(): void {
       store.state.camera.curLook.copy(desiredLook);
     } else {
       const camTight = inspecting ? 4.8 : 4.6;
-      store.state.camera.curPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
-      store.state.camera.curLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
+      store.state.camera.curPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * routeDt));
+      store.state.camera.curLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * routeDt));
     }
     camera.position.copy(store.state.camera.curPos);
     camera.lookAt(store.state.camera.curLook);

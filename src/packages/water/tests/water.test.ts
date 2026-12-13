@@ -600,4 +600,22 @@ describe('water package — createMirrorWaterSystem', () => {
 
     water.dispose();
   });
+
+  it('sets uReflectorActive=0 on software WebGL and 1 on hardware WebGL to avoid black fallback water', () => {
+    const hw = createMirrorWaterSystem({
+      scene: new THREE.Scene(),
+      loadTex: createStubLoadTex().loadTex,
+      isSoftwareWebGL: false,
+    });
+    const sw = createMirrorWaterSystem({
+      scene: new THREE.Scene(),
+      loadTex: createStubLoadTex().loadTex,
+      isSoftwareWebGL: true,
+    });
+    expect(hw.mirrorTerrace1.refl.material.uniforms.uReflectorActive.value).toBe(1.0);
+    expect(sw.mirrorTerrace1.refl.material.uniforms.uReflectorActive.value).toBe(0.0);
+    expect(sw.mirrorTerrace4.refl.material.uniforms.uReflectorActive.value).toBe(0.0);
+    hw.dispose();
+    sw.dispose();
+  });
 });

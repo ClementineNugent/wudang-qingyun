@@ -13,6 +13,7 @@ export interface MirrorWaterShaderOptions {
   readonly yPos: number;
   readonly fogAct1: THREE.Color;
   readonly isMobile: boolean;
+  readonly isSoftwareWebGL?: boolean;
   readonly prefersReduced: boolean;
   readonly hasSummitAbyss: boolean;
   readonly enableAncientMap: boolean;
@@ -28,6 +29,7 @@ export function buildMirrorWaterShaderConfig({
   yPos,
   fogAct1,
   isMobile,
+  isSoftwareWebGL = false,
   prefersReduced,
   hasSummitAbyss,
   enableAncientMap,
@@ -128,6 +130,7 @@ export function buildMirrorWaterShaderConfig({
     uMorningMix: { value: 0.0 },
     uVogelTaps: { value: isMobile ? 5.0 : 8.0 },
     uLastRippleTime: { value: -99.0 },
+    uReflectorActive: { value: isSoftwareWebGL ? 0.0 : 1.0 },
   };
 
   const uniforms: MirrorWaterUniforms & Record<string, THREE.IUniform<unknown>> = enableAncientMap
@@ -181,6 +184,7 @@ export function buildMirrorWaterShaderConfig({
       uniform float uMorningMix;
       uniform float uVogelTaps;
       uniform float uLastRippleTime;
+      uniform float uReflectorActive;
       ${
         hasSummitAbyss
           ? `
@@ -246,32 +250,42 @@ export function buildMirrorWaterShaderConfig({
         glint = clamp(glint, 0.0, 0.48);
 
         // Adaptive Golden-Angle Vogel Disk softened reflection (precomputed LUT — zero per-pixel cos/sin/sqrt!)
-        vec4 baseUv = vUv;
-        float wSafe = max(baseUv.w, 0.001);
-        baseUv.xy += distort * wSafe;
-        vec3 refl = vec3(0.0);
-        float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
-        float tapCount = clamp(uVogelTaps, 4.0, 8.0);
-        float tapScale = blurR * inversesqrt(tapCount);
-        for (int k = 0; k < 8; k++) {
-          if (float(k) >= tapCount) break;
-          vec4 suv = baseUv;
-          suv.xy += vogelDir(k) * tapScale;
-          vec3 tap = texture2DProj(tDiffuse, suv).rgb;
-          // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning Vogel taps into black blobs!
-          if (!(tap.r >= 0.0 && tap.r < 32.0 && tap.g >= 0.0 && tap.g < 32.0 && tap.b >= 0.0 && tap.b < 32.0)) {
-            tap = uWaterTint;
-          }
-          refl += tap;
-        }
-        refl /= tapCount;
-
-        ${ancientFragmentBlock}
-        // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
+        // When planar Reflector is disabled on CPU software WebGL (uReflectorActive < 0.5),
+        // synthesize a soft celadon-sky horizon mirror instead of sampling black unrendered tDiffuse.
         vec3 V = normalize(cameraPosition - vWorldPos);
         float ndv = clamp(V.y, 0.0, 1.0);
         float oneMinus = max(1.0 - ndv, 0.0001);
         float fres = oneMinus * oneMinus * oneMinus;
+
+        vec3 refl = vec3(0.0);
+        if (uReflectorActive > 0.5) {
+          vec4 baseUv = vUv;
+          float wSafe = max(baseUv.w, 0.001);
+          baseUv.xy += distort * wSafe;
+          float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
+          float tapCount = clamp(uVogelTaps, 4.0, 8.0);
+          float tapScale = blurR * inversesqrt(tapCount);
+          for (int k = 0; k < 8; k++) {
+            if (float(k) >= tapCount) break;
+            vec4 suv = baseUv;
+            suv.xy += vogelDir(k) * tapScale;
+            vec3 tap = texture2DProj(tDiffuse, suv).rgb;
+            // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning Vogel taps into black blobs!
+            if (!(tap.r >= 0.0 && tap.r < 32.0 && tap.g >= 0.0 && tap.g < 32.0 && tap.b >= 0.0 && tap.b < 32.0)) {
+              tap = uWaterTint;
+            }
+            refl += tap;
+          }
+          refl /= tapCount;
+        } else {
+          float rippleWave = clamp(dot(nMix, vec2(0.75, 0.65)) * 0.5 + 0.5, 0.0, 1.0);
+          vec3 skyZenith = mix(uWaterTint * 0.92, uFogColor * 0.88, 0.48 + 0.25 * uMorningMix);
+          vec3 skyHorizon = mix(uFogColor * 0.96, vec3(0.92, 0.88, 0.78), 0.14 * uMorningMix);
+          refl = mix(skyZenith, skyHorizon, clamp(0.28 + 0.62 * fres + 0.10 * rippleWave, 0.0, 1.0));
+        }
+
+        ${ancientFragmentBlock}
+        // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
         vec3 waterCol = mix(uWaterTint, refl * color * 0.99, 0.71 + 0.22 * fres);
         // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
         float cd = length(p - uCursorWorld.xz);

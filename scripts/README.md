@@ -2,8 +2,9 @@
 
 These scripts are **offline authoring tools** decoupled from the Vite + TypeScript web build (`npm run build`).
 
-## Active Web-Asset Baker (Node + Pillow)
+## Active Web-Asset Baker & Deployment Utilities (Node)
 - `bake_pbr_textures.mjs` (`npm run bake:pbr`): Reproduces the exact procedural heightfield math for chiseled Wudang bluestone and Ming glazed barrel tiles (peacock blue & emerald green), outputting 7 pre-baked `384x384` WebP maps to `public/pbr/baked/`.
+- `sync_r2_assets.mjs` (`npm run r2:sync`): Zero-dependency AWS SigV4 uploader that mirrors heavy media assets (`models/*.glb`, `soundtrack/*.mp3`, `pbr/*.hdr`, `real_v7/prologue_mix/*.{mp4,webm}`) from `public/` to Cloudflare R2 with accurate MIME types (`model/gltf-binary`, `audio/mpeg`, `video/mp4`, `video/webm`) and ETag deduplication. Reads `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and optional `R2_BUCKET` from environment variables. Supports `--dry-run`, `--force`, and `--all`.
 
 ## Offline 3D Model Bakers (Python / Blender — Retained As-Is)
 - `wudang_sculpt_lib.py`: Pure Python/NumPy SDF + Surface Nets GLB baking library.
@@ -26,5 +27,5 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 ## Offline Media & Audio Remastering (Python — Retained As-Is)
 - `remaster_audio.py`: EBU-R128 mastering & pitch-unification for `public/soundtrack/*.mp3` + physical-modeling DSP SFX generation for `public/opening_candidates/audio_lite/*.mp3`.
 - `prepare_zixiao_diorama_assets.py`: Generates Act 2 `public/real_v7/zixiao_diorama/*.webp`.
-- `prepare_prologue.py`, `prepare_scroll_plate.py`: Legacy prologue plate prep scripts (`wudang.svg`, `map_01_songxu_ming_wudang.webp`).
+- `prepare_prologue.py`, `prepare_scroll_plate.py`: Legacy prologue plate prep scripts (`wudang.svg`, `scripts/archive/map_01_songxu_ming_wudang.webp`).
 - `paint_prologue_title.py`: Legacy procedural brush script *(output `qingyun.webp` retired with the `68ee39f` prologue)*.

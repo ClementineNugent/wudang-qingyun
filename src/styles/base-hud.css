@@ -42,6 +42,27 @@ html {
   scrollbar-width: none;
 }
 html::-webkit-scrollbar { display: none; }
+html:has(body.in-epilogue) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 106, 0.32) #090c10;
+}
+html:has(body.in-epilogue)::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+html:has(body.in-epilogue)::-webkit-scrollbar-track {
+  background: #090c10;
+}
+html:has(body.in-epilogue)::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 106, 0.32);
+  border-radius: 3px;
+}
+.cue-touch { display: none; }
+@media (pointer: coarse) {
+  .kbd-hint { display: none; }
+  .cue-desktop { display: none; }
+  .cue-touch { display: inline; }
+}
 body {
   background: #b4c6d4;
   color: var(--ink);
@@ -259,6 +280,7 @@ body.inspecting .brand-tag::before {
   font-size: 12px;
   letter-spacing: 1.8px;
   cursor: pointer;
+  touch-action: manipulation;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -323,10 +345,10 @@ body.inspecting .brand-tag::before {
   bottom: -78px;
   z-index: -1;
   pointer-events: none;
-  opacity: 0;
+  opacity: 0.56;
   transition: opacity 0.45s ease;
-  /* Strict <50% vertical ellipse radius so alpha reaches exact 0.000 INSIDE top/bottom bounds — ZERO 1px cut-off edge; deeper ink backing prevents bright Act 2 mist washout! */
-  background: radial-gradient(ellipse 62% 48% at 70% 50%, rgba(7, 11, 18, 0.84) 0%, rgba(7, 11, 18, 0.54) 48%, rgba(7, 11, 18, 0.16) 76%, rgba(7, 11, 18, 0) 96%);
+  /* Strict <50% vertical ellipse radius so alpha reaches exact 0.000 INSIDE top/bottom bounds — ZERO 1px cut-off edge; deeper ink backing prevents bright Act 2/4 mist & Act 1 red-wall washout! */
+  background: radial-gradient(ellipse 66% 49% at 72% 50%, rgba(6, 10, 16, 0.88) 0%, rgba(6, 10, 16, 0.62) 52%, rgba(6, 10, 16, 0.22) 78%, rgba(6, 10, 16, 0) 97%);
 }
 .alt-ruler.awake::before,
 .alt-ruler:hover::before,
@@ -408,6 +430,7 @@ body.inspecting .brand-tag::before {
   font-size: 10.8px;
   letter-spacing: 0.8px;
   cursor: pointer;
+  touch-action: manipulation;
   padding: 2px 6px 2px 0;
   text-align: right;
   text-shadow: none;
@@ -416,11 +439,11 @@ body.inspecting .brand-tag::before {
 .alt-ruler.awake .alt-stop,
 .alt-ruler:hover .alt-stop,
 .alt-ruler:focus-within .alt-stop {
-  color: rgba(248, 244, 236, 0.88);
+  color: rgba(252, 248, 240, 0.94);
   text-shadow:
-    0 1px 2px rgba(5, 9, 15, 0.98),
-    0 1px 6px rgba(6, 10, 17, 0.96),
-    0 0 14px rgba(6, 10, 17, 0.88);
+    0 1px 2px rgba(4, 7, 12, 0.99),
+    0 1px 8px rgba(5, 9, 15, 0.98),
+    0 0 18px rgba(5, 9, 15, 0.94);
 }
 .alt-ruler.awake .alt-stop.active,
 .alt-ruler:hover .alt-stop.active,

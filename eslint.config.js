@@ -22,12 +22,18 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/bake_pbr_textures.mjs', 'tests/e2e/dist-server.mjs'],
+    files: [
+      'scripts/bake_pbr_textures.mjs',
+      'scripts/sync_r2_assets.mjs',
+      'tests/e2e/dist-server.mjs',
+    ],
     languageOptions: {
       globals: {
         console: 'readonly',
         process: 'readonly',
         Buffer: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
       },
     },
   },

@@ -20,17 +20,17 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(10, 15, 22, 0.74) 0%, rgba(10, 15, 22, 0.44) 22%, rgba(10, 15, 22, 0.0) 36%, rgba(10, 15, 22, 0.0) 64%, rgba(10, 15, 22, 0.44) 78%, rgba(10, 15, 22, 0.76) 100%),
+    linear-gradient(90deg, rgba(10, 15, 22, 0.78) 0%, rgba(10, 15, 22, 0.48) 23%, rgba(10, 15, 22, 0.0) 37%, rgba(10, 15, 22, 0.0) 60%, rgba(10, 15, 22, 0.56) 76%, rgba(8, 12, 18, 0.86) 100%),
     radial-gradient(ellipse 64% 62% at 50% 48%,
       rgba(14, 20, 28, 0.0) 0%,
-      rgba(14, 20, 28, 0.10) 48%,
-      rgba(14, 20, 28, 0.42) 82%,
-      rgba(10, 15, 22, 0.68) 100%),
+      rgba(14, 20, 28, 0.12) 48%,
+      rgba(14, 20, 28, 0.46) 82%,
+      rgba(10, 15, 22, 0.74) 100%),
     linear-gradient(180deg,
-      rgba(12, 18, 26, 0.42) 0%,
+      rgba(12, 18, 26, 0.46) 0%,
       transparent 18%,
       transparent 80%,
-      rgba(10, 15, 22, 0.66) 100%);
+      rgba(10, 15, 22, 0.70) 100%);
 }
 .inspect-left {
   position: absolute;
@@ -128,9 +128,10 @@
   gap: 12px;
   font-size: 10.5px;
   letter-spacing: 2.2px;
-  color: rgba(246, 241, 231, 0.62);
+  color: rgba(246, 241, 231, 0.82);
+  text-shadow: 0 1px 10px rgba(6, 10, 16, 0.95);
   padding-bottom: 12px;
-  border-bottom: 1px solid rgba(246, 241, 231, 0.20);
+  border-bottom: 1px solid rgba(246, 241, 231, 0.24);
 }
 .ins-index-head > span,
 .ins-index-head > strong {
@@ -145,7 +146,7 @@
   display: grid;
   grid-template-columns: 28px 1fr;
   gap: 8px;
-  text-shadow: 0 1px 16px rgba(8, 12, 18, 0.78);
+  text-shadow: 0 1px 4px rgba(5, 8, 14, 0.96), 0 2px 18px rgba(6, 10, 16, 0.92);
 }
 .ins-note-row b {
   font-size: 10.5px;
@@ -197,6 +198,7 @@
   font-size: 12px;
   letter-spacing: 2px;
   cursor: pointer;
+  touch-action: manipulation;
   transition: border-color 0.25s, color 0.25s, background 0.25s;
   white-space: nowrap;
 }
