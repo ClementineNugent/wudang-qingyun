@@ -35,6 +35,9 @@ import type { AppEventBus } from './event-bus';
 import type { AppStore } from './store';
 
 gsap.registerPlugin(ScrollTrigger);
+// Navigation/curtain transitions must track wall-clock time even when slow GPUs or
+// software WebGL frames exceed GSAP's default 500ms lagSmoothing threshold.
+gsap.ticker.lagSmoothing(0);
 
 const AUDIO_TRACK_KEYS: ReadonlySet<string> = new Set<AudioTrackKey>([
   'prologue',

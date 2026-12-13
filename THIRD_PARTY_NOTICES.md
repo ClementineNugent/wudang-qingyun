@@ -6,7 +6,7 @@
 
 | Package | Version | License | Notes |
 |---|---|---|---|
-| `three` | `0.187.0` | MIT | 3D WebGL2 engine & JSM addons (`GLTFLoader`, `HDRLoader`, `RoomEnvironment`, `Reflector`, `BufferGeometryUtils`, `SkeletonUtils`, `Pass`) |
+| `three` | `0.187.0` | MIT | 3D WebGL2 engine & JSM addons (`GLTFLoader`, `HDRLoader`, `RoomEnvironment`, `Reflector`, `BufferGeometryUtils`, `Pass` / `FullScreenQuad`) |
 | `meshoptimizer` (`meshopt_decoder`) | `1.3` (bundled with `three`) | MIT | WebAssembly meshopt decompression for `.glb` assets |
 | `gsap` (+ `ScrollTrigger`) | `3.15.1` | GreenSock Standard No-Charge License | **Not OSI MIT** — verify GreenSock licensing terms for commercial/paid redistribution (`https://gsap.com/licensing/`) |
 

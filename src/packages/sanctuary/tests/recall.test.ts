@@ -538,6 +538,17 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     const feishuRoot = med.scene.getObjectByName('SummitFeishu3DSpirit');
     expect(beamsRoot?.visible).toBe(true);
     expect(feishuRoot?.visible).toBe(true);
+    // V2 Twelve Beams phantom attaches depth pre-pass meshes (renderOrder=9) + 32 stardust points
+    let beamsDepthMeshes = 0;
+    let beamsSparkCount = 0;
+    beamsRoot?.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.renderOrder === 9) beamsDepthMeshes += 1;
+      if (obj instanceof THREE.Points) {
+        beamsSparkCount += obj.geometry.attributes.position?.count ?? 0;
+      }
+    });
+    expect(beamsDepthMeshes).toBeGreaterThanOrEqual(3);
+    expect(beamsSparkCount).toBe(32);
     // Feishu glider lifts cleanly above Terrace 4 stone parapet rim (y = 16.56)
     const gliderGrp = feishuRoot?.children.find((c) => c instanceof THREE.Group);
     expect(gliderGrp?.position.y ?? 0).toBeGreaterThan(17.8);
@@ -560,13 +571,27 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     expect(saver.scene.getObjectByName('SummitFeishu3DSpirit')?.visible).toBe(true);
     saver.recall.dispose();
 
-    // Procedural 3D Taiji Bagua phantom renders immediately on cloud kind with zero GLB load
+    // Procedural 3D Taiji Bagua V2 phantom renders immediately on cloud kind with zero GLB load
     loadedUrls.length = 0;
     const cloud = createStubRecallHarness({ squirrel: false, kind: 'cloud', tier: 'saver' });
     cloud.state.currentP = RECALL;
     cloud.recall.update(5.0);
     expect(loadedUrls).toHaveLength(0);
-    expect(cloud.scene.getObjectByName('SummitTaijiBagua3DPhantom')?.visible).toBe(true);
+    const taijiRoot = cloud.scene.getObjectByName('SummitTaijiBagua3DPhantom');
+    expect(taijiRoot?.visible).toBe(true);
+    let taijiSphereMeshes = 0;
+    let taijiSparkCount = 0;
+    taijiRoot?.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.SphereGeometry) {
+        taijiSphereMeshes += 1;
+      }
+      if (obj instanceof THREE.Points) {
+        taijiSparkCount += obj.geometry.attributes.position?.count ?? 0;
+      }
+    });
+    // Outer celadon-mist Fresnel sphere + 2 orbiting Yin/Yang fish-eye pearls + 28 stardust points
+    expect(taijiSphereMeshes).toBe(3);
+    expect(taijiSparkCount).toBe(28);
     cloud.recall.dispose();
   });
 
