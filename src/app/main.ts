@@ -1,0 +1,1755 @@
+import '../styles/base-hud.css';
+import '../styles/inspect-stage.css';
+import '../styles/epilogue-shichen.css';
+import '../styles/figurine-shop.css';
+import '../styles/prologue.css';
+import '../styles/summit-recall.css';
+
+import * as THREE from 'three';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import {
+  PENTATONIC_RATES,
+  createOpeningAudioAdapter,
+  wudangAudio,
+  type OpeningAudioAdapter,
+  type OpeningAudioStatePort,
+} from '../packages/audio';
+import {
+  bindFullscreen,
+  createCinema3DCutRenderer,
+  type Cinema3DCutRenderer,
+  type LiveCutFrameArgs,
+  type LiveCutPort,
+} from '../packages/prologue';
+import {
+  buildActs3And4,
+  buildCloudIpApparitions,
+  buildMountainEnvironment,
+  buildTerrace12Architecture,
+  buildWindowsAndBeams,
+  buildZixiaoRoyalPlaza,
+  createOpeningMaterials,
+  type Acts3And4Controller,
+  type CloudIpApparitionsController,
+  type CloudWonderId,
+  type MountainEnvironment,
+  type SanctuaryMaterials,
+  type Terrace12Architecture,
+  type WindowsAndBeamsState,
+  type WindowsAndBeamsSystem,
+  type ZixiaoDioramaState,
+  type ZixiaoRoyalPlaza,
+} from '../packages/sanctuary';
+import { createSanctuaryPostFx, type SanctuaryPostFx } from '../packages/sanctuary/postfx';
+import {
+  createSummitRecall,
+  type RecallStatePort,
+  type SummitRecallController,
+} from '../packages/sanctuary/recall';
+import {
+  STAIR_Z0,
+  TERRACE2_Y,
+  TERRACE3_Y,
+  TERRACE4_Y,
+  WINDOWS,
+  computeRouteAudioState,
+  computeSummitCameraFov,
+  computeSummitDawnState,
+  resolveTerraceChimeTransition,
+  sampleRoute,
+  type RouteSampleMutable,
+} from '../packages/topography';
+import {
+  createMirrorWaterSystem,
+  type MirrorWaterSystem,
+  type WaterMirrorRuntimeState,
+} from '../packages/water';
+import { createAdaptiveQualityController } from './adaptive-quality';
+import { createAppEventBus } from './event-bus';
+import { createHudInspectAdapter, type HudInspectAdapter } from './hud-inspect-adapter';
+import {
+  bindWebGLContextRecovery,
+  createIblManager,
+  type IblManager,
+  type WebGLContextRecoveryHandle,
+} from './ibl-and-recovery';
+import { createJourneyController, type JourneyController } from './journey-controller';
+import {
+  createUnblockedPreloader,
+  disposeSceneGpuResources,
+  scheduleBackgroundWarmup,
+  warmUpCoreEntry,
+  yieldToPaint,
+  type BackgroundWarmupHandle,
+} from './preloader';
+import { createAppStore, type AppStore } from './store';
+
+const FOG_ACT1 = new THREE.Color(0xc4d4e0);
+const FOG_ACT2 = new THREE.Color(0xcadbe7);
+const FOG_ACT3 = new THREE.Color(0xa6bccd);
+const FOG_MIST_GATE = new THREE.Color(0xa2b6c8);
+const FOG_ACT4 = new THREE.Color(0xe4cca8);
+
+const TINT_ACT1 = new THREE.Color(0x5c798c);
+const TINT_ACT2 = new THREE.Color(0x6e8fa3);
+const TINT_ACT3 = new THREE.Color(0x4b6374);
+const TINT_ACT4 = new THREE.Color(0x988164);
+
+const CUT3_ZIXIAO_STATE: ZixiaoDioramaState = {
+  inspecting: null,
+  act2CurtainVis: 1.0,
+  hoveredObj: null,
+};
+
+const CUT3_WATER_TINT = new THREE.Color(0x6e8fa3);
+
+interface PackageStatePorts {
+  readonly waterState: WaterMirrorRuntimeState;
+  readonly audioState: OpeningAudioStatePort;
+  readonly winBeamsState: WindowsAndBeamsState;
+  readonly zixiaoState: ZixiaoDioramaState;
+  readonly recallState: RecallStatePort;
+}
+
+function createPackageStatePorts(store: AppStore): PackageStatePorts {
+  const { state } = store;
+
+  const waterState: WaterMirrorRuntimeState = {
+    get entered() {
+      return state.runtime.entered;
+    },
+    get interludeActive() {
+      return state.runtime.interludeActive;
+    },
+    get inEpilogue() {
+      return state.runtime.inEpilogue;
+    },
+    get glPaused() {
+      return state.runtime.glPaused;
+    },
+    get portalZooming() {
+      return state.route.portalZooming;
+    },
+    get inspecting() {
+      return state.interaction.inspecting;
+    },
+    get simTime() {
+      return state.camera.simTime;
+    },
+  };
+
+  const audioState: OpeningAudioStatePort = {
+    get audioOn() {
+      return state.runtime.audioOn;
+    },
+    set audioOn(v: boolean) {
+      state.runtime.audioOn = v;
+    },
+    get preferredSound() {
+      return state.runtime.preferredSound;
+    },
+    set preferredSound(v: boolean) {
+      state.runtime.preferredSound = v;
+    },
+    get interludeActive() {
+      return state.runtime.interludeActive;
+    },
+    get currentP() {
+      return state.route.currentP;
+    },
+    get targetP() {
+      return state.route.targetP;
+    },
+    get inEpilogue() {
+      return state.runtime.inEpilogue;
+    },
+  };
+
+  const winBeamsState: WindowsAndBeamsState = {
+    get entered() {
+      return state.runtime.entered;
+    },
+    get portalZooming() {
+      return state.route.portalZooming;
+    },
+    get inspecting() {
+      return state.interaction.inspecting;
+    },
+    get mouseNdc() {
+      return state.interaction.mouseNdc;
+    },
+    get mouseSmooth() {
+      return state.interaction.mouseSmooth;
+    },
+    get hoveredObj() {
+      return state.interaction.hoveredObj;
+    },
+    get beamsExploded() {
+      return state.interaction.beamsExploded;
+    },
+    get beamsExplodeVal() {
+      return state.interaction.beamsExplodeVal;
+    },
+    set beamsExplodeVal(v: number) {
+      state.interaction.beamsExplodeVal = v;
+    },
+  };
+
+  const zixiaoState: ZixiaoDioramaState = {
+    get inspecting() {
+      return state.interaction.inspecting;
+    },
+    get act2CurtainVis() {
+      return state.interaction.act2CurtainVis;
+    },
+    get hoveredObj() {
+      return state.interaction.hoveredObj;
+    },
+  };
+
+  const recallState: RecallStatePort = {
+    get masterSeen() {
+      return state.interaction.masterSeen;
+    },
+    get beamsOpened() {
+      return state.interaction.beamsOpened;
+    },
+    get beamsExploded() {
+      return state.interaction.beamsExploded;
+    },
+    get currentP() {
+      return state.route.currentP;
+    },
+    get inspecting() {
+      return state.interaction.inspecting;
+    },
+    get inEpilogue() {
+      return state.runtime.inEpilogue;
+    },
+    get interludeActive() {
+      return state.runtime.interludeActive;
+    },
+    get portalZooming() {
+      return state.route.portalZooming;
+    },
+    get entered() {
+      return state.runtime.entered;
+    },
+    get audioOn() {
+      return state.runtime.audioOn;
+    },
+  };
+
+  return { waterState, audioState, winBeamsState, zixiaoState, recallState };
+}
+
+function createCinemaLiveCutPort({
+  scene,
+  camera,
+  materials,
+  mirrorWater,
+  zixiaoDiorama,
+  zixiaoState,
+  acts34,
+  envSystem,
+  ibl,
+}: {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly materials: SanctuaryMaterials;
+  readonly mirrorWater: MirrorWaterSystem;
+  readonly zixiaoDiorama: ZixiaoRoyalPlaza | null;
+  readonly zixiaoState: ZixiaoDioramaState;
+  readonly acts34: Acts3And4Controller | null;
+  readonly envSystem: MountainEnvironment;
+  readonly ibl: IblManager;
+}): LiveCutPort {
+  const savedFogColor = new THREE.Color();
+  const savedBgColor = new THREE.Color();
+  const savedDirColor = new THREE.Color();
+  const savedDirPos = new THREE.Vector3();
+  const savedDirTargetPos = new THREE.Vector3();
+  const savedSunDir = new THREE.Vector3();
+  const savedSunColor = new THREE.Color();
+  const savedSkyFog = new THREE.Color();
+  const cut3FogColor = new THREE.Color();
+
+  let savedFogDensity = 0.0046;
+  let savedDirIntensity = 2.22;
+  let savedHemiIntensity = 1.06;
+  let savedEnvIntensity = 0.78;
+  let savedActiveTerrace = 1;
+  let savedActs34Visible = false;
+  let savedSkyTime = 0;
+  let savedSkyMorning = 0;
+  let savedSkyDawn = 0;
+  let savedSkyRim = 0;
+  let savedSkyCold = 0;
+  let savedArchMorning = 0;
+  let savedArchDawn = 0;
+  let savedArchCloudTime = 0;
+
+  return {
+    ensureReady(): void {
+      zixiaoDiorama?.ensurePreloaded?.();
+      envSystem.ensureDistantPeakPhotos(2);
+      ibl.ensureFallbackIbl();
+    },
+    prepareFrame({ t, dt, sunElev }: LiveCutFrameArgs): void {
+      const useZixiao = Boolean(zixiaoDiorama);
+      if (scene.fog instanceof THREE.FogExp2) {
+        savedFogColor.copy(scene.fog.color);
+        savedFogDensity = scene.fog.density;
+      }
+      if (scene.background instanceof THREE.Color) {
+        savedBgColor.copy(scene.background);
+      }
+      savedActiveTerrace = mirrorWater.getActiveTerraceIdx(camera.position.z);
+      savedActs34Visible = acts34?.group.visible ?? false;
+      savedDirColor.copy(materials.dirLight.color);
+      savedDirIntensity = materials.dirLight.intensity;
+      savedHemiIntensity = materials.hemiLight.intensity;
+      savedEnvIntensity = scene.environmentIntensity;
+      savedDirPos.copy(materials.dirLight.position);
+      savedDirTargetPos.copy(materials.dirLight.target.position);
+      savedSunDir.copy(materials.curSunDir);
+      savedSunColor.copy(materials.curSunColor);
+
+      const skyU = materials.skyDomeMat.uniforms;
+      savedSkyTime = skyU.uTime.value;
+      savedSkyMorning = skyU.uMorningMix.value;
+      savedSkyDawn = skyU.uDawnMix.value;
+      savedSkyRim = skyU.uRimWarm.value;
+      savedSkyCold = skyU.uColdMist.value;
+      savedSkyFog.copy(skyU.uFogColor.value);
+
+      const firstArch = materials.archMats[0];
+      if (firstArch) {
+        savedArchMorning = firstArch.uniforms.uMorningMix.value;
+        savedArchDawn = firstArch.uniforms.uDawnMix.value;
+        savedArchCloudTime = firstArch.uniforms.uCloudTime.value;
+      }
+
+      const activeIdx = useZixiao ? 2 : 1;
+      mirrorWater.setActiveTerrace(activeIdx, camera.position.z);
+
+      const fogHex = useZixiao ? 0xd2dce2 : 0xcadbe7;
+      const fogDensity = useZixiao ? 0.0038 : 0.0044;
+      cut3FogColor.setHex(fogHex);
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.copy(cut3FogColor);
+        scene.fog.density = fogDensity;
+      }
+      if (scene.background instanceof THREE.Color) {
+        scene.background.copy(cut3FogColor);
+      }
+
+      materials.curSunDir.set(-0.44, Math.max(0.42, sunElev), 0.28).normalize();
+      materials.curSunColor.setRGB(1.04, 0.98, 0.88);
+      materials.dirLight.color.setRGB(1.0, 0.94, 0.82);
+      materials.dirLight.intensity = 2.3;
+      materials.hemiLight.intensity = 1.18;
+      materials.dirLight.target.position.set(0.0, 5.0, -90.0);
+      materials.dirLight.position.set(
+        materials.curSunDir.x * 36.0,
+        5.0 + materials.curSunDir.y * 36.0,
+        -90.0 + materials.curSunDir.z * 36.0,
+      );
+      scene.environmentIntensity = 0.92;
+
+      skyU.uTime.value = t;
+      skyU.uMorningMix.value = 1.0;
+      skyU.uDawnMix.value = 0.0;
+      skyU.uRimWarm.value = 0.0;
+      skyU.uColdMist.value = 0.0;
+      skyU.uFogColor.value.copy(cut3FogColor);
+
+      for (const am of materials.archMats) {
+        am.uniforms.uFogColor.value.copy(cut3FogColor);
+        am.uniforms.uFogDensity.value = fogDensity;
+        am.uniforms.uMorningMix.value = 1.0;
+        am.uniforms.uDawnMix.value = 0.0;
+        am.uniforms.uSunDir.value.copy(materials.curSunDir);
+        am.uniforms.uSunColor.value.copy(materials.curSunColor);
+        am.uniforms.uCloudTime.value = t;
+      }
+
+      if (acts34) {
+        acts34.update(t, dt, camera.position, {
+          nanyanMix: 0,
+          mistGateMix: 0,
+          summitMix: 0,
+          currentP: 0.45,
+        });
+        acts34.setFog(cut3FogColor, fogDensity);
+      }
+      if (zixiaoDiorama) {
+        zixiaoDiorama.update({
+          t,
+          dt,
+          camera,
+          curFog: cut3FogColor,
+          curFogDensity: fogDensity,
+          state: CUT3_ZIXIAO_STATE,
+        });
+      }
+      mirrorWater.setFrameUniforms({
+        time: t,
+        fogColor: cut3FogColor,
+        fogDensity,
+        waterTint: CUT3_WATER_TINT,
+        morningMix: 1.0,
+      });
+      mirrorWater.setTimeUniform(t);
+    },
+    restoreFrame(): void {
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.copy(savedFogColor);
+        scene.fog.density = savedFogDensity;
+      }
+      if (scene.background instanceof THREE.Color) {
+        scene.background.copy(savedBgColor);
+      }
+      materials.curSunDir.copy(savedSunDir);
+      materials.curSunColor.copy(savedSunColor);
+      materials.dirLight.color.copy(savedDirColor);
+      materials.dirLight.intensity = savedDirIntensity;
+      materials.hemiLight.intensity = savedHemiIntensity;
+      scene.environmentIntensity = savedEnvIntensity;
+      materials.dirLight.position.copy(savedDirPos);
+      materials.dirLight.target.position.copy(savedDirTargetPos);
+
+      const skyU = materials.skyDomeMat.uniforms;
+      skyU.uTime.value = savedSkyTime;
+      skyU.uMorningMix.value = savedSkyMorning;
+      skyU.uDawnMix.value = savedSkyDawn;
+      skyU.uRimWarm.value = savedSkyRim;
+      skyU.uColdMist.value = savedSkyCold;
+      skyU.uFogColor.value.copy(savedSkyFog);
+
+      for (const am of materials.archMats) {
+        am.uniforms.uFogColor.value.copy(savedFogColor);
+        am.uniforms.uFogDensity.value = savedFogDensity;
+        am.uniforms.uMorningMix.value = savedArchMorning;
+        am.uniforms.uDawnMix.value = savedArchDawn;
+        am.uniforms.uSunDir.value.copy(savedSunDir);
+        am.uniforms.uSunColor.value.copy(savedSunColor);
+        am.uniforms.uCloudTime.value = savedArchCloudTime;
+      }
+
+      if (acts34) {
+        acts34.group.visible = savedActs34Visible;
+      }
+      if (zixiaoDiorama) {
+        zixiaoDiorama.update({
+          t: savedSkyTime,
+          dt: 0.016,
+          camera,
+          curFog: savedFogColor,
+          curFogDensity: savedFogDensity,
+          state: zixiaoState,
+        });
+      }
+      mirrorWater.setActiveTerrace(savedActiveTerrace, camera.position.z);
+    },
+  };
+}
+
+function bootWudangApp(): void {
+  const unbindFullscreen = bindFullscreen();
+
+  const isMobile =
+    typeof navigator !== 'undefined' &&
+    (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (typeof window !== 'undefined' && window.innerWidth < 820));
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  const byId = <T extends HTMLElement>(id: string): T | null =>
+    typeof document !== 'undefined' ? (document.getElementById(id) as T | null) : null;
+
+  const stageEl = byId('gl-stage');
+  const enterBtn = byId<HTMLButtonElement>('enterBtn');
+  const enterMutedBtn = byId<HTMLButtonElement>('enterMutedBtn');
+  const heroVeilEl = byId('heroVeil');
+  const entryMistVeilEl = byId('entryMistVeil');
+  const odoNumEl = byId('odoNum');
+  const odoFillEl = byId('odoFill');
+  const odoTagEl = byId('odoTag');
+  const loadNoteEl = byId('loadNote');
+  const earlyRouteBtn = byId<HTMLButtonElement>('routeBtn');
+
+  if (!stageEl) return;
+  const stageRoot: HTMLElement = stageEl;
+
+  const store = createAppStore();
+  const eventBus = createAppEventBus();
+  const ports = createPackageStatePorts(store);
+  const raycaster = new THREE.Raycaster();
+  const timer = new THREE.Timer();
+  timer.connect(document);
+
+  const maxDpr =
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2) : 1;
+  const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
+
+  let curDpr = maxDpr;
+  let renderer: THREE.WebGLRenderer | null = null;
+  let scene: THREE.Scene | null = null;
+  let camera: THREE.PerspectiveCamera | null = null;
+  let ibl: IblManager | null = null;
+  let recoveryHandle: WebGLContextRecoveryHandle | null = null;
+
+  let materials: SanctuaryMaterials | null = null;
+  let mirrorWater: MirrorWaterSystem | null = null;
+  let archSystem: Terrace12Architecture | null = null;
+  let envSystem: MountainEnvironment | null = null;
+  let winBeams: WindowsAndBeamsSystem | null = null;
+  let zixiaoDiorama: ZixiaoRoyalPlaza | null = null;
+  let acts34: Acts3And4Controller | null = null;
+  let cloudIp: CloudIpApparitionsController | null = null;
+  let postFx: SanctuaryPostFx | null = null;
+  let cinema3D: Cinema3DCutRenderer | null = null;
+  let audioAdapter: OpeningAudioAdapter | null = null;
+  let hud: HudInspectAdapter | null = null;
+  let journey: JourneyController | null = null;
+  let recall: SummitRecallController | null = null;
+  let backgroundWarmupHandle: BackgroundWarmupHandle | null = null;
+
+  let rawLoadProgress = 0.0;
+  let preloadTimedOut = false;
+  let pendingRouteJump = false;
+  let mainLoopStarted = false;
+  let backgroundHydrated = false;
+  let sunriseHdriRequested = false;
+  let dawnHdriRequested = false;
+  let sunriseHdriTimer = 0;
+  let assetsFallbackTimer = 0;
+  let preloadTimeoutTimer = 0;
+  let preloaderRafId = 0;
+  let preloaderLastTs = 0;
+
+  let lastChimeTerrace = 0;
+  let acts34Primed = false;
+  let lastWakeTs = -10;
+  let lastCascadeRipple = 0;
+  let focusMixGlobal = 0.0;
+
+  const curFog = new THREE.Color();
+  const curWaterTint = new THREE.Color();
+  const desiredPosTmp = new THREE.Vector3();
+  const desiredLookTmp = new THREE.Vector3();
+  const sampleScratch: RouteSampleMutable = { pos: [0, 0, 0], look: [0, 0, 0], alt: 180 };
+
+  const onEarlyRouteClick = (): void => {
+    if (!journey) pendingRouteJump = true;
+  };
+  earlyRouteBtn?.addEventListener('click', onEarlyRouteClick);
+
+  function triggerBackgroundHydrationAndWarmup(): void {
+    if (backgroundHydrated || store.state.runtime.pageDisposed) return;
+    backgroundHydrated = true;
+
+    dawnHdriRequested = true;
+    ibl?.ensureDawnHdri();
+    envSystem?.ensureDistantPeakPhotos(1);
+    winBeams?.ensureAct1Ready();
+    cloudIp?.ensureAct1Loaded();
+    zixiaoDiorama?.ensurePreloaded();
+
+    if (!backgroundWarmupHandle && renderer && scene && camera) {
+      backgroundWarmupHandle = scheduleBackgroundWarmup({
+        renderer,
+        scene,
+        camera,
+        getPageDisposed: () => store.state.runtime.pageDisposed,
+        shouldPause: () =>
+          Boolean(
+            document.hidden ||
+            store.state.runtime.interludeActive ||
+            store.state.runtime.glPaused ||
+            store.state.route.portalZooming ||
+            Math.abs(store.state.route.targetP - store.state.route.currentP) > 0.004,
+          ),
+        materialsPerSlice: isMobile ? 1 : 2,
+      });
+    }
+
+    if (!sunriseHdriTimer) {
+      sunriseHdriTimer = window.setTimeout(() => {
+        sunriseHdriTimer = 0;
+        if (store.state.runtime.pageDisposed) return;
+        envSystem?.ensureDistantPeakPhotos(2);
+        if (!isMobile && (!store.state.runtime.entered || store.state.runtime.interludeActive)) {
+          sunriseHdriRequested = true;
+          ibl?.ensureSunriseHdri();
+          acts34?.ensureAssetsForProgress(0.35);
+        }
+      }, 600);
+    }
+  }
+
+  const preloader = createUnblockedPreloader({
+    odoNumEl,
+    odoFillEl,
+    odoTagEl,
+    loadNoteEl,
+    enterBtn,
+    enterMutedBtn,
+    heroVeilEl,
+    entryMistVeilEl,
+    prefersReduced,
+    minDurationSec: 0,
+    onComplete: () => {
+      store.state.runtime.heroReady = true;
+      store.state.runtime.assetsReady = true;
+      rawLoadProgress = 1.0;
+      triggerBackgroundHydrationAndWarmup();
+    },
+  });
+
+  function stopPreloaderRaf(): void {
+    if (preloaderRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(preloaderRafId);
+      preloaderRafId = 0;
+    }
+  }
+
+  function preloaderRafTick(now: number): void {
+    if (store.state.runtime.pageDisposed || mainLoopStarted) {
+      preloaderRafId = 0;
+      return;
+    }
+    const dt =
+      preloaderLastTs > 0
+        ? Math.min(0.05, Math.max(0.001, (now - preloaderLastTs) * 0.001))
+        : 0.016;
+    preloaderLastTs = now;
+    if (!document.hidden) {
+      store.state.camera.simTime += dt;
+      preloader.tick(dt);
+      hud?.updateBaguaCursor(dt);
+    }
+    preloaderRafId = requestAnimationFrame(preloaderRafTick);
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    preloaderRafId = requestAnimationFrame(preloaderRafTick);
+  }
+
+  function renderOne3DFrame(): void {
+    ibl?.ensureFallbackIbl();
+    postFx?.renderOne3DFrame();
+  }
+
+  function update3DLightCurtains(t: number, dt: number): void {
+    if (!envSystem || !archSystem || !camera) return;
+    const vis = envSystem.updateLightCurtains({
+      t,
+      dt,
+      gateActive: Boolean(
+        store.state.runtime.entered &&
+        !store.state.runtime.interludeActive &&
+        !store.state.route.portalZooming &&
+        !store.state.interaction.inspecting,
+      ),
+      camera,
+      raycaster,
+      mouseNdc: store.state.interaction.mouseNdc,
+      mouseSmooth: store.state.interaction.mouseSmooth,
+      archPortalMat: archSystem.archPortalMat,
+      archPortalMesh: archSystem.archPortalMesh,
+      reducedMotion: prefersReduced,
+    });
+    store.state.interaction.act2CurtainVis = vis.act2CurtainVis;
+    store.state.interaction.act4CurtainVis = vis.act4CurtainVis;
+  }
+
+  function mainAnimationTick(): void {
+    if (
+      document.hidden ||
+      store.state.runtime.pageDisposed ||
+      !renderer ||
+      !scene ||
+      !camera ||
+      !materials ||
+      !mirrorWater ||
+      !archSystem ||
+      !envSystem ||
+      !winBeams ||
+      !cloudIp ||
+      !audioAdapter ||
+      !hud ||
+      !journey ||
+      !recall
+    ) {
+      return;
+    }
+
+    timer.update();
+    const rawDt = Math.min(0.5, timer.getDelta());
+    const dt = Math.min(0.05, rawDt);
+    store.state.camera.simTime += dt;
+    const t = store.state.camera.simTime;
+
+    const modalOpen = journey.isModalOpen();
+    if (!store.state.runtime.heroReady) preloader.tick(dt);
+    hud.updateBaguaCursor(dt);
+    if (!store.state.runtime.heroReady) return;
+    journey.syncEpilogueScrollState();
+
+    if (
+      store.state.runtime.interludeActive ||
+      store.state.runtime.glPaused ||
+      store.state.runtime.epiloguePaused ||
+      modalOpen
+    ) {
+      return;
+    }
+
+    const { route, interaction, runtime } = store.state;
+    interaction.mouseSmooth.lerp(interaction.mouseNdc, prefersReduced ? 1 : Math.min(1, dt * 4.5));
+
+    // Hero cover subtle parallax before entry (leave CSS cloud banks & geese untouched)
+    if (!route.portalZooming) {
+      if (runtime.entered || runtime.revealed3DForRun) {
+        if (hud.gateLayer && !hud.gateLayer.hidden) hud.gateLayer.hidden = true;
+      } else {
+        if (hud.gateLayer && hud.gateLayer.hidden) hud.gateLayer.hidden = false;
+        if (hud.gatePeaks && !prefersReduced) {
+          hud.gatePeaks.style.transform = `translate3d(${(-interaction.mouseSmooth.x * 8).toFixed(1)}px, ${(interaction.mouseSmooth.y * 5).toFixed(1)}px, 0)`;
+        }
+      }
+    }
+
+    const isPreEntryIdle =
+      runtime.heroReady && !runtime.entered && !route.portalZooming && !runtime.interludeActive;
+    if (isPreEntryIdle) return;
+
+    if (runtime.entered) {
+      curDpr = adaptiveQuality.sampleFrame(rawDt);
+    }
+
+    const summitStep = journey.tickSummit(rawDt);
+    if (!summitStep && prefersReduced) {
+      route.currentP = route.targetP;
+    } else if (!summitStep) {
+      const onStair1 =
+        THREE.MathUtils.smoothstep(route.currentP, 0.29, 0.34) *
+        (1.0 - THREE.MathUtils.smoothstep(route.currentP, 0.37, 0.41));
+      const onStair2 =
+        THREE.MathUtils.smoothstep(route.currentP, 0.53, 0.57) *
+        (1.0 - THREE.MathUtils.smoothstep(route.currentP, 0.6, 0.63));
+      const onStair3 =
+        THREE.MathUtils.smoothstep(route.currentP, 0.72, 0.76) *
+        (1.0 - THREE.MathUtils.smoothstep(route.currentP, 0.8, 0.83));
+      const dampRate = THREE.MathUtils.lerp(2.8, 2.1, Math.max(onStair1, onStair2, onStair3));
+      route.currentP += (route.targetP - route.currentP) * (1.0 - Math.exp(-dampRate * dt));
+    }
+
+    const vel = prefersReduced ? 0 : Math.abs(route.currentP - route.prevP) / Math.max(dt, 0.001);
+    const prevRouteP = route.prevP;
+    route.prevP = route.currentP;
+    const jumpTargetNow = route.jumpTargetP;
+    const isProgrammaticJump = typeof jumpTargetNow === 'number';
+    if (isProgrammaticJump && Math.abs(route.currentP - jumpTargetNow) < 0.012) {
+      route.jumpTargetP = null;
+    }
+
+    // Camera spline pose & FOV bloom
+    const sample = sampleRoute(route.currentP, sampleScratch);
+    hud.updateStageUI(route.currentP, sample.alt);
+
+    const inspecting = interaction.inspecting;
+    const desiredPos = inspecting
+      ? desiredPosTmp.copy(inspecting.camPos)
+      : desiredPosTmp.set(sample.pos[0], sample.pos[1], sample.pos[2]);
+    const desiredLook = inspecting
+      ? desiredLookTmp.copy(inspecting.lookPos)
+      : desiredLookTmp.set(sample.look[0], sample.look[1], sample.look[2]);
+
+    if (inspecting?.orbitCenter && !prefersReduced) {
+      const oa = Math.sin((t - (inspecting.orbitT0 ?? 0)) * 0.24) * (inspecting.orbitAmp ?? 0.28);
+      const orbitR = inspecting.orbitRadius ?? 18.6;
+      const orbitY = inspecting.orbitY ?? desiredPos.y;
+      desiredPos.set(
+        inspecting.orbitCenter.x + Math.sin(oa) * orbitR,
+        orbitY,
+        inspecting.orbitCenter.z + Math.cos(oa) * orbitR,
+      );
+    }
+
+    if (route.portalZooming) {
+      desiredPos.set(0, 1.42 + route.portalProgress * 0.06, 5.4 - route.portalProgress * 7.2);
+      desiredLook.set(0.0, 1.74, -26.0);
+    } else if (!inspecting && !prefersReduced) {
+      desiredPos.x += interaction.mouseSmooth.x * 0.14;
+      desiredPos.y += interaction.mouseSmooth.y * 0.1 + Math.sin(t * 0.9) * 0.016;
+      desiredLook.x += interaction.mouseSmooth.x * 0.36;
+      desiredLook.y += interaction.mouseSmooth.y * 0.28;
+      if (route.currentP > 0.92) {
+        desiredLook.y -= recall.pitch(route.currentP) * desiredPos.distanceTo(desiredLook);
+      }
+    }
+
+    if (prefersReduced) {
+      store.state.camera.curPos.copy(desiredPos);
+      store.state.camera.curLook.copy(desiredLook);
+    } else {
+      const camTight = inspecting ? 5.0 : 5.6;
+      store.state.camera.curPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
+      store.state.camera.curLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
+    }
+    camera.position.copy(store.state.camera.curPos);
+    camera.lookAt(store.state.camera.curLook);
+    camera.updateMatrixWorld();
+
+    interaction.sealChargeCur = prefersReduced
+      ? interaction.sealCharge || 0
+      : THREE.MathUtils.damp(interaction.sealChargeCur, interaction.sealCharge || 0, 7.5, dt);
+    const fovP =
+      inspecting && typeof inspecting.viewP === 'number' ? inspecting.viewP : route.currentP;
+    const targetFov =
+      computeSummitCameraFov(fovP, {
+        aspect: camera.aspect,
+        inspecting: Boolean(inspecting),
+        sealChargeCur: interaction.sealChargeCur,
+        vel,
+        reducedMotion: prefersReduced,
+      }) + (!inspecting && !prefersReduced ? recall.fovBoost(route.currentP) : 0);
+
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov = prefersReduced
+        ? targetFov
+        : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
+      camera.updateProjectionMatrix();
+    }
+
+    update3DLightCurtains(t, dt);
+    hud.updateFloatingArtworkLabels();
+
+    // Multi-Reflector handoff, mountain rings & water wake ripples
+    const activeTIdx = mirrorWater.getActiveTerraceIdx(camera.position.z);
+    mirrorWater.setActiveTerrace(activeTIdx, camera.position.z);
+    const activeMirrorNow = mirrorWater.getActiveMirrorByIdx(activeTIdx);
+
+    materials.skyDome.position.set(0, 6 + camera.position.y * 0.55, -45 + camera.position.z * 0.88);
+    for (const mr of envSystem.mountainRingEntries) {
+      mr.mesh.position.z = mr.baseZ + camera.position.z * mr.parallaxZ;
+      mr.mesh.position.y = mr.baseY + camera.position.y * 0.42;
+    }
+
+    const onMirrorPool =
+      (activeTIdx === 1 && camera.position.z > -49) ||
+      (activeTIdx === 2 && camera.position.z < -67.5 && camera.position.z > -81.1) ||
+      (activeTIdx === 3 && camera.position.z < -122 && camera.position.z > -161.5) ||
+      (activeTIdx === 4 && camera.position.z < -185);
+    if (
+      !prefersReduced &&
+      vel > 0.01 &&
+      t - lastWakeTs > 0.42 &&
+      onMirrorPool &&
+      route.currentP < 0.94
+    ) {
+      mirrorWater.triggerRipple(
+        activeMirrorNow,
+        camera.position.x,
+        camera.position.z - 2.4,
+        0.42,
+        t,
+      );
+      lastWakeTs = t;
+    }
+    if (!prefersReduced && activeTIdx === 1 && t - lastCascadeRipple > 0.65) {
+      mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, -3.9, STAIR_Z0 + 0.6, 0.46, t);
+      mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 3.9, STAIR_Z0 + 0.6, 0.46, t);
+      lastCascadeRipple = t;
+    }
+
+    // 5-Act Atmospheric Progression & Scroll-Driven 5-Stage Golden Summit Dawn (#34)
+    const lowTier = adaptiveQuality.getTier() === 'saver';
+    const targetAtmoP =
+      inspecting && typeof inspecting.viewP === 'number' ? inspecting.viewP : route.currentP;
+    route.atmoP = prefersReduced
+      ? targetAtmoP
+      : route.atmoP + (targetAtmoP - route.atmoP) * (1.0 - Math.exp(-6.5 * dt));
+
+    const morningMix = THREE.MathUtils.smoothstep(route.atmoP, 0.34, 0.48);
+    const nanyanEnter = THREE.MathUtils.smoothstep(route.atmoP, 0.54, 0.64);
+    const dawn = computeSummitDawnState(route.atmoP, { reducedMotion: prefersReduced, lowTier });
+    const routeDawn =
+      inspecting || Math.abs(route.atmoP - route.currentP) > 1e-4
+        ? computeSummitDawnState(route.currentP, { reducedMotion: prefersReduced, lowTier })
+        : dawn;
+
+    const summitMix = dawn.dawnProgress;
+    const nanyanMix = nanyanEnter * (1.0 - summitMix);
+    const mistGateMix = dawn.coldMistMix;
+    const warmFogMix = dawn.ridgeGlintMix * 0.28 + dawn.hallBodyMix * 0.72;
+    const warmWaterMix = dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78;
+    const warmLightMix = dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62;
+
+    curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
+    curFog.lerp(FOG_ACT3, nanyanEnter);
+    curFog.lerp(FOG_ACT4, warmFogMix);
+    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.78);
+
+    let baseDensity = THREE.MathUtils.lerp(0.0044, 0.0036, morningMix);
+    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0042, nanyanEnter);
+    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0024, warmFogMix);
+    const finalDensity = THREE.MathUtils.lerp(baseDensity, dawn.coldMistDensity, mistGateMix);
+
+    if (scene.background instanceof THREE.Color) scene.background.copy(curFog);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.copy(curFog);
+      scene.fog.density = finalDensity;
+    }
+
+    curWaterTint.copy(TINT_ACT1).lerp(TINT_ACT2, morningMix);
+    curWaterTint.lerp(TINT_ACT3, nanyanEnter);
+    curWaterTint.lerp(TINT_ACT4, warmWaterMix);
+
+    mirrorWater.setFrameUniforms({
+      time: t,
+      fogColor: curFog,
+      fogDensity: finalDensity,
+      waterTint: curWaterTint,
+      cursorWorld: interaction.cursorWorld,
+      morningMix: Math.max(morningMix, warmWaterMix),
+    });
+
+    const animT = prefersReduced ? 0.0 : t;
+    const sunX = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(-0.64, -0.44, morningMix),
+      -0.32,
+      warmLightMix,
+    );
+    const sunY = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.5, 0.74, morningMix),
+      0.44,
+      warmLightMix,
+    );
+    const sunZ = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.36, 0.28, morningMix),
+      -0.82,
+      warmLightMix,
+    );
+    materials.curSunDir.set(sunX, sunY, sunZ).normalize();
+    materials.curSunColor.setRGB(
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.04, morningMix), 1.2, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.95, 0.98, morningMix), 0.94, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.88, morningMix), 0.64, warmLightMix),
+    );
+    materials.dirLight.color.setRGB(
+      1.0,
+      THREE.MathUtils.lerp(0.94, 0.85, warmLightMix),
+      THREE.MathUtils.lerp(0.82, 0.62, warmLightMix),
+    );
+    materials.dirLight.intensity = THREE.MathUtils.lerp(
+      2.22,
+      prefersReduced ? 2.3 : 2.4,
+      Math.max(morningMix * 0.45, warmLightMix),
+    );
+    materials.hemiLight.intensity = THREE.MathUtils.lerp(
+      1.06,
+      prefersReduced ? 1.18 : 1.26,
+      Math.max(morningMix * 0.55, warmLightMix),
+    );
+    materials.artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
+    envSystem.setTaijiInspectFade(inspecting?.kind === 'taiji_master' ? 1 : 0, dt);
+
+    const sSnap = 0.25;
+    const stx = Math.round(camera.position.x / sSnap) * sSnap;
+    const sty = Math.round(camera.position.y / sSnap) * sSnap;
+    const stz = Math.round((camera.position.z - 12.0) / sSnap) * sSnap;
+    materials.dirLight.target.position.set(stx, sty, stz);
+    materials.dirLight.position.set(
+      stx + materials.curSunDir.x * 36.0,
+      sty + materials.curSunDir.y * 36.0,
+      stz + materials.curSunDir.z * 36.0,
+    );
+
+    if (!dawnHdriRequested && (runtime.entered || route.portalZooming)) {
+      dawnHdriRequested = true;
+      ibl?.ensureDawnHdri();
+      envSystem.ensureDistantPeakPhotos(1);
+      winBeams.ensureAct1Ready();
+    }
+    if (
+      runtime.entered &&
+      (route.currentP >= 0.14 || route.targetP >= 0.14 || route.atmoP >= 0.14)
+    ) {
+      envSystem.ensureDistantPeakPhotos(2);
+    }
+    if (runtime.entered && runtime.audioOn) {
+      audioAdapter.syncAudioStemsForProgress(
+        isProgrammaticJump ? jumpTargetNow : Math.max(route.currentP || 0, route.targetP || 0),
+        runtime.inEpilogue,
+      );
+    }
+    if (
+      !sunriseHdriRequested &&
+      runtime.heroReady &&
+      runtime.entered &&
+      (route.currentP >= 0.38 || route.targetP >= 0.38 || route.atmoP >= 0.38)
+    ) {
+      sunriseHdriRequested = true;
+      ibl?.ensureSunriseHdri();
+    }
+    if (runtime.entered && (route.currentP >= 0.58 || route.targetP >= 0.58)) {
+      journey.ensureEpilogueLoaded();
+    }
+
+    const envStep = ibl
+      ? ibl.syncEnvironmentForSlot(dawn.envSlot, dawn.envSlot === 'sunrise' ? 2.38 : 0.0, {
+          dt,
+          reducedMotion: prefersReduced,
+        })
+      : { swapTo: null, swapMul: 1.0 };
+    scene.environmentIntensity =
+      THREE.MathUtils.lerp(0.84, prefersReduced ? 1.06 : 1.14, warmLightMix) *
+      (1.0 - 0.26 * mistGateMix) *
+      (1.0 - 0.78 * dawn.envSwapDip) *
+      envStep.swapMul;
+
+    for (const am of materials.archMats) {
+      am.uniforms.uFogColor.value.copy(curFog);
+      am.uniforms.uFogDensity.value = finalDensity;
+      am.uniforms.uMorningMix.value = morningMix;
+      am.uniforms.uDawnMix.value = warmLightMix;
+      am.uniforms.uSunDir.value.copy(materials.curSunDir);
+      am.uniforms.uSunColor.value.copy(materials.curSunColor);
+      am.uniforms.uCloudTime.value = animT;
+    }
+    archSystem.cascadeMat.uniforms.uTime.value = animT;
+    archSystem.underCloudMat.uniforms.uTime.value = animT;
+
+    for (const mm of envSystem.mountainMats) {
+      mm.uniforms.uTime.value = animT;
+      mm.uniforms.uFogColor.value.copy(curFog);
+      mm.uniforms.uMorningMix.value = morningMix;
+      if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = warmLightMix;
+      if (mm.uniforms.uColdMist) mm.uniforms.uColdMist.value = mistGateMix;
+    }
+    archSystem.skylightCloudMat.uniforms.uTime.value = animT;
+    archSystem.skylightCloudMat.uniforms.uMorningMix.value = morningMix;
+    archSystem.sunbeamMat.uniforms.uTime.value = animT;
+    archSystem.sunbeamMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
+    envSystem.moteMat.uniforms.uTime.value = animT;
+    envSystem.moteMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
+    envSystem.moteMat.uniforms.uPixelRatio.value = curDpr;
+
+    const skyU = materials.skyDomeMat.uniforms;
+    skyU.uTime.value = animT;
+    skyU.uMorningMix.value = morningMix;
+    skyU.uDawnMix.value = warmLightMix * (prefersReduced ? 0.55 : 1.0);
+    skyU.uRimWarm.value = dawn.cloudRimMix * (prefersReduced ? 0.45 : 1.0);
+    skyU.uColdMist.value = mistGateMix;
+    skyU.uFogColor.value.copy(curFog);
+
+    for (const cs of envSystem.cloudSheets) {
+      cs.mat.uniforms.uTime.value = animT;
+      cs.mat.uniforms.uMorningMix.value = morningMix;
+      cs.mesh.position.x = cs.baseX + (prefersReduced ? 0.0 : Math.sin(t * 0.14 + cs.ph) * 2.0);
+    }
+
+    if (acts34) {
+      if (runtime.entered) acts34.ensureAssetsForProgress(route.atmoP);
+      const inspKind = inspecting?.kind;
+      if (
+        !acts34Primed ||
+        acts34.group.visible ||
+        camera.position.z < -56.0 ||
+        inspKind === 'dragon' ||
+        inspKind === 'golden_hall'
+      ) {
+        acts34Primed = true;
+        acts34.update(t, dt, camera.position, {
+          nanyanMix,
+          mistGateMix,
+          summitMix,
+          currentP: route.atmoP,
+          inspectKind: inspKind ?? null,
+          dawn,
+          routeBodyLit: routeDawn.hallBodyMix,
+          lowTier,
+          reducedMotion: prefersReduced,
+        });
+        acts34.setFog(curFog, finalDensity);
+      }
+    }
+
+    if (zixiaoDiorama) {
+      zixiaoDiorama.update({
+        t,
+        dt,
+        camera,
+        curFog,
+        curFogDensity: finalDensity,
+        state: ports.zixiaoState,
+      });
+    }
+
+    cloudIp.update({
+      t,
+      dt,
+      gateActive: Boolean(
+        runtime.entered && !runtime.interludeActive && !route.portalZooming && !runtime.inEpilogue,
+      ),
+      camera,
+      raycaster,
+      mouseNdc: interaction.mouseNdc,
+      currentP: route.atmoP,
+      routeP: route.currentP,
+      summitMix,
+      dawn: routeDawn,
+      reducedMotion: prefersReduced,
+      lowTier,
+      programmaticJump: isProgrammaticJump,
+      curFog,
+      inspectKind: inspecting ? inspecting.kind : null,
+    });
+
+    envSystem.updateFloatingLeaves({
+      t,
+      dt,
+      activeTIdx,
+      cursorWorld: interaction.cursorWorld,
+      camera,
+      vel,
+    });
+
+    for (const fs of archSystem.floatingSteps) {
+      fs.grp.position.y = fs.baseY + (prefersReduced ? 0.0 : Math.sin(t * 1.05 + fs.phase) * 0.028);
+    }
+
+    mirrorWater.updateWaterClickRings(t, camera, curDpr);
+
+    focusMixGlobal = THREE.MathUtils.damp(focusMixGlobal, inspecting ? 1.0 : 0.0, 4.5, dt);
+    winBeams.updateWindowsAndBeams({
+      t,
+      dt,
+      camera,
+      raycaster,
+      curFog,
+      curFogDensity: finalDensity,
+      state: ports.winBeamsState,
+    });
+
+    recall.update(t);
+    hud.trackDwell(dt, vel);
+    journey.syncSummitTriggerVisibility();
+
+    const audioRouteP = isProgrammaticJump ? jumpTargetNow : route.currentP;
+    const routeAudio = computeRouteAudioState(
+      audioRouteP,
+      audioRouteP === route.currentP ? routeDawn : null,
+    );
+    const chimeRes = resolveTerraceChimeTransition(lastChimeTerrace, {
+      routeP: route.currentP,
+      prevRouteP,
+      morningMix: THREE.MathUtils.smoothstep(route.currentP, 0.34, 0.48),
+      ridgeGlintMix: routeDawn.ridgeGlintMix,
+      audioOn: runtime.audioOn,
+      inEpilogue: runtime.inEpilogue,
+      inspecting: Boolean(inspecting),
+      programmaticJump: isProgrammaticJump,
+    });
+    lastChimeTerrace = chimeRes.nextTier;
+
+    if (runtime.audioOn && !runtime.inEpilogue) {
+      try {
+        const hallIn =
+          THREE.MathUtils.smoothstep(-camera.position.z, 93.8, 95.8) *
+          (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
+        wudangAudio.updateScene3DMix({
+          ...routeAudio,
+          altitudeM: sample.alt,
+          hallInteriorMix: hallIn,
+          elapsedSec: t,
+        });
+      } catch {
+        // Ignore transient audio context errors while unlocking.
+      }
+      if (chimeRes.cue === 'zixiao') {
+        wudangAudio.playZixiaoRevealChord();
+      } else if (chimeRes.cue === 'summit') {
+        recall.chord();
+        wudangAudio.playSummitCloudBreakClimax();
+      }
+    }
+
+    const cinePass = postFx?.cinePass ?? null;
+    if (cinePass) {
+      const gateMist = prefersReduced
+        ? 0.0
+        : Math.exp(-Math.pow((route.atmoP - 0.09) / 0.045, 2)) * 0.45;
+      const stairMist = prefersReduced
+        ? 0.0
+        : Math.exp(-Math.pow((route.atmoP - 0.35) / 0.05, 2)) * 0.3;
+      const heavenMist = dawn.portalMistCap;
+      const focusBreath = prefersReduced
+        ? 0.0
+        : Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
+      cinePass.uniforms.uTime.value = animT;
+      cinePass.uniforms.uPortalMist.value = Math.max(
+        gateMist,
+        stairMist,
+        heavenMist,
+        focusBreath,
+        prefersReduced ? 0.0 : interaction.sealChargeCur * 0.44,
+      );
+      cinePass.uniforms.uInspectVig.value = Math.max(
+        focusMixGlobal,
+        interaction.sealChargeCur * 0.36,
+      );
+    }
+
+    renderOne3DFrame();
+  }
+
+  function handoffToMainLoop(): void {
+    if (mainLoopStarted || store.state.runtime.pageDisposed || !renderer) return;
+    mainLoopStarted = true;
+    stopPreloaderRaf();
+    timer.reset();
+    renderer.setAnimationLoop(mainAnimationTick);
+  }
+
+  const onResize = (): void => {
+    if (!renderer || !camera) return;
+    const winW = window.innerWidth;
+    const winH = window.innerHeight;
+    camera.aspect = winW / Math.max(1, winH);
+    const inspecting = store.state.interaction.inspecting;
+    const rP =
+      inspecting && typeof inspecting.viewP === 'number'
+        ? inspecting.viewP
+        : store.state.route.currentP;
+    camera.fov = computeSummitCameraFov(rP, {
+      aspect: camera.aspect,
+      inspecting: Boolean(inspecting),
+      sealChargeCur: store.state.interaction.sealChargeCur,
+      vel: 0,
+      reducedMotion: prefersReduced,
+    });
+    camera.updateProjectionMatrix();
+    renderer.setSize(winW, winH);
+    postFx?.resize(winW, winH);
+    if (
+      store.state.runtime.entered &&
+      !store.state.runtime.inEpilogue &&
+      !store.state.runtime.interludeActive &&
+      journey
+    ) {
+      journey.syncWindowScroll(store.state.route.targetP * journey.getTrackMaxScroll(), 360);
+    }
+    ScrollTrigger.refresh();
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', onResize);
+  }
+
+  async function bootScene(): Promise<void> {
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 1: Lightweight WebGL2 renderer, scene, camera & loaders
+    preloader.setPhase('build', 0.14, '山岚渐起，正在启幕玄岳云台……');
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      stopPreloaderRaf();
+      document.body.classList.remove('locked');
+      document.body.classList.add('in-epilogue');
+      const epiEl = byId('epilogueSection');
+      if (epiEl) epiEl.inert = false;
+      heroVeilEl?.classList.add('entered');
+      entryMistVeilEl?.classList.add('cleared');
+      const gateEl = byId('gateLayer');
+      if (gateEl) gateEl.hidden = true;
+      const trackEl = byId('openingTrack');
+      if (trackEl) trackEl.hidden = true;
+      void import('../packages/epilogue')
+        .then((m) =>
+          m.mountEpilogueAtelier({
+            onReturnTo3D: () => {},
+            onReturnToGate: () => {},
+            audio: wudangAudio,
+          }),
+        )
+        .catch(() => {});
+      return;
+    }
+
+    const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    renderer.setPixelRatio(curDpr);
+    renderer.setSize(winW, winH);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.96;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    stageRoot.appendChild(renderer.domElement);
+
+    scene = new THREE.Scene();
+    scene.background = FOG_ACT1.clone();
+    scene.fog = new THREE.FogExp2(FOG_ACT1.getHex(), 0.0046);
+    scene.environmentIntensity = 0.78;
+
+    camera = new THREE.PerspectiveCamera(44.5, winW / Math.max(1, winH), 0.15, 420);
+    camera.position.set(0, 1.42, 5.4);
+    camera.lookAt(0.0, 1.72, -26.0);
+
+    const hdrLoader = new HDRLoader();
+    ibl = createIblManager({
+      renderer,
+      scene,
+      isPageDisposed: () => store.state.runtime.pageDisposed,
+      hdrLoader,
+    });
+    recoveryHandle = bindWebGLContextRecovery({
+      canvas: renderer.domElement,
+      store,
+      eventBus,
+      iblManager: ibl,
+      onContextLost: () => {
+        mirrorWater?.ancientMirror?.resetPointerState();
+      },
+      onContextRestored: () => {
+        if (!store.state.runtime.interludeActive) {
+          store.state.runtime.glPaused = false;
+        }
+      },
+    });
+
+    const loadMgr = new THREE.LoadingManager(
+      () => {
+        rawLoadProgress = 1.0;
+        store.state.runtime.assetsReady = true;
+        preloader.setPhase('assets', 1.0);
+      },
+      (_u, l, total) => {
+        if (total > 0) rawLoadProgress = Math.max(rawLoadProgress, l / total);
+        preloader.setPhase(
+          'assets',
+          rawLoadProgress,
+          `正在铺展武当古图与云台实景（${l} / ${total}）……`,
+        );
+      },
+    );
+    const texLoader = new THREE.TextureLoader(loadMgr);
+    const deferredTexLoader = new THREE.TextureLoader();
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+    const loadTex = (url: string, srgb = true, rx = 1, ry = 1): THREE.Texture => {
+      const t = (store.state.runtime.heroReady ? deferredTexLoader : texLoader).load(url);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = maxAniso;
+      if (rx !== 1 || ry !== 1) {
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(rx, ry);
+      }
+      return t;
+    };
+
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 2: Materials & procedural bluestone / Ming glazed tile maps
+    preloader.setPhase('build', 0.3, '正在凝塑青石丹墙与琉璃瓦韵……');
+    materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 3: Mirror water system & Terrace 1-2 architecture
+    preloader.setPhase('build', 0.46, '正在铺展玄岳门叠水天镜……');
+    mirrorWater = createMirrorWaterSystem({
+      scene,
+      loadTex,
+      isMobile,
+      prefersReduced,
+      fogAct1: FOG_ACT1,
+      curDpr,
+      taijiArrayTex: materials.taijiArrayTex,
+      state: ports.waterState,
+      getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
+      playWaterDropChime: (wx, wz) => audioAdapter?.playWaterDropChime(wx, wz),
+      getCameraZ: () => (camera ? camera.position.z : 5.4),
+    });
+    archSystem = buildTerrace12Architecture({ scene, fogAct1: FOG_ACT1, materials });
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 4: Mountain environment & Act 1 gallery windows / Twelve Beams
+    preloader.setPhase('build', 0.62, '正在铺开群峰云岚与古建画窗……');
+    envSystem = buildMountainEnvironment({
+      scene,
+      fogAct1: FOG_ACT1,
+      cloudPuffTexs: materials.cloudPuffTexs,
+      maxAniso,
+      isMobile,
+      curDpr,
+      loadTex,
+    });
+    winBeams = buildWindowsAndBeams({
+      scene,
+      loadTex,
+      loadMgr,
+      fogAct1: FOG_ACT1,
+      materials,
+      deferBeams: true,
+    });
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 5: Act 2 Zixiao Royal Plaza diorama
+    preloader.setPhase('build', 0.76, '正在筑起紫霄宫重檐崇台……');
+    zixiaoDiorama = buildZixiaoRoyalPlaza({
+      scene,
+      loadTex,
+      fogAct1: FOG_ACT1,
+      materials,
+      interactables: winBeams.interactables,
+    });
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 6: Acts 3-4 sanctuaries & cloud-sea IP apparitions
+    preloader.setPhase('build', 0.9, '正在勾勒南岩绝壁与天柱金顶……');
+    acts34 = buildActs3And4({
+      scene,
+      materials: {
+        redWallMat: materials.redWallMat,
+        slateWallMat: materials.slateWallMat,
+        basaltWallMat: materials.basaltWallMat,
+        stoneMat: materials.stoneMat,
+        copingMat: materials.copingMat,
+        bronzeMat: materials.bronzeMat,
+        timberMat: materials.timberMat,
+        glazedTileMat: materials.glazedTileMat,
+        glazedEaveMats: materials.glazedEaveMats,
+        bluestoneMaps: materials.bluestoneMaps,
+        fogColor: FOG_ACT1,
+      },
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      loadTex,
+      skyAssets: {
+        cloudPuffTexs: materials.cloudPuffTexs,
+        cloudSeaRealTex: materials.cloudSeaRealTex,
+      },
+      TERRACE2_Y,
+      TERRACE3_Y,
+      TERRACE4_Y,
+      interactables: winBeams.interactables,
+      windowMeta: WINDOWS,
+      onPlayFoley: (type, opts = {}) => {
+        if (
+          !store.state.runtime.audioOn ||
+          store.state.runtime.inEpilogue ||
+          (typeof store.state.route.jumpTargetP === 'number' && !store.state.interaction.inspecting)
+        ) {
+          return;
+        }
+        eventBus.emit('foley:play', { type });
+        if (type === 'crane_call') wudangAudio.playCraneCall(opts);
+      },
+    });
+
+    cloudIp = buildCloudIpApparitions({
+      scene,
+      archPortalMat: archSystem.archPortalMat,
+      archPortalMesh: archSystem.archPortalMesh,
+      interactables: winBeams.interactables,
+      fogAct1: FOG_ACT1,
+      loadMgr,
+      maxAniso,
+      isMobile,
+      onUnlockWonder: (id: CloudWonderId) => {
+        if (store.unlockWonder(id)) {
+          eventBus.emit('wonder:unlocked', { id });
+          hud?.showWonderToast(id);
+          if (
+            store.state.runtime.audioOn &&
+            !store.state.interaction.inspecting &&
+            !store.state.runtime.inEpilogue
+          ) {
+            wudangAudio.playDaoistQing({
+              gain: 0.24,
+              rate: id === 'feishu_nanyan' ? PENTATONIC_RATES.QING_C5 : PENTATONIC_RATES.QING_G4,
+              pan: 0,
+            });
+            if (id === 'taiji_cloud' || id === 'feishu_nanyan') {
+              wudangAudio.playSilkWindSwish({ pan: 0, intensity: 0.55 });
+            }
+          }
+        }
+      },
+      onPlayFoley: (type, opts = {}) => {
+        if (
+          !store.state.runtime.audioOn ||
+          store.state.runtime.inEpilogue ||
+          (typeof store.state.route.jumpTargetP === 'number' && !store.state.interaction.inspecting)
+        ) {
+          return;
+        }
+        eventBus.emit('foley:play', { type });
+        if (type === 'silk_wind' || type === 'feishu_whoosh') {
+          wudangAudio.playSilkWindSwish(opts);
+        } else if (type === 'feishu_chirp') {
+          wudangAudio.playFeishuChirp(opts);
+        } else if (type === 'xuanwu_breath') {
+          wudangAudio.playCelestialSubBreath(opts);
+        }
+      },
+    });
+    await yieldToPaint(1);
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 7: PostFX, audio adapter, HUD, journey/portal controller & summit recall
+    preloader.setPhase('build', 1.0);
+    postFx = createSanctuaryPostFx({ renderer, scene, camera, isMobile, curDpr });
+    adaptiveQuality.attachTargets({ renderer, postFx, mirrorWater });
+    curDpr = adaptiveQuality.getCurDpr();
+
+    audioAdapter = createOpeningAudioAdapter({
+      wudangAudio,
+      state: ports.audioState,
+      camera,
+      getInterlude: () => journey?.interlude,
+    });
+
+    hud = createHudInspectAdapter({
+      store,
+      eventBus,
+      camera,
+      renderer,
+      acts34,
+      zixiaoDiorama,
+      cloudIp,
+      artifactGroup: winBeams.artifactGroup,
+      windowEntries: winBeams.windowEntries,
+      interactables: winBeams.interactables,
+      raycaster,
+      mirrorWater,
+      wudangAudio,
+    });
+
+    cinema3D = createCinema3DCutRenderer({
+      renderer,
+      scene,
+      camera,
+      liveCutPort: createCinemaLiveCutPort({
+        scene,
+        camera,
+        materials,
+        mirrorWater,
+        zixiaoDiorama,
+        zixiaoState: ports.zixiaoState,
+        acts34,
+        envSystem,
+        ibl,
+      }),
+    });
+
+    journey = createJourneyController({
+      store,
+      eventBus,
+      camera,
+      renderer,
+      stageEl: stageRoot,
+      prefersReduced,
+      hud,
+      mirrorWater,
+      wudangAudio,
+      audioAdapter,
+      cinema3D,
+      renderOne3DFrame,
+      completeHeroPreloader: () => preloader.completeNow(),
+    });
+
+    recall = createSummitRecall({
+      scene,
+      state: ports.recallState,
+      camera,
+      scrollCtrl: journey,
+      cloudIp,
+      mirrorWater: {
+        mirrorTerrace4: mirrorWater.mirrorTerrace4,
+        triggerRipple: (targetMirror, wx, wz, strength, nowSec) => {
+          mirrorWater?.triggerRipple(targetMirror, wx, wz, strength, nowSec);
+        },
+      },
+      adaptiveQuality,
+      prefersReduced,
+      playWaterDropChime: (wx, wz) => audioAdapter?.playWaterDropChime(wx, wz),
+      wudangAudio,
+    });
+
+    // Immediately cull Acts 2-4 distant subtrees so Tier-1 warmup compiles only visible Act 1
+    mirrorWater.setActiveTerrace(1, camera.position.z);
+    acts34.update(0, 0.016, camera.position, { nanyanMix: 0, mistGateMix: 0, summitMix: 0 });
+    zixiaoDiorama.update({
+      t: 0,
+      dt: 0.016,
+      camera,
+      curFog: FOG_ACT1,
+      curFogDensity: 0.0046,
+      state: ports.zixiaoState,
+    });
+    acts34Primed = true;
+
+    if (pendingRouteJump) {
+      pendingRouteJump = false;
+      journey.scrollToEpilogue(false);
+      handoffToMainLoop();
+      return;
+    }
+
+    // Step 8: Wait ONLY for Core Entry Ready (Act 1 base textures + Prologue Pass-1 head plates)
+    const isInterludeHeadReady = (): boolean => {
+      const st = journey?.interlude.getState();
+      if (!st) return false;
+      return typeof st.headReady === 'boolean' ? st.headReady : st.loadedFrames >= 48;
+    };
+    const getInterludeHeadRatio = (): number => {
+      const st = journey?.interlude.getState();
+      if (!st) return 0.0;
+      return st.headReady ? 1.0 : Math.min(1.0, st.loadedFrames / 48.0);
+    };
+
+    assetsFallbackTimer = window.setTimeout(() => {
+      assetsFallbackTimer = 0;
+      if (!store.state.runtime.assetsReady) {
+        rawLoadProgress = 1.0;
+        store.state.runtime.assetsReady = true;
+        preloader.setPhase('assets', 1.0);
+      }
+    }, 3000);
+
+    preloadTimeoutTimer = window.setTimeout(() => {
+      preloadTimeoutTimer = 0;
+      if (!store.state.runtime.heroReady) preloadTimedOut = true;
+    }, 3500);
+
+    while (
+      !store.state.runtime.pageDisposed &&
+      !preloader.isCompleted() &&
+      !((store.state.runtime.assetsReady && isInterludeHeadReady()) || preloadTimedOut)
+    ) {
+      preloader.setPhase('assets', rawLoadProgress);
+      preloader.setPhase('interlude', getInterludeHeadRatio());
+      await yieldToPaint(1);
+    }
+
+    if (assetsFallbackTimer) clearTimeout(assetsFallbackTimer);
+    if (preloadTimeoutTimer) clearTimeout(preloadTimeoutTimer);
+    assetsFallbackTimer = 0;
+    preloadTimeoutTimer = 0;
+
+    if (store.state.runtime.pageDisposed) return;
+    preloader.setPhase('assets', 1.0);
+    preloader.setPhase('interlude', 1.0);
+
+    // Step 9: Tier-1 Core Warmup (visible Act 1 textures + hardware-only visible Act 1 shaders + 1 frame)
+    if (!preloader.isCompleted()) {
+      await warmUpCoreEntry({
+        renderer,
+        scene,
+        camera,
+        beforeCompile: () => {
+          ibl?.ensureFallbackIbl();
+        },
+        renderOneFrame: renderOne3DFrame,
+        getPageDisposed: () => store.state.runtime.pageDisposed || preloader.isCompleted(),
+        isMobile,
+        onProgress: (f) => preloader.setPhase('warmup', f),
+        onNote: (n) => preloader.setNote(n),
+      });
+    }
+    if (store.state.runtime.pageDisposed) return;
+
+    // Step 10: Reveal Hero immediately (no forced 3.4s wait) and hand off to main loop
+    preloader.markReadyForReveal();
+    while (!store.state.runtime.pageDisposed && !preloader.isCompleted()) {
+      await yieldToPaint(1);
+    }
+    if (store.state.runtime.pageDisposed) return;
+    handoffToMainLoop();
+  }
+
+  void bootScene();
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && !store.state.runtime.pageDisposed) {
+        if (!store.state.runtime.interludeActive) store.state.runtime.glPaused = false;
+        if (store.state.runtime.audioOn) void wudangAudio.setSoundEnabled(true, 0.25);
+      }
+    });
+
+    window.addEventListener('pagehide', (e) => {
+      if (e.persisted) {
+        store.state.runtime.glPaused = true;
+        if (store.state.runtime.audioOn) void wudangAudio.setSoundEnabled(false, 0.08);
+        return;
+      }
+      store.state.runtime.pageDisposed = true;
+      stopPreloaderRaf();
+      earlyRouteBtn?.removeEventListener('click', onEarlyRouteClick);
+      window.removeEventListener('resize', onResize);
+      unbindFullscreen();
+      backgroundWarmupHandle?.cancel();
+      backgroundWarmupHandle = null;
+      if (sunriseHdriTimer) clearTimeout(sunriseHdriTimer);
+      if (assetsFallbackTimer) clearTimeout(assetsFallbackTimer);
+      if (preloadTimeoutTimer) clearTimeout(preloadTimeoutTimer);
+      sunriseHdriTimer = 0;
+      assetsFallbackTimer = 0;
+      preloadTimeoutTimer = 0;
+
+      try {
+        renderer?.setAnimationLoop(null);
+        recoveryHandle?.dispose();
+        hud?.dispose();
+        journey?.dispose();
+        disposeSceneGpuResources({
+          scene,
+          renderer,
+          disposables: [
+            timer,
+            cinema3D,
+            recall,
+            ibl,
+            postFx,
+            audioAdapter,
+            mirrorWater,
+            zixiaoDiorama,
+            acts34?.summitGoldenHall,
+            cloudIp,
+            wudangAudio,
+          ],
+          extraTextures: [
+            materials?.bluestoneMaps.diff,
+            materials?.bluestoneMaps.nor,
+            materials?.bluestoneMaps.rough,
+            materials?.tileMaps.diff,
+            materials?.tileMaps.nor,
+            materials?.tileMaps.rough,
+            materials?.taijiArrayTex,
+          ],
+        });
+      } catch {
+        // Ignore teardown errors during page unload.
+      }
+    });
+  }
+}
+
+bootWudangApp();

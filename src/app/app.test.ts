@@ -1,0 +1,596 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAdaptiveQualityController } from './adaptive-quality';
+import { createBaguaCursorController } from './bagua-cursor';
+import { createAppEventBus } from './event-bus';
+import {
+  DAWN_HDRI_URL,
+  SUNRISE_HDRI_URL,
+  bindWebGLContextRecovery,
+  createIblManager,
+  type HdrLoaderLike,
+  type PmremGeneratorLike,
+} from './ibl-and-recovery';
+import {
+  detectSoftwareWebGL,
+  disposeSceneGpuResources,
+  createUnblockedPreloader,
+  scheduleBackgroundWarmup,
+  warmUpCoreEntry,
+  type PreloaderRendererPort,
+} from './preloader';
+import { createAppStore } from './store';
+
+describe('src/app/store — AppStore', () => {
+  it('seals state and every partition against accidental dynamic properties', () => {
+    const store = createAppStore();
+    const { state } = store;
+
+    expect(Object.isSealed(state)).toBe(true);
+    expect(Object.isSealed(state.route)).toBe(true);
+    expect(Object.isSealed(state.interaction)).toBe(true);
+    expect(Object.isSealed(state.camera)).toBe(true);
+    expect(Object.isSealed(state.runtime)).toBe(true);
+    expect(Object.isSealed(state.memory)).toBe(true);
+
+    expect(() => {
+      (state.route as unknown as Record<string, unknown>).dawnState = {};
+    }).toThrow(TypeError);
+    expect(() => {
+      (state as unknown as Record<string, unknown>).extraField = 123;
+    }).toThrow(TypeError);
+
+    // Declared properties remain freely mutable
+    state.route.targetP = 0.42;
+    state.interaction.act2CurtainVis = 0.85;
+    state.interaction.act4CurtainVis = 0.15;
+    state.runtime.entered = true;
+    expect(state.route.targetP).toBe(0.42);
+    expect(state.interaction.act2CurtainVis).toBe(0.85);
+    expect(state.runtime.entered).toBe(true);
+  });
+
+  it('tracks window/stage dwell, deduplicates unlocked wonders, resets dwell, and snapshots stats', () => {
+    const store = createAppStore();
+    store.state.route.lastKnownAlt = 1050;
+    store.state.interaction.masterSeen = true;
+    store.state.interaction.beamsOpened = true;
+
+    store.recordWindowDwell('taizipo_wall', 1.25);
+    store.recordWindowDwell('taizipo_wall', 0.75);
+    store.recordWindowDwell('invalid_neg', -2);
+    store.recordWindowDwell('__proto__', 5);
+    store.recordStageDwell('3', 3.5);
+    store.recordStageDwell('3', Number.NaN);
+
+    expect(store.unlockWonder('taiji_cloud')).toBe(true);
+    expect(store.unlockWonder('taiji_cloud')).toBe(false);
+    expect(store.unlockWonder('feishu_nanyan')).toBe(true);
+
+    const stats = store.getMemoryStats();
+    expect(stats).toEqual({
+      dwellByWindow: { taizipo_wall: 2.0 },
+      dwellByStage: { '3': 3.5 },
+      unlockedWonders: ['taiji_cloud', 'feishu_nanyan'],
+      lastKnownAlt: 1050,
+    });
+    // Snapshot mutations do not leak back into store state
+    stats.dwellByWindow.taizipo_wall = 999;
+    expect(store.state.memory.dwellByWindow.taizipo_wall).toBe(2.0);
+
+    expect(store.getMemoryFlags()).toEqual({
+      masterSeen: true,
+      beamsOpened: true,
+      beamsExploded: false,
+    });
+
+    store.resetDwell();
+    expect(store.getMemoryStats()).toEqual({
+      dwellByWindow: {},
+      dwellByStage: {},
+      unlockedWonders: ['taiji_cloud', 'feishu_nanyan'],
+      lastKnownAlt: 1050,
+    });
+  });
+});
+
+describe('src/app/event-bus — AppEventBus', () => {
+  it('delivers typed payloads in registration order and supports once, off, unsubscribe, and clear', () => {
+    const bus = createAppEventBus();
+    const order: string[] = [];
+
+    const unsubA = bus.on('journey:jump-requested', (payload) => {
+      order.push(`a:${payload.source}:${payload.targetP}`);
+    });
+    const onceHandler = (payload: { targetP: number; source: string }): void => {
+      order.push(`once:${payload.source}:${payload.targetP}`);
+    };
+    bus.once('journey:jump-requested', onceHandler);
+    bus.on('journey:jump-requested', (payload) => {
+      order.push(`b:${payload.source}:${payload.targetP}`);
+    });
+
+    bus.emit('journey:jump-requested', { targetP: 0.45, source: 'ruler' });
+    expect(order).toEqual(['a:ruler:0.45', 'once:ruler:0.45', 'b:ruler:0.45']);
+
+    order.length = 0;
+    unsubA();
+    bus.emit('journey:jump-requested', { targetP: 0.92, source: 'keyboard' });
+    expect(order).toEqual(['b:keyboard:0.92']);
+
+    // off() also cancels pending once() handlers before they fire
+    const neverCalled = vi.fn();
+    bus.once('wonder:unlocked', neverCalled);
+    bus.off('wonder:unlocked', neverCalled);
+    bus.emit('wonder:unlocked', { id: 'xuanwu_summit' });
+    expect(neverCalled).not.toHaveBeenCalled();
+
+    // Re-entrant once() does not double fire, and undefined-payload events emit cleanly
+    const completedSpy = vi.fn(() => {
+      bus.emit('prologue:completed');
+    });
+    bus.once('prologue:completed', completedSpy);
+    bus.emit('prologue:completed');
+    expect(completedSpy).toHaveBeenCalledTimes(1);
+
+    // clear(event) leaves other channels intact; clear() removes everything
+    const soundSpy = vi.fn();
+    bus.on('prologue:sound-changed', soundSpy);
+    bus.clear('journey:jump-requested');
+    bus.emit('prologue:sound-changed', { soundOn: false });
+    expect(soundSpy).toHaveBeenCalledWith({ soundOn: false });
+
+    bus.clear();
+    bus.emit('prologue:sound-changed', { soundOn: true });
+    expect(soundSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('src/app/preloader — UnblockedPreloader & Two-Tier Warmup', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('unlocks within < 0.5s of simulated 0.016s frames after markReadyForReveal() with zero 3.4s forced wait', () => {
+    const enterBtn = document.createElement('button');
+    enterBtn.disabled = true;
+    const enterMutedBtn = document.createElement('button');
+    enterMutedBtn.disabled = true;
+    const odoNumEl = document.createElement('span');
+    const odoFillEl = document.createElement('div');
+    const onComplete = vi.fn();
+
+    const preloader = createUnblockedPreloader({
+      odoNumEl,
+      odoFillEl,
+      enterBtn,
+      enterMutedBtn,
+      onComplete,
+    });
+
+    // Advance to ~20% before readiness unlocks (build=0.8 -> target=21.1%)
+    preloader.setPhase('build', 0.8);
+    for (let i = 0; i < 80; i += 1) {
+      preloader.tick(0.016);
+    }
+    expect(preloader.isCompleted()).toBe(false);
+    expect(preloader.getProgress()).toBeGreaterThanOrEqual(20);
+    expect(preloader.getProgress()).toBeLessThanOrEqual(21.15);
+
+    preloader.markReadyForReveal();
+    let elapsedAfterReady = 0;
+    while (!preloader.isCompleted() && elapsedAfterReady < 1.0) {
+      preloader.tick(0.016);
+      elapsedAfterReady += 0.016;
+    }
+
+    expect(preloader.isCompleted()).toBe(true);
+    expect(elapsedAfterReady).toBeLessThanOrEqual(0.36);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(enterBtn.disabled).toBe(false);
+    expect(enterMutedBtn.disabled).toBe(false);
+    expect(odoNumEl.textContent).toBe('100');
+    expect(odoFillEl.style.transform).toBe('scaleX(1.0000)');
+
+    // Also proves zero 3.4s forced lock even starting directly from 0%
+    const coldStart = createUnblockedPreloader();
+    coldStart.markReadyForReveal();
+    let coldElapsed = 0;
+    while (!coldStart.isCompleted() && coldElapsed < 1.0) {
+      coldStart.tick(0.016);
+      coldElapsed += 0.016;
+    }
+    expect(coldStart.isCompleted()).toBe(true);
+    expect(coldElapsed).toBeLessThan(0.5);
+  });
+
+  it('displays smooth slow-network staged progress capped below 97.5% before markReadyForReveal()', () => {
+    const loadNoteEl = document.createElement('p');
+    const preloader = createUnblockedPreloader({ loadNoteEl });
+
+    preloader.setPhase('build', 0.5, '正在凝塑青石丹墙……');
+    preloader.setPhase('assets', 0.5);
+    for (let i = 0; i < 60; i += 1) {
+      preloader.tick(0.016);
+    }
+    const midPct = preloader.getProgress();
+    expect(midPct).toBeGreaterThan(20);
+    expect(midPct).toBeLessThan(40);
+    expect(loadNoteEl.textContent).toBe('正在凝塑青石丹墙……');
+
+    // Even if all phases reach 1.0 manually, progress caps smoothly at 97.5% until markReadyForReveal()
+    preloader.setPhase('build', 1);
+    preloader.setPhase('assets', 1);
+    preloader.setPhase('interlude', 1);
+    preloader.setPhase('warmup', 1);
+    for (let i = 0; i < 200; i += 1) {
+      preloader.tick(0.016);
+    }
+    expect(preloader.isCompleted()).toBe(false);
+    expect(preloader.getProgress()).toBeCloseTo(97.5, 2);
+  });
+
+  it('completes immediately on markReadyForReveal() when prefersReduced is true', () => {
+    const onComplete = vi.fn();
+    const preloader = createUnblockedPreloader({ prefersReduced: true, onComplete });
+    preloader.markReadyForReveal();
+    expect(preloader.isCompleted()).toBe(true);
+    expect(preloader.getProgress()).toBe(100);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('detects software WebGL renderers and executes Tier 1 vs Tier 2 warmup appropriately', async () => {
+    const makeRendererWithName = (name: string): PreloaderRendererPort => ({
+      getContext: () => ({
+        RENDERER: 0x1f01,
+        getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 0x9246 }),
+        getParameter: () => name,
+      }),
+    });
+
+    expect(detectSoftwareWebGL(makeRendererWithName('Google SwiftShader'))).toBe(true);
+    expect(detectSoftwareWebGL(makeRendererWithName('llvmpipe (LLVM 15.0)'))).toBe(true);
+    expect(detectSoftwareWebGL(makeRendererWithName('Mesa Offscreen'))).toBe(true);
+    expect(detectSoftwareWebGL(makeRendererWithName('ANGLE (Apple, Apple M2 Pro)'))).toBe(false);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+
+    const act1Tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    act1Tex.needsUpdate = true;
+    const act1Mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ map: act1Tex }),
+    );
+    scene.add(act1Mesh);
+
+    const hiddenGroup = new THREE.Group();
+    hiddenGroup.visible = false;
+    const hiddenMesh1 = new THREE.Mesh(
+      new THREE.SphereGeometry(1),
+      new THREE.MeshStandardMaterial({ color: 0xffaa00 }),
+    );
+    const hiddenMesh2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshPhongMaterial({ color: 0x112233 }),
+    );
+    const hiddenMesh3 = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.2),
+      new THREE.MeshLambertMaterial({ color: 0x445566 }),
+    );
+    hiddenGroup.add(hiddenMesh1, hiddenMesh2, hiddenMesh3);
+    scene.add(hiddenGroup);
+
+    // Software WebGL: warmUpCoreEntry skips compileAsync loop
+    const swCompileAsync = vi.fn(() => Promise.resolve(scene));
+    const swInitTexture = vi.fn();
+    const swRenderOne = vi.fn();
+    await warmUpCoreEntry({
+      renderer: {
+        getContext: () => ({
+          RENDERER: 0x1f01,
+          getExtension: () => null,
+          getParameter: () => 'SwiftShader',
+        }),
+        initTexture: swInitTexture,
+        compileAsync: swCompileAsync,
+      },
+      scene,
+      camera,
+      beforeCompile: vi.fn(),
+      renderOneFrame: swRenderOne,
+    });
+    expect(swInitTexture).toHaveBeenCalledTimes(1);
+    expect(swCompileAsync).not.toHaveBeenCalled();
+    expect(swRenderOne).toHaveBeenCalledTimes(1);
+
+    // Hardware WebGL: Tier 1 compiles ONLY visible Act 1; Tier 2 compiles hidden Acts 2-4 incrementally
+    const hwCompileAsync = vi.fn((obj: THREE.Object3D) => {
+      // Ensure hidden ancestors were temporarily revealed synchronously for Three.js compile
+      expect(obj.visible).toBe(true);
+      if (obj.parent && obj.parent !== scene) {
+        expect(obj.parent.visible).toBe(true);
+      }
+      return Promise.resolve(obj);
+    });
+    const hwInitTexture = vi.fn();
+    const hwRenderer: PreloaderRendererPort = {
+      getContext: () => ({
+        RENDERER: 0x1f01,
+        getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 0x9246 }),
+        getParameter: () => 'ANGLE (NVIDIA RTX 4080)',
+      }),
+      initTexture: hwInitTexture,
+      compileAsync: hwCompileAsync,
+      dispose: vi.fn(),
+    };
+
+    await warmUpCoreEntry({
+      renderer: hwRenderer,
+      scene,
+      camera,
+      renderOneFrame: vi.fn(),
+    });
+    expect(hwCompileAsync).toHaveBeenCalledTimes(1);
+    expect(hwCompileAsync).toHaveBeenCalledWith(act1Mesh, camera, scene);
+
+    vi.useFakeTimers();
+    let paused = true;
+    const onBgComplete = vi.fn();
+    hwCompileAsync.mockClear();
+
+    const bgHandle = scheduleBackgroundWarmup({
+      renderer: hwRenderer,
+      scene,
+      camera,
+      shouldPause: () => paused,
+      onComplete: onBgComplete,
+      materialsPerSlice: 2,
+    });
+
+    // While paused, no background shader compilation occurs
+    await vi.advanceTimersByTimeAsync(150);
+    expect(hwCompileAsync).not.toHaveBeenCalled();
+    expect(hiddenGroup.visible).toBe(false);
+
+    // Unpause -> compiles in slices of <= 2 while keeping hiddenGroup.visible === false after call
+    paused = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(bgHandle.isDone()).toBe(true);
+    expect(onBgComplete).toHaveBeenCalledTimes(1);
+    expect(hwCompileAsync).toHaveBeenCalledTimes(3);
+    expect(hiddenGroup.visible).toBe(false);
+
+    // Cancel handle aborts cleanly
+    const disposedHandle = scheduleBackgroundWarmup({
+      renderer: hwRenderer,
+      scene,
+      camera,
+      shouldPause: () => false,
+    });
+    disposedHandle.cancel();
+    expect(disposedHandle.isCancelled()).toBe(true);
+
+    // Dual-overload GPU resource disposal
+    disposeSceneGpuResources(scene, hwRenderer);
+    expect(hwRenderer.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('src/app/adaptive-quality — AdaptiveQualityController', () => {
+  it('starts at high on desktop and balanced on mobile, applies hysteresis step-down/step-up, and exposes diagnostics', () => {
+    const mirrorWater = {
+      setVogelTaps: vi.fn(),
+      setReflectionResolution: vi.fn(),
+      setAncientMirrorMode: vi.fn(),
+    };
+    const renderer = {
+      setPixelRatio: vi.fn(),
+      shadowMap: { autoUpdate: true, needsUpdate: false },
+    };
+    const postFx = { setPixelRatio: vi.fn() };
+
+    const mobileCtrl = createAdaptiveQualityController({ isMobile: true, maxDpr: 1.5 });
+    expect(mobileCtrl.getTier()).toBe('balanced');
+    expect(mobileCtrl.getDiagnostics().ancientMirrorMode).toBe('tap-only');
+
+    const ctrl = createAdaptiveQualityController({
+      isMobile: false,
+      maxDpr: 2.0,
+      renderer,
+      postFx,
+      mirrorWater,
+    });
+    ctrl.attachTargets();
+    expect(ctrl.getTier()).toBe('high');
+    expect(ctrl.getCurDpr()).toBe(2.0);
+    expect(mirrorWater.setAncientMirrorMode).toHaveBeenLastCalledWith('full');
+    expect(window.__WUDANG_PERF__?.getDiagnostics().tier).toBe('high');
+
+    // Transient >120ms tab-resume hiccups are ignored
+    for (let i = 0; i < 120; i += 1) {
+      ctrl.sampleFrame(0.25);
+    }
+    expect(ctrl.getTier()).toBe('high');
+
+    // Sustained slow frames (>35ms) step down high -> balanced -> saver
+    for (let i = 0; i < 120; i += 1) {
+      ctrl.sampleFrame(0.042);
+    }
+    expect(ctrl.getTier()).toBe('balanced');
+    expect(mirrorWater.setAncientMirrorMode).toHaveBeenLastCalledWith('tap-only');
+
+    for (let i = 0; i < 120; i += 1) {
+      ctrl.sampleFrame(0.045);
+    }
+    expect(ctrl.getTier()).toBe('saver');
+    expect(mirrorWater.setAncientMirrorMode).toHaveBeenLastCalledWith('off');
+    expect(renderer.shadowMap.autoUpdate).toBe(false);
+
+    // Sustained fast frames (14ms) recover upward with hysteresis (180 frames per step)
+    for (let i = 0; i < 240; i += 1) {
+      ctrl.sampleFrame(0.014);
+    }
+    expect(ctrl.getTier()).toBe('balanced');
+
+    for (let i = 0; i < 240; i += 1) {
+      ctrl.sampleFrame(0.014);
+    }
+    expect(ctrl.getTier()).toBe('high');
+    expect(ctrl.getDiagnostics()).toMatchObject({
+      tier: 'high',
+      initialTier: 'high',
+      isMobile: false,
+      curDpr: 2,
+      maxDpr: 2,
+      vogelTaps: 8,
+      shadowInterval: 1,
+      ancientMirrorMode: 'full',
+    });
+  });
+});
+
+describe('src/app/bagua-cursor & ibl-and-recovery', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.className = '';
+    vi.unstubAllGlobals();
+  });
+
+  it('drives Taiji-Bagua counter-rotation and reads store.state flags cleanly without getScrollCtrl()', () => {
+    document.body.innerHTML = `
+      <div id="baguaCursor">
+        <div id="bgCore"><svg></svg></div>
+        <div id="bgRing"><svg></svg></div>
+        <div id="bgPulse"></div>
+      </div>
+      <button id="actionBtn" type="button">Action</button>
+    `;
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('hover: hover'),
+      media: q,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    const cursor = createBaguaCursorController({ store });
+
+    // Simulate fine mouse pointer move over canvas
+    const moveEv = new Event('pointermove') as PointerEvent;
+    Object.defineProperty(moveEv, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(moveEv, 'clientX', { value: 240 });
+    Object.defineProperty(moveEv, 'clientY', { value: 180 });
+    window.dispatchEvent(moveEv);
+
+    expect(store.state.interaction.bgVisible).toBe(true);
+    cursor.update(0.016);
+    const diag1 = cursor.getDiagnostics();
+    // Core spins counter-clockwise (negative) while Bagua ring spins clockwise (positive)
+    expect(diag1.coreAngle).toBeLessThan(0);
+    expect(diag1.ringAngle).toBeGreaterThan(0);
+
+    // 3D hover activates hot3d mode
+    store.state.interaction.hoveredObj = new THREE.Object3D();
+    cursor.update(0.016);
+    expect(cursor.getDiagnostics().cursorMode).toBe('hot3d');
+    expect(document.getElementById('baguaCursor')?.classList.contains('is-hot')).toBe(true);
+
+    // modalOpen switches to dark-bg & hides custom cursor on next move/update
+    store.state.runtime.modalOpen = true;
+    cursor.update(0.016);
+    expect(store.state.interaction.bgVisible).toBe(false);
+
+    cursor.dispose();
+  });
+
+  it('manages fallback IBL, lazy Dawn/Sunrise HDRIs, slot rotation sync, and WebGL context recovery', () => {
+    const callbacks = new Map<string, (tex: THREE.DataTexture) => void>();
+    const mockLoader: HdrLoaderLike = {
+      load(url, onLoad) {
+        callbacks.set(url, onLoad);
+      },
+    };
+    const fakeFallbackTex = new THREE.Texture();
+    const fakeDawnTex = new THREE.Texture();
+    const fakeSunriseTex = new THREE.Texture();
+    const makeRt = (tex: THREE.Texture): THREE.WebGLRenderTarget =>
+      ({ texture: tex, dispose: vi.fn() }) as unknown as THREE.WebGLRenderTarget;
+
+    const mockPmrem: PmremGeneratorLike = {
+      fromScene: vi.fn(() => makeRt(fakeFallbackTex)),
+      fromEquirectangular: vi.fn((hdr) =>
+        makeRt(hdr.name === 'sunrise' ? fakeSunriseTex : fakeDawnTex),
+      ),
+      compileEquirectangularShader: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    const scene = new THREE.Scene();
+    const fakeRenderer = {} as THREE.WebGLRenderer;
+    const ibl = createIblManager({
+      renderer: fakeRenderer,
+      scene,
+      hdrLoader: mockLoader,
+      createPmremGenerator: () => mockPmrem,
+    });
+
+    ibl.ensureFallbackIbl();
+    expect(scene.environment).toBe(fakeFallbackTex);
+
+    ibl.ensureDawnHdri();
+    expect(ibl.isDawnReady()).toBe(false);
+    const dawnHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    dawnHdr.name = 'dawn';
+    callbacks.get(DAWN_HDRI_URL)?.(dawnHdr);
+    expect(ibl.isDawnReady()).toBe(true);
+    expect(scene.environment).toBe(fakeDawnTex);
+    expect(ibl.getActiveKey()).toBe('dawn');
+
+    ibl.ensureSunriseHdri();
+    const sunriseHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    sunriseHdr.name = 'sunrise';
+    callbacks.get(SUNRISE_HDRI_URL)?.(sunriseHdr);
+    expect(ibl.isSunriseReady()).toBe(true);
+
+    // Step through damped slot transition into sunrise with rotation 2.38
+    for (let i = 0; i < 30; i += 1) {
+      ibl.syncEnvironmentForSlot('sunrise', 2.38, { dt: 0.016 });
+    }
+    expect(scene.environment).toBe(fakeSunriseTex);
+    expect(scene.environmentRotation.y).toBeCloseTo(2.38, 4);
+
+    // Bind WebGL context recovery
+    const canvas = document.createElement('canvas');
+    const store = createAppStore();
+    const bus = createAppEventBus();
+    const lostSpy = vi.fn();
+    const restoredSpy = vi.fn();
+    bus.on('webgl:context-lost', lostSpy);
+    bus.on('webgl:context-restored', restoredSpy);
+
+    const recovery = bindWebGLContextRecovery({
+      canvas,
+      store,
+      eventBus: bus,
+      iblManager: ibl,
+    });
+
+    const lostEvent = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lostEvent);
+    expect(lostEvent.defaultPrevented).toBe(true);
+    expect(store.state.runtime.glPaused).toBe(true);
+    expect(lostSpy).toHaveBeenCalledTimes(1);
+
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(store.state.runtime.glPaused).toBe(false);
+    expect(restoredSpy).toHaveBeenCalledTimes(1);
+    expect(scene.environment).toBe(fakeFallbackTex);
+
+    recovery.dispose();
+    ibl.dispose();
+  });
+});
