@@ -622,9 +622,9 @@ export function createHudInspectAdapter({
     readonly onEnter?: () => void;
     readonly playSound?: () => void;
   }): void {
-    onEnter?.();
     const target: InspectTarget = { kind, id, viewP, camPos, lookPos };
     beginInspect(target, info, kind);
+    onEnter?.();
     playSound?.();
   }
 

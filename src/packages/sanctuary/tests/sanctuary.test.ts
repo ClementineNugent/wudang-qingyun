@@ -181,11 +181,14 @@ describe('sanctuary deep module', () => {
     expect(visAt88).toBeGreaterThan(0);
   });
 
-  it('steps the Feishu v8 8-state living ecosystem & GPU articulation uniforms cleanly without NaN', () => {
+  it('steps the Feishu dual-model 8-state living ecosystem & GPU articulation uniforms cleanly without NaN or shake', () => {
     const loadedUrls: string[] = [];
     vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
       loadedUrls.push(url);
-      if (url === '/models/wudang_feishu.glb' && onLoad) {
+      if (
+        (url === '/models/wudang_feishu.glb' || url === '/models/wudang_feishu_ground.glb') &&
+        onLoad
+      ) {
         const scene = new THREE.Group();
         const mkBakedMesh = (name: string): THREE.Mesh => {
           const geo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
@@ -247,28 +250,40 @@ describe('sanctuary deep module', () => {
     expect(hero.state).toBe('PERCH_IDLE');
     expect(northResident.state).toBe('REST_NAP');
 
-    // Verify all 5 new GPU articulation uniforms on shared uniforms & velvet fur shader
+    // Verify dual-rig GPU articulation uniforms on both gliding & grounded velvet fur shaders
     for (const entry of cloudIp.feishuFlock) {
+      expect(entry.animUniforms.uGroundPose.value).toBe(0);
+      expect(entry.groundAnimUniforms.uGroundPose.value).toBe(1);
       expect(entry.animUniforms.uHeadRoll.value).toBe(0);
       expect(entry.animUniforms.uRest.value).toBe(0);
       expect(entry.animUniforms.uWalkPhase.value).toBe(0);
       expect(entry.animUniforms.uWalkAmp.value).toBe(0);
       expect(entry.animUniforms.uShake.value).toBe(0);
       const furMat = entry.furMats[0]!;
+      const groundFurMat = entry.groundFurMats[0]!;
       expect(furMat.uniforms.uHeadRoll).toBe(entry.animUniforms.uHeadRoll);
       expect(furMat.uniforms.uRest).toBe(entry.animUniforms.uRest);
       expect(furMat.uniforms.uWalkPhase).toBe(entry.animUniforms.uWalkPhase);
       expect(furMat.uniforms.uWalkAmp).toBe(entry.animUniforms.uWalkAmp);
       expect(furMat.uniforms.uShake).toBe(entry.animUniforms.uShake);
+      expect(furMat.uniforms.uGroundPose).toBe(entry.animUniforms.uGroundPose);
+      expect(groundFurMat.uniforms.uGroundPose).toBe(entry.groundAnimUniforms.uGroundPose);
+      expect(furMat.transparent).toBe(true);
+      expect(groundFurMat.transparent).toBe(true);
       expect(furMat.vertexShader).toContain('feishuRot2');
+      expect(furMat.vertexShader).toContain('if (groundPose > 0.5)');
       expect(furMat.vertexShader).toContain('smoothstep(0.30, 0.40, abs(p.x))');
       expect(furMat.fragmentShader).toContain('ridgePlush');
       expect(furMat.fragmentShader).toContain('softCrevice');
     }
 
     // Verify detail material onBeforeCompile patching for both Physical and Basic materials
-    for (const dm of [hero.detailMats.robe, hero.detailMats.catchlight]) {
-      expect(dm.customProgramCacheKey()).toMatch(/^feishu_detail_sync_v3_/);
+    for (const dm of [
+      hero.detailMats.robe,
+      hero.detailMats.catchlight,
+      hero.groundDetailMats.robe,
+    ]) {
+      expect(dm.customProgramCacheKey()).toMatch(/^feishu_detail_sync_v4_/);
       const stubShader = {
         uniforms: {} as Record<string, THREE.IUniform>,
         vertexShader: '#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>',
@@ -278,11 +293,14 @@ describe('sanctuary deep module', () => {
         stubShader as unknown as THREE.WebGLProgramParametersWithUniforms,
         {} as THREE.WebGLRenderer,
       );
-      expect(stubShader.uniforms.uHeadRoll).toBe(hero.animUniforms.uHeadRoll);
-      expect(stubShader.uniforms.uRest).toBe(hero.animUniforms.uRest);
-      expect(stubShader.uniforms.uWalkPhase).toBe(hero.animUniforms.uWalkPhase);
-      expect(stubShader.uniforms.uWalkAmp).toBe(hero.animUniforms.uWalkAmp);
-      expect(stubShader.uniforms.uShake).toBe(hero.animUniforms.uShake);
+      const expectedU =
+        dm === hero.groundDetailMats.robe ? hero.groundAnimUniforms : hero.animUniforms;
+      expect(stubShader.uniforms.uHeadRoll).toBe(expectedU.uHeadRoll);
+      expect(stubShader.uniforms.uRest).toBe(expectedU.uRest);
+      expect(stubShader.uniforms.uWalkPhase).toBe(expectedU.uWalkPhase);
+      expect(stubShader.uniforms.uWalkAmp).toBe(expectedU.uWalkAmp);
+      expect(stubShader.uniforms.uShake).toBe(expectedU.uShake);
+      expect(stubShader.uniforms.uGroundPose).toBe(expectedU.uGroundPose);
       expect(stubShader.vertexShader).toContain('vec3 _fPosSync = position;');
       expect(stubShader.vertexShader).toContain('transformed = _fPosSync;');
     }
@@ -291,39 +309,43 @@ describe('sanctuary deep module', () => {
     const mouseNdc = new THREE.Vector2(0, 0);
     const assertFlockFinite = (): void => {
       for (const f of cloudIp.feishuFlock) {
-        const au = f.animUniforms;
-        for (const val of [
-          au.uTime.value,
-          au.uBank.value,
-          au.uPerch.value,
-          au.uFlap.value,
-          au.uCrouch.value,
-          au.uHeadYaw.value,
-          au.uHeadPitch.value,
-          au.uHeadRoll.value,
-          au.uBlink.value,
-          au.uLift.value,
-          au.uSpeed.value,
-          au.uRest.value,
-          au.uWalkPhase.value,
-          au.uWalkAmp.value,
-          au.uShake.value,
-          f.grp.position.x,
-          f.grp.position.y,
-          f.grp.position.z,
-        ]) {
+        for (const au of [f.animUniforms, f.groundAnimUniforms]) {
+          for (const val of [
+            au.uTime.value,
+            au.uBank.value,
+            au.uPerch.value,
+            au.uFlap.value,
+            au.uCrouch.value,
+            au.uHeadYaw.value,
+            au.uHeadPitch.value,
+            au.uHeadRoll.value,
+            au.uBlink.value,
+            au.uLift.value,
+            au.uSpeed.value,
+            au.uRest.value,
+            au.uWalkPhase.value,
+            au.uWalkAmp.value,
+            au.uShake.value,
+            au.uGroundPose.value,
+          ]) {
+            expect(Number.isFinite(val)).toBe(true);
+          }
+        }
+        for (const val of [f.grp.position.x, f.grp.position.y, f.grp.position.z]) {
           expect(Number.isFinite(val)).toBe(true);
         }
       }
     };
 
-    // Exercise full 10.6s HERO_INSPECT_GREET cycle
+    // Exercise full 10.6s vibration-free HERO_INSPECT_GREET cycle (first click enters grounded -> glides -> settles grounded)
     let maxRoll = 0;
-    let maxWalkAmp = 0;
-    let maxWalkPhase = 0;
+    let maxInspectWalkAmp = 0;
     let maxShake = 0;
     let maxRest = 0;
+    let sawGroundedInspect = false;
+    let sawGlideInspect = false;
     let simT = 0;
+    cloudIp.triggerFeishuGlide();
     for (let step = 0; step < 220; step++) {
       simT += 0.05;
       cloudIp.update({
@@ -339,22 +361,35 @@ describe('sanctuary deep module', () => {
         inspectKind: 'feishu',
       });
       maxRoll = Math.max(maxRoll, Math.abs(hero.animUniforms.uHeadRoll.value));
-      maxWalkAmp = Math.max(maxWalkAmp, hero.animUniforms.uWalkAmp.value);
-      maxWalkPhase = Math.max(maxWalkPhase, hero.animUniforms.uWalkPhase.value);
-      maxShake = Math.max(maxShake, hero.animUniforms.uShake.value);
+      maxInspectWalkAmp = Math.max(maxInspectWalkAmp, hero.animUniforms.uWalkAmp.value);
+      maxShake = Math.max(
+        maxShake,
+        Math.abs(hero.animUniforms.uShake.value),
+        Math.abs(hero.groundAnimUniforms.uShake.value),
+      );
       maxRest = Math.max(maxRest, hero.animUniforms.uRest.value);
+      expect(hero.groundSlot.visible).toBe(!hero.glideSlot.visible);
+      if (hero.groundSlot.visible) sawGroundedInspect = true;
+      if (hero.glideSlot.visible) sawGlideInspect = true;
       assertFlockFinite();
     }
     expect(loadedUrls).toContain('/models/wudang_feishu.glb');
+    expect(loadedUrls).toContain('/models/wudang_feishu_ground.glb');
     expect(loadedUrls.some((u) => u.includes('?v='))).toBe(false);
+    expect(sawGroundedInspect).toBe(true);
+    expect(sawGlideInspect).toBe(true);
     expect(maxRoll).toBeGreaterThan(0.05);
-    expect(maxWalkAmp).toBeGreaterThan(0.2);
-    expect(maxWalkPhase).toBeGreaterThan(1.0);
-    expect(maxShake).toBeGreaterThan(0.1);
+    expect(maxInspectWalkAmp).toBe(0);
+    expect(maxShake).toBe(0);
     expect(maxRest).toBeGreaterThan(0.2);
 
     // Step across the full 8-state living ecosystem without inspect
     const observedStates = new Set<string>();
+    let maxWalkAmp = 0;
+    let maxWalkPhase = 0;
+    let maxEcoShake = 0;
+    let sawGroundedWalk = false;
+    let sawGlideWing = false;
     cloudIp.triggerFeishuGlide();
     for (let step = 0; step < 900; step++) {
       simT += 0.05;
@@ -372,6 +407,36 @@ describe('sanctuary deep module', () => {
       });
       for (const f of cloudIp.feishuFlock) {
         observedStates.add(f.state);
+        maxWalkAmp = Math.max(maxWalkAmp, f.groundAnimUniforms.uWalkAmp.value);
+        maxWalkPhase = Math.max(maxWalkPhase, f.groundAnimUniforms.uWalkPhase.value);
+        maxEcoShake = Math.max(
+          maxEcoShake,
+          Math.abs(f.animUniforms.uShake.value),
+          Math.abs(f.groundAnimUniforms.uShake.value),
+        );
+        if (f.state === 'GROUND_WALK' && f.grp.visible) {
+          sawGroundedWalk = true;
+          expect(f.groundSlot.visible).toBe(true);
+          expect(f.glideSlot.visible).toBe(false);
+          if (f.zone === 'parapet_s' || f.zone === 'parapet_n') {
+            expect(Math.abs(f.curPos.y - f.nextPos.y)).toBeLessThan(1e-6);
+            expect(Math.abs(f.curPos.x - f.nextPos.x)).toBeLessThan(1e-6);
+          }
+        }
+        if (
+          (f.state === 'PERCH_IDLE' || f.state === 'REST_NAP') &&
+          f.grp.visible &&
+          (f.zone === 'parapet_s' || f.zone === 'parapet_n')
+        ) {
+          expect(f.groundSlot.visible).toBe(true);
+          expect(Math.abs(f.curPos.x - f.nextPos.x)).toBeLessThan(1e-6);
+          expect(Math.abs(f.curPos.y - f.nextPos.y)).toBeLessThan(1e-6);
+        }
+        if (f.state === 'THERMAL_GLIDE' && f.grp.visible) {
+          sawGlideWing = true;
+          expect(f.glideSlot.visible).toBe(true);
+          expect(f.groundSlot.visible).toBe(false);
+        }
       }
       if (step % 30 === 0) assertFlockFinite();
     }
@@ -388,6 +453,11 @@ describe('sanctuary deep module', () => {
     ]) {
       expect(observedStates.has(expectedState)).toBe(true);
     }
+    expect(sawGroundedWalk).toBe(true);
+    expect(sawGlideWing).toBe(true);
+    expect(maxWalkAmp).toBeGreaterThan(0.2);
+    expect(maxWalkPhase).toBeGreaterThan(1.0);
+    expect(maxEcoShake).toBe(0);
 
     cloudIp.dispose();
   });
