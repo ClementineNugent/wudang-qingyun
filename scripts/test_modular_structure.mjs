@@ -83,7 +83,8 @@ async function testCssPhase() {
     '/css/inspect-stage.css',
     '/css/epilogue-shichen.css',
     '/css/figurine-shop.css',
-    '/css/prologue.css'
+    '/css/prologue.css',
+    '/css/summit-recall.css'
   ];
   let lastIdx = -1;
   for (const href of expectedCss) {
@@ -1263,8 +1264,9 @@ async function testOpeningFactoriesRuntime() {
     assert.ok(goldenHallSrc.includes("'#include <tonemapping_fragment>'"), 'summit-golden-hall must inject linear dawn/mist hook before #include <tonemapping_fragment>');
     const matSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/materials.js'), 'utf8');
     assert.ok(!matSrc.includes('pow((vDir.y'), 'skyDomeMat must not call pow(negative, 2.0) (GLSL ES UB NaN)');
-    const scrollPortalSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/scroll-and-portal.js'), 'utf8');
-    assert.ok(scrollPortalSrc.includes('state.currentP >= 0.92'), 'scroll-and-portal summit tail boost must wait until >= 0.92 for #32 handoff');
+    const summitWalkSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/summit-walk.js'), 'utf8');
+    assert.ok(summitWalkSrc.includes('VIEW = 0.92') && !summitWalkSrc.includes('state.currentP >= 0.85'), 'summit-walk must hand off at VIEW=0.92 without pre-0.92 speed boost during #34 dawn');
+    assert.ok(cloudIp.starPoints, 'cloudIp must expose starPoints for #32 summit recall');
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
@@ -1287,6 +1289,7 @@ async function testCfPhase() {
     'css/epilogue-shichen.css',
     'css/figurine-shop.css',
     'css/prologue.css',
+    'css/summit-recall.css',
     'js/v7-opening.js',
     'js/v7-acts34.js',
     'js/v7-audio-engine.js',
@@ -1313,6 +1316,9 @@ async function testCfPhase() {
     'js/opening/bagua-cursor.js',
     'js/opening/gltf-loader.js',
     'js/opening/summit-dawn.js',
+    'js/opening/summit-walk.js',
+    'js/opening/summit-ink.js',
+    'js/opening/summit-recall.js',
     'js/opening/adaptive-quality.js',
     'js/opening/staged-preloader.js',
     'js/opening/hud-and-inspect.js',
@@ -1363,7 +1369,7 @@ async function testCfPhase() {
   assert.ok(distIndex.toString('utf8').trimStart().startsWith('<!DOCTYPE html>'), 'dist/index.html must contain real HTML');
   assert.ok(distIndex.equals(webHtml), 'dist/index.html must match web/v7-opening.html byte-for-byte');
   assert.ok(fs.readFileSync(path.join(distDir, 'v7-opening.html')).equals(webHtml), 'dist/v7-opening.html must match web/v7-opening.html');
-  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css', 'css/prologue.css']) {
+  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css', 'css/prologue.css', 'css/summit-recall.css']) {
     assert.ok(
       fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'public', rel))),
       `dist/${rel} must match public/${rel} byte-for-byte`
