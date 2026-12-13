@@ -1,0 +1,329 @@
+/**
+ * Scroll-Driven 5-Stage Golden Summit Dawn Choreography (#34).
+ *
+ * Keeps scroll sovereignty 100% with the climber (no 16s autoplay, no scroll lock,
+ * no extra damping gate). All dawn visuals settle cleanly by 92% (0.92) so 88%-92%
+ * forms a quiet Xuanwu viewing zone before #32 begins past 92%.
+ */
+import { clamp01, smoothstep } from './math';
+
+export const DAWN_MARKS = Object.freeze({
+  MIST_IN_START: 0.72,
+  RIM_GOLD_START: 0.78,
+  RIDGE_REVEAL_START: 0.82,
+  HALL_LIT_START: 0.86,
+  XUANWU_VIEW_START: 0.88,
+  QUIET_VIEW_START: 0.9,
+  DAWN_COMPLETE_P: 0.92,
+} as const);
+
+export type EnvSlot = 'dawn' | 'hold' | 'sunrise';
+export type EnvKey = 'fallback' | 'dawn' | 'sunrise';
+export type TerraceChimeCue = 'zixiao' | 'summit' | null;
+
+export interface SummitDawnOptions {
+  readonly reducedMotion?: boolean;
+  readonly lowTier?: boolean;
+}
+
+export interface SummitDawnState {
+  readonly p: number;
+  readonly coldMistMix: number;
+  readonly cloudRimMix: number;
+  readonly curtainUpperOpen: number;
+  readonly curtainLowerOpen: number;
+  readonly ridgeGlintMix: number;
+  readonly hallBodyMix: number;
+  readonly xuanwuSilhouetteMix: number;
+  readonly xuanwuMix: number;
+  readonly quietSummitMix: number;
+  readonly dawnProgress: number;
+  readonly envSlot: EnvSlot;
+  readonly envSwapDip: number;
+  readonly windScale: number;
+  readonly coldMistDensity: number;
+  readonly portalMistCap: number;
+  readonly reducedMotion: boolean;
+  readonly lowTier: boolean;
+  readonly settledAt92: boolean;
+}
+
+export interface RouteAudioState {
+  readonly currentP: number;
+  readonly morningMix: number;
+  readonly nanyanEnter: number;
+  readonly nanyanMix: number;
+  readonly mistGateMix: number;
+  readonly summitMix: number;
+  readonly ridgeGlintMix: number;
+  readonly windScale: number;
+}
+
+export interface TerraceChimeInput {
+  readonly routeP?: number;
+  readonly prevRouteP?: number;
+  readonly morningMix?: number;
+  readonly ridgeGlintMix?: number;
+  readonly audioOn?: boolean;
+  readonly inEpilogue?: boolean;
+  readonly inspecting?: boolean;
+  readonly programmaticJump?: boolean;
+}
+
+export interface TerraceChimeTransition {
+  readonly nextTier: number;
+  readonly cue: TerraceChimeCue;
+}
+
+export interface SummitCameraFovOptions {
+  readonly aspect?: number;
+  readonly inspecting?: boolean;
+  readonly sealChargeCur?: number;
+  readonly vel?: number;
+  readonly reducedMotion?: boolean;
+}
+
+export interface SummitEnvSwapState {
+  activeKey: EnvKey;
+  swapMul: number;
+}
+
+export interface SummitEnvSwapOptions {
+  readonly envSlot?: EnvSlot;
+  readonly hasSunrise?: boolean;
+  readonly hasDawn?: boolean;
+  readonly dt?: number;
+  readonly reducedMotion?: boolean;
+}
+
+export interface SummitEnvSwapResult {
+  readonly swapTo: EnvKey | null;
+  readonly swapMul: number;
+}
+
+/**
+ * Pure continuous dawn state evaluated from displayed route progress `p` (0..1).
+ * Monotonic within each channel so slow scrolling reveals every beat, fast scrolling
+ * lands cleanly at the destination, and scrolling back reverses light and mist smoothly.
+ */
+export function computeSummitDawnState(
+  p: number,
+  options: SummitDawnOptions = {},
+): SummitDawnState {
+  const { reducedMotion = false, lowTier = false } = options;
+  const pc = Number.isFinite(p) ? clamp01(p) : 0;
+
+  // Stage 1 (72%-78%): Cold alpine mist along Three Heaven Gates (bell peak at 75.8%, fades by ~83.5%)
+  const mistRise = smoothstep(pc, 0.708, 0.754);
+  const mistClear = 1.0 - smoothstep(pc, 0.772, 0.838);
+  const coldMistMix = clamp01(mistRise * mistClear);
+
+  // Stage 2 (78%-82%): Warm gold touches ONLY the forward cloud seam & high cloud rims first
+  const cloudRimMix = smoothstep(pc, 0.776, 0.826);
+
+  // Stage 3 (82%-86%): Upper crown curtain parts first -> gilded ridge & east eave corner first
+  const curtainUpperOpen = smoothstep(pc, 0.812, 0.858);
+  const ridgeGlintMix = smoothstep(pc, 0.818, 0.866);
+  // Distant misty Xuanwu cloud-silhouette stirs right after copper ridge glint
+  const xuanwuSilhouetteMix = smoothstep(pc, 0.82, 0.856);
+
+  // Stage 4 (86%-90%): Lower flank cloud banks part -> bronze body & mirror water -> Xuanwu condenses
+  const curtainLowerOpen = smoothstep(pc, 0.852, 0.894);
+  const hallBodyMix = smoothstep(pc, 0.856, 0.902);
+  const xuanwuMix = smoothstep(pc, 0.834, 0.902);
+
+  // Stage 5 (90%-92%): Quiet settled summit viewing frame (100% settled by 92% for #32 handoff)
+  const quietSummitMix = smoothstep(pc, 0.896, DAWN_MARKS.DAWN_COMPLETE_P);
+
+  // Composite dawn scalar (0 -> 1 across 74%..91.5%) for shared sky/water/cliff systems
+  const dawnProgress = clamp01(
+    cloudRimMix * 0.16 + ridgeGlintMix * 0.34 + hallBodyMix * 0.42 + quietSummitMix * 0.08,
+  );
+
+  // Keep HDRI environment swap strictly inside thick cold-mist veil (74.5%-77.5%) with hysteresis
+  const envSlot: EnvSlot = pc >= 0.775 ? 'sunrise' : pc < 0.745 ? 'dawn' : 'hold';
+  const envDipDist = (pc - 0.76) / 0.022;
+  const envSwapDip = reducedMotion ? 0.0 : Math.exp(-(envDipDist * envDipDist));
+
+  // Restrained monotonic wind envelope across 72%-92%
+  const windScale = 1.0 + coldMistMix * 0.18 - cloudRimMix * 0.22 - quietSummitMix * 0.17;
+
+  // Mist-gate fog density: nearest 2-3 treads stay 98-99.5% clear, far peaks dissolve cleanly
+  const coldMistDensity = lowTier ? 0.021 : 0.0235;
+
+  // Screen-space mist veil strictly capped (zero whiteout; zero under reduced-motion or low-tier)
+  const portalMistCap = reducedMotion || lowTier ? 0.0 : coldMistMix * 0.1;
+
+  return {
+    p: pc,
+    coldMistMix,
+    cloudRimMix,
+    curtainUpperOpen,
+    curtainLowerOpen,
+    ridgeGlintMix,
+    hallBodyMix,
+    xuanwuSilhouetteMix,
+    xuanwuMix,
+    quietSummitMix,
+    dawnProgress,
+    envSlot,
+    envSwapDip,
+    windScale: Math.max(0.42, windScale),
+    coldMistDensity,
+    portalMistCap,
+    reducedMotion: Boolean(reducedMotion),
+    lowTier: Boolean(lowTier),
+    settledAt92: pc >= DAWN_MARKS.DAWN_COMPLETE_P,
+  };
+}
+
+/**
+ * Pure route-driven audio mix parameters strictly decoupled from inspect `viewP`.
+ * Ensures inspecting a distant window or Golden Hall never leaks into live BGM stems or chimes.
+ */
+export function computeRouteAudioState(
+  routeP: number,
+  dawn: SummitDawnState | null = null,
+): RouteAudioState {
+  const pc = Number.isFinite(routeP) ? clamp01(routeP) : 0;
+  const d = dawn ?? computeSummitDawnState(pc);
+  const morningMix = smoothstep(pc, 0.34, 0.48);
+  const nanyanEnter = smoothstep(pc, 0.54, 0.64);
+  const summitMix = d.dawnProgress;
+  const nanyanMix = nanyanEnter * (1.0 - summitMix);
+  return {
+    currentP: pc,
+    morningMix,
+    nanyanEnter,
+    nanyanMix,
+    mistGateMix: d.coldMistMix,
+    summitMix,
+    ridgeGlintMix: d.ridgeGlintMix,
+    windScale: d.windScale,
+  };
+}
+
+/**
+ * Pure terrace chime transition resolver honoring both #34 and #22:
+ * - Never replays Zixiao Palace chord if the visitor arrives at the summit muted and unmutes later.
+ * - Fires the summit cloud-break bell AT MOST ONCE when crossing into ridge visibility (~83.5%).
+ * - Suppresses mid-route cues during programmatic jumps or inspect views.
+ */
+export function resolveTerraceChimeTransition(
+  lastTier: number,
+  options: TerraceChimeInput = {},
+): TerraceChimeTransition {
+  const {
+    routeP = 0,
+    prevRouteP = routeP,
+    morningMix = 0,
+    ridgeGlintMix = 0,
+    audioOn = false,
+    inEpilogue = false,
+    inspecting = false,
+    programmaticJump = false,
+  } = options;
+  const p = Number.isFinite(routeP) ? clamp01(routeP) : 0;
+  const prevP = Number.isFinite(prevRouteP) ? clamp01(prevRouteP) : p;
+  const isTeleport = programmaticJump || Math.abs(p - prevP) > 0.14;
+
+  let currentTier = lastTier;
+  if (p < 0.2) {
+    currentTier = 0;
+  } else if (p < 0.68 && lastTier >= 2) {
+    currentTier = 1;
+  }
+
+  // While muted, in epilogue, inspecting, or jumping programmatically across acts, silently sync tier
+  if (!audioOn || inEpilogue || inspecting || isTeleport) {
+    if (p >= 0.835 || ridgeGlintMix >= 0.36) return { nextTier: 2, cue: null };
+    if (p >= 0.42 || morningMix > 0.52) return { nextTier: Math.max(1, currentTier), cue: null };
+    return { nextTier: currentTier, cue: null };
+  }
+
+  if (p < prevP) return { nextTier: currentTier, cue: null };
+  if (morningMix > 0.52 && p < 0.68 && currentTier < 1) {
+    return { nextTier: 1, cue: 'zixiao' };
+  }
+  if (ridgeGlintMix >= 0.36 && p >= 0.82 && currentTier < 2) {
+    return { nextTier: 2, cue: 'summit' };
+  }
+  return { nextTier: currentTier, cue: null };
+}
+
+/**
+ * Pure camera FOV framing curve with 9:20 portrait summit compensation so Golden Hall,
+ * Sky-Mirror reflection, Xuanwu, and Northern Seven Stars stay cleanly inside both
+ * 16:9 landscape and 9:20 portrait viewports without altering Acts 1-3 framing.
+ */
+export function computeSummitCameraFov(
+  currentP: number,
+  options: SummitCameraFovOptions = {},
+): number {
+  const {
+    aspect = 16 / 9,
+    inspecting = false,
+    sealChargeCur = 0,
+    vel = 0,
+    reducedMotion = false,
+  } = options;
+  const pc = Number.isFinite(currentP) ? clamp01(currentP) : 0;
+  const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 16 / 9;
+  const rawPortrait = safeAspect < 0.85 ? Math.min(24.0, (0.85 - safeAspect) * 58.0) : 0.0;
+  const portraitFov = rawPortrait * smoothstep(pc, 0.78, 0.9);
+  if (inspecting) return 38.0 + portraitFov * 0.45;
+  const cliffFovBoost = reducedMotion
+    ? 0.0
+    : smoothstep(pc, 0.54, 0.64) * (1.0 - smoothstep(pc, 0.73, 0.8)) * 2.4;
+  const summitFovBoost =
+    smoothstep(pc, 0.8, 0.92) * 9.0 - (reducedMotion ? 0.0 : sealChargeCur * 2.6);
+  const velKick = reducedMotion ? 0.0 : Math.min(vel * 6.5, 2.0);
+  return Math.min(76.0, 44.5 + cliffFovBoost + summitFovBoost + portraitFov + velKick);
+}
+
+/**
+ * Time-damped HDRI environment swapper preventing single-frame specular brightness pops
+ * across forward/reverse scrubbing, teleports, and late asynchronous sunrise HDRI loads.
+ */
+export function stepSummitEnvSwap(
+  envState: SummitEnvSwapState,
+  options: SummitEnvSwapOptions = {},
+): SummitEnvSwapResult {
+  const {
+    envSlot = 'hold',
+    hasSunrise = false,
+    hasDawn = false,
+    dt = 0.016,
+    reducedMotion = false,
+  } = options;
+
+  if (reducedMotion) {
+    // Under prefers-reduced-motion, upgrade fallback -> dawn once and avoid abrupt HDRI snaps
+    if (envState.activeKey === 'fallback' && hasDawn) {
+      envState.activeKey = 'dawn';
+      envState.swapMul = 1.0;
+      return { swapTo: 'dawn', swapMul: 1.0 };
+    }
+    envState.swapMul = 1.0;
+    return { swapTo: null, swapMul: 1.0 };
+  }
+
+  const desiredKey: EnvKey =
+    envSlot === 'sunrise' && hasSunrise
+      ? 'sunrise'
+      : envSlot === 'dawn' && hasDawn
+        ? 'dawn'
+        : envState.activeKey;
+  let swapTo: EnvKey | null = null;
+  if (desiredKey !== envState.activeKey) {
+    envState.swapMul += (0.04 - envState.swapMul) * (1.0 - Math.exp(-15.0 * Math.max(0.001, dt)));
+    if (envState.swapMul <= 0.12) {
+      envState.activeKey = desiredKey;
+      swapTo = desiredKey;
+    }
+  } else if (envState.swapMul < 0.999) {
+    envState.swapMul += (1.0 - envState.swapMul) * (1.0 - Math.exp(-6.5 * Math.max(0.001, dt)));
+    if (envState.swapMul > 0.995) envState.swapMul = 1.0;
+  }
+  return { swapTo, swapMul: clamp01(envState.swapMul) };
+}

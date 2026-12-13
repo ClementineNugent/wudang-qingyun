@@ -1,0 +1,106 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const SRC_DIR = path.join(ROOT, 'src');
+
+function collectFiles(dir: string, ext: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectFiles(full, ext));
+    } else if (entry.isFile() && entry.name.endsWith(ext)) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+describe('repository static zero-regression invariants', () => {
+  const tsFiles = collectFiles(SRC_DIR, '.ts').filter((f) => !f.includes('/tests/'));
+  const cssFiles = collectFiles(path.join(SRC_DIR, 'styles'), '.css');
+
+  it('has zero GLSL smoothstep(a, b, x) calls with inverted edges (a >= b)', () => {
+    const violations: string[] = [];
+    for (const file of tsFiles) {
+      const rel = path.relative(ROOT, file);
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        if (
+          line.includes('MathUtils.smoothstep') ||
+          line.includes('function smoothstep') ||
+          line.includes('const smoothstep') ||
+          line.trimStart().startsWith('//') ||
+          line.trimStart().startsWith('*')
+        ) {
+          return;
+        }
+        const re = /\bsmoothstep\(\s*([^,]+),\s*([^,]+),/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(line)) !== null) {
+          const rawA = m[1]?.trim() ?? '';
+          const rawB = m[2]?.trim() ?? '';
+          const na = Number(rawA);
+          const nb = Number(rawB);
+          if (Number.isFinite(na) && Number.isFinite(nb) && na >= nb) {
+            violations.push(`${rel}:${idx + 1} smoothstep(${rawA}, ${rawB}, ...)`);
+            continue;
+          }
+          const offsetRe = /^([a-zA-Z_]\w*)\s*([+-])\s*(\d+(?:\.\d+)?)$/;
+          const ma = offsetRe.exec(rawA);
+          const mb = offsetRe.exec(rawB);
+          if (ma && mb && ma[1] === mb[1]) {
+            const va = (ma[2] === '-' ? -1 : 1) * Number(ma[3]);
+            const vb = (mb[2] === '-' ? -1 : 1) * Number(mb[3]);
+            if (va >= vb) {
+              violations.push(`${rel}:${idx + 1} smoothstep(${rawA}, ${rawB}, ...)`);
+            }
+          }
+        }
+      });
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('never introduces legacy cache-busting ?v= query strings or forbidden copy in src/', () => {
+    const qvHits: string[] = [];
+    const copyHits: string[] = [];
+    for (const file of tsFiles) {
+      const rel = path.relative(ROOT, file);
+      const text = fs.readFileSync(file, 'utf8');
+      if (/\.(?:js|ts|css)\?v=\d+/.test(text)) {
+        qvHits.push(rel);
+      }
+      if (text.includes('时辰帖')) {
+        copyHits.push(`${rel}: contains 时辰帖`);
+      }
+      if (text.includes('铜罄')) {
+        copyHits.push(`${rel}: contains 铜罄`);
+      }
+    }
+    expect(qvHits).toEqual([]);
+    expect(copyHits).toEqual([]);
+  });
+
+  it('preserves preserve-3d and GPU-composited progress invariants in src/styles/', () => {
+    const shichenCss = cssFiles.find((f) => f.endsWith('epilogue-shichen.css'));
+    expect(shichenCss).toBeDefined();
+    if (shichenCss) {
+      const css = fs.readFileSync(shichenCss, 'utf8');
+      const cardTiltBlock = /\.sh-card-tilt\s*\{[^}]*\}/.exec(css)?.[0] ?? '';
+      const cardFlipperBlock = /\.sh-card-flipper\s*\{[^}]*\}/.exec(css)?.[0] ?? '';
+      expect(cardTiltBlock).not.toMatch(/will-change\s*:[^;]*opacity/);
+      expect(cardFlipperBlock).not.toMatch(/will-change\s*:[^;]*opacity/);
+    }
+    const baseCss = cssFiles.find((f) => f.endsWith('base-hud.css'));
+    expect(baseCss).toBeDefined();
+    if (baseCss) {
+      const css = fs.readFileSync(baseCss, 'utf8');
+      expect(css).toContain('color-scheme: dark');
+      expect(css).not.toMatch(/\.entry-mist-veil\s*\{[^}]*backdrop-filter/);
+    }
+  });
+});
