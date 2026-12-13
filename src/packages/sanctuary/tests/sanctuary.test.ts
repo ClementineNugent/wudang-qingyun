@@ -739,4 +739,66 @@ describe('sanctuary deep module', () => {
     expect(acts34.group.visible).toBe(false);
     expect(acts34.goldenHallGroup.visible).toBe(false);
   });
+
+  it('assigns non-degenerate UVs to every UV-textured Terrace 1-2 mesh including the 55m curved timber eave beam', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    buildTerrace12Architecture({ scene, fogAct1, materials });
+
+    let foundCurvedTimber = false;
+    const missingUvMeshes: string[] = [];
+
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const needsUv = matList.some(
+        (m) =>
+          m instanceof THREE.MeshStandardMaterial &&
+          Boolean(m.map || m.normalMap || m.roughnessMap),
+      );
+      if (!needsUv) return;
+
+      const uv = obj.geometry.getAttribute('uv');
+      if (!uv || uv.count === 0) {
+        missingUvMeshes.push(obj.name || obj.geometry.type);
+        return;
+      }
+
+      let uMin = Infinity;
+      let uMax = -Infinity;
+      let vMin = Infinity;
+      let vMax = -Infinity;
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        expect(Number.isFinite(u)).toBe(true);
+        expect(Number.isFinite(v)).toBe(true);
+        if (u < uMin) uMin = u;
+        if (u > uMax) uMax = u;
+        if (v < vMin) vMin = v;
+        if (v > vMax) vMax = v;
+      }
+      expect(uMax - uMin).toBeGreaterThan(0);
+      expect(vMax - vMin).toBeGreaterThan(0);
+
+      if (obj.material === materials.timberMat && obj.geometry.type === 'BufferGeometry') {
+        foundCurvedTimber = true;
+        // 55.4m curved eave timber ribbon mapped by arc length & cross-section perimeter
+        expect(uMax - uMin).toBeGreaterThan(30);
+        expect(vMax - vMin).toBeGreaterThan(0.5);
+      }
+    });
+
+    expect(missingUvMeshes).toEqual([]);
+    expect(foundCurvedTimber).toBe(true);
+  });
 });

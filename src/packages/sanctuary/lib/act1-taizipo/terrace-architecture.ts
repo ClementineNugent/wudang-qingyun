@@ -364,7 +364,14 @@ export function buildTerrace12Architecture({
     const ridgePos: number[] = [];
     const ridgeIdx: number[] = [];
     const timberPos: number[] = [];
+    const timberUvs: number[] = [];
     const timberIdx: number[] = [];
+    const timberUvScale = 0.65;
+    const timberSideLen = Math.hypot(0.04, 0.18);
+    const timberV0 = 0.0;
+    const timberV1 = timberSideLen * timberUvScale;
+    const timberV2 = (timberSideLen + 0.88) * timberUvScale;
+    const timberV3 = (timberSideLen * 2 + 0.88) * timberUvScale;
     let accArc = 0;
     let prevX = redWallCenterX(4.2);
     let prevZ = 4.2;
@@ -403,19 +410,53 @@ export function buildTerrace12Architecture({
         z - nz * 0.055,
       );
       const ty = WALL_H - 0.12;
+      const uTimber = accArc * timberUvScale;
+      const tInBotX = cx - nx * 0.44;
+      const tInBotZ = z - nz * 0.44;
+      const tOutBotX = cx + nx * 0.44;
+      const tOutBotZ = z + nz * 0.44;
+      const tOutTopX = cx + nx * 0.48;
+      const tOutTopZ = z + nz * 0.48;
+      const tInTopX = cx - nx * 0.48;
+      const tInTopZ = z - nz * 0.48;
+      const tBotY = ty - 0.12;
+      const tTopY = ty + 0.06;
+
+      // Split inner fascia, soffit bottom, and outer fascia into 3 vertex pairs so each face
+      // keeps crisp carpentry normals and distortion-free world-metric wood-grain UVs.
       timberPos.push(
-        cx - nx * 0.44,
-        ty - 0.12,
-        z - nz * 0.44,
-        cx + nx * 0.44,
-        ty - 0.12,
-        z + nz * 0.44,
-        cx + nx * 0.48,
-        ty + 0.06,
-        z + nz * 0.48,
-        cx - nx * 0.48,
-        ty + 0.06,
-        z - nz * 0.48,
+        tInBotX,
+        tBotY,
+        tInBotZ,
+        tInTopX,
+        tTopY,
+        tInTopZ,
+        tInBotX,
+        tBotY,
+        tInBotZ,
+        tOutBotX,
+        tBotY,
+        tOutBotZ,
+        tOutBotX,
+        tBotY,
+        tOutBotZ,
+        tOutTopX,
+        tTopY,
+        tOutTopZ,
+      );
+      timberUvs.push(
+        uTimber,
+        timberV0,
+        uTimber,
+        timberV1,
+        uTimber,
+        timberV1,
+        uTimber,
+        timberV2,
+        uTimber,
+        timberV2,
+        uTimber,
+        timberV3,
       );
     }
 
@@ -449,25 +490,27 @@ export function buildTerrace12Architecture({
         r1 + 1,
         r1 + 2,
       );
+      const t0 = i * 6;
+      const t1 = (i + 1) * 6;
       timberIdx.push(
-        r0 + 0,
-        r0 + 3,
-        r1 + 3,
-        r0 + 0,
-        r1 + 3,
-        r1 + 0,
-        r0 + 0,
-        r1 + 0,
-        r1 + 1,
-        r0 + 0,
-        r1 + 1,
-        r0 + 1,
-        r0 + 2,
-        r0 + 1,
-        r1 + 1,
-        r0 + 2,
-        r1 + 1,
-        r1 + 2,
+        t0 + 0,
+        t0 + 1,
+        t1 + 1,
+        t0 + 0,
+        t1 + 1,
+        t1 + 0,
+        t0 + 2,
+        t1 + 2,
+        t1 + 3,
+        t0 + 2,
+        t1 + 3,
+        t0 + 3,
+        t0 + 5,
+        t0 + 4,
+        t1 + 4,
+        t0 + 5,
+        t1 + 4,
+        t1 + 5,
       );
     }
 
@@ -515,6 +558,7 @@ export function buildTerrace12Architecture({
 
     const tGeo = new THREE.BufferGeometry();
     tGeo.setAttribute('position', new THREE.Float32BufferAttribute(timberPos, 3));
+    tGeo.setAttribute('uv', new THREE.Float32BufferAttribute(timberUvs, 2));
     tGeo.setIndex(timberIdx);
     tGeo.computeVertexNormals();
     const tMesh = new THREE.Mesh(tGeo, timberMat);
