@@ -77,6 +77,7 @@ import {
 import { createJourneyController, type JourneyController } from './journey-controller';
 import {
   createUnblockedPreloader,
+  detectSoftwareWebGL,
   disposeSceneGpuResources,
   scheduleBackgroundWarmup,
   warmUpCoreEntry,
@@ -526,6 +527,7 @@ function bootWudangApp(): void {
   let sunriseHdriRequested = false;
   let dawnHdriRequested = false;
   let sunriseHdriTimer = 0;
+  let backgroundHydrateTimer = 0;
   let assetsFallbackTimer = 0;
   let preloadTimeoutTimer = 0;
   let preloaderRafId = 0;
@@ -606,8 +608,24 @@ function bootWudangApp(): void {
       store.state.runtime.heroReady = true;
       store.state.runtime.assetsReady = true;
       rawLoadProgress = 1.0;
-      triggerBackgroundHydrationAndWarmup();
+      if (!backgroundHydrateTimer) {
+        backgroundHydrateTimer = window.setTimeout(() => {
+          backgroundHydrateTimer = 0;
+          triggerBackgroundHydrationAndWarmup();
+        }, 1200);
+      }
     },
+  });
+
+  eventBus.on('journey:enter-requested', () => {
+    if (backgroundHydrateTimer) {
+      clearTimeout(backgroundHydrateTimer);
+      backgroundHydrateTimer = 0;
+    }
+    backgroundHydrateTimer = window.setTimeout(() => {
+      backgroundHydrateTimer = 0;
+      triggerBackgroundHydrationAndWarmup();
+    }, 0);
   });
 
   function stopPreloaderRaf(): void {
@@ -1283,14 +1301,16 @@ function bootWudangApp(): void {
       return;
     }
 
+    const isSoftwareWebGL = detectSoftwareWebGL(renderer);
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    if (isSoftwareWebGL) curDpr = Math.min(curDpr, 0.75);
     renderer.setPixelRatio(curDpr);
     renderer.setSize(winW, winH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.96;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isSoftwareWebGL;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     stageRoot.appendChild(renderer.domElement);
 
@@ -1308,6 +1328,7 @@ function bootWudangApp(): void {
       renderer,
       scene,
       isPageDisposed: () => store.state.runtime.pageDisposed,
+      isSoftwareWebGL,
       hdrLoader,
     });
     recoveryHandle = bindWebGLContextRecovery({
@@ -1371,6 +1392,7 @@ function bootWudangApp(): void {
       scene,
       loadTex,
       isMobile,
+      isSoftwareWebGL,
       prefersReduced,
       fogAct1: FOG_ACT1,
       curDpr,
@@ -1514,8 +1536,8 @@ function bootWudangApp(): void {
 
     // Step 7: PostFX, audio adapter, HUD, journey/portal controller & summit recall
     preloader.setPhase('build', 1.0);
-    postFx = createSanctuaryPostFx({ renderer, scene, camera, isMobile, curDpr });
-    adaptiveQuality.attachTargets({ renderer, postFx, mirrorWater });
+    postFx = createSanctuaryPostFx({ renderer, scene, camera, isMobile, isSoftwareWebGL, curDpr });
+    adaptiveQuality.attachTargets({ renderer, postFx, mirrorWater, isSoftwareWebGL });
     curDpr = adaptiveQuality.getCurDpr();
 
     audioAdapter = createOpeningAudioAdapter({
@@ -1708,9 +1730,11 @@ function bootWudangApp(): void {
       backgroundWarmupHandle?.cancel();
       backgroundWarmupHandle = null;
       if (sunriseHdriTimer) clearTimeout(sunriseHdriTimer);
+      if (backgroundHydrateTimer) clearTimeout(backgroundHydrateTimer);
       if (assetsFallbackTimer) clearTimeout(assetsFallbackTimer);
       if (preloadTimeoutTimer) clearTimeout(preloadTimeoutTimer);
       sunriseHdriTimer = 0;
+      backgroundHydrateTimer = 0;
       assetsFallbackTimer = 0;
       preloadTimeoutTimer = 0;
 

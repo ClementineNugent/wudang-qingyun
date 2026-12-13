@@ -548,7 +548,10 @@ export async function warmUpCoreEntry({
 }: WarmUpCoreEntryOptions): Promise<void> {
   if (!renderer || !scene || !camera || getPageDisposed()) return;
 
-  if (typeof beforeCompile === 'function') {
+  const isSoftware = detectSoftwareWebGL(renderer);
+  const compileShaders = !isSoftware;
+
+  if (compileShaders && typeof beforeCompile === 'function') {
     onNote('正在凝练武当晨岚天光与环境反射……');
     try {
       await beforeCompile();
@@ -561,12 +564,11 @@ export async function warmUpCoreEntry({
 
   scene.updateMatrixWorld?.(true);
   const { textures, compileTargets } = collectWarmupTargets(scene, false);
-  const compileShaders = !detectSoftwareWebGL(renderer);
 
   const texWeight = compileShaders ? 0.28 : 0.9;
   const texturesPerFrame = isMobile ? 3 : 5;
   onNote('正在温润青石纹理与水镜倒影……');
-  if (typeof renderer.initTexture === 'function' && textures.length > 0) {
+  if (compileShaders && typeof renderer.initTexture === 'function' && textures.length > 0) {
     for (let i = 0; i < textures.length; i += texturesPerFrame) {
       if (getPageDisposed()) return;
       const end = Math.min(textures.length, i + texturesPerFrame);
@@ -625,7 +627,7 @@ export async function warmUpCoreEntry({
 
   if (getPageDisposed()) return;
 
-  if (typeof renderOneFrame === 'function') {
+  if (compileShaders && typeof renderOneFrame === 'function') {
     onNote('云台初成，正在静候第一缕晓雾……');
     await yieldToPaint(1);
     if (getPageDisposed()) return;

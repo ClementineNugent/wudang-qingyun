@@ -38,6 +38,7 @@ export interface AdaptiveQualityTargets {
   readonly renderer?: AdaptiveQualityRendererPort | null;
   readonly postFx?: AdaptiveQualityPostFxPort | null;
   readonly mirrorWater?: AdaptiveQualityMirrorWaterPort | null;
+  readonly isSoftwareWebGL?: boolean;
 }
 
 export interface AdaptiveQualityOptions extends AdaptiveQualityTargets {
@@ -82,20 +83,22 @@ declare global {
 
 export function createAdaptiveQualityController({
   isMobile = false,
+  isSoftwareWebGL = false,
   maxDpr = 1.5,
   renderer = null,
   postFx = null,
   mirrorWater = null,
 }: AdaptiveQualityOptions = {}): AdaptiveQualityController {
-  const initialTier: WaterQualityTier = isMobile ? 'balanced' : 'high';
+  let softwareMode = Boolean(isSoftwareWebGL);
+  let initialTier: WaterQualityTier = softwareMode ? 'saver' : isMobile ? 'balanced' : 'high';
   let tierIdx = TIER_ORDER.indexOf(initialTier);
-  let curDpr = maxDpr;
+  let curDpr = softwareMode ? Math.min(maxDpr, 0.75) : maxDpr;
   let emaMs = 16.6;
   let slowFrames = 0;
   let fastFrames = 0;
   let shadowFrameCounter = 0;
-  let shadowInterval = 1;
-  let vogelTaps = isMobile ? 5 : 8;
+  let shadowInterval = softwareMode ? 4 : 1;
+  let vogelTaps = softwareMode ? 4 : isMobile ? 5 : 8;
   let activeRenderer: AdaptiveQualityRendererPort | null = renderer;
   let activePostFx: AdaptiveQualityPostFxPort | null = postFx;
   let activeMirrorWater: AdaptiveQualityMirrorWaterPort | null = mirrorWater;
@@ -105,6 +108,14 @@ export function createAdaptiveQualityController({
   }
 
   function computeTierConfig(tierName: WaterQualityTier): TierConfig {
+    if (softwareMode) {
+      return {
+        dpr: Math.min(maxDpr, 0.75),
+        vogelTaps: 4,
+        shadowInterval: 4,
+        reflSize: 256,
+      };
+    }
     if (tierName === 'high') {
       return {
         dpr: maxDpr,
@@ -161,10 +172,16 @@ export function createAdaptiveQualityController({
     renderer: r,
     postFx: pf,
     mirrorWater: mw,
+    isSoftwareWebGL: sw,
   }: AdaptiveQualityTargets = {}): void {
     if (r) activeRenderer = r;
     if (pf) activePostFx = pf;
     if (mw) activeMirrorWater = mw;
+    if (typeof sw === 'boolean' && sw !== softwareMode) {
+      softwareMode = sw;
+      initialTier = softwareMode ? 'saver' : isMobile ? 'balanced' : 'high';
+      tierIdx = TIER_ORDER.indexOf(initialTier);
+    }
     applyCurrentTier();
   }
 

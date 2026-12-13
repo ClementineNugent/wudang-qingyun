@@ -207,6 +207,7 @@ export interface CreateMirrorWaterOptions {
   readonly scene: THREE.Scene;
   readonly loadTex: WaterTextureLoader;
   readonly isMobile?: boolean;
+  readonly isSoftwareWebGL?: boolean;
   readonly prefersReduced?: boolean;
   readonly fogAct1?: THREE.Color;
   readonly curDpr?: number;

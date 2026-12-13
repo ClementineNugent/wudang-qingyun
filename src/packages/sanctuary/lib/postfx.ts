@@ -6,6 +6,7 @@ export interface SanctuaryPostFxOptions {
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
   readonly isMobile?: boolean;
+  readonly isSoftwareWebGL?: boolean;
   readonly curDpr?: number;
 }
 
@@ -40,6 +41,7 @@ export function createSanctuaryPostFx({
   scene,
   camera,
   isMobile = false,
+  isSoftwareWebGL = false,
   curDpr = 1,
 }: SanctuaryPostFxOptions): SanctuaryPostFx {
   let composerTarget: THREE.WebGLRenderTarget | null = null;
@@ -51,7 +53,7 @@ export function createSanctuaryPostFx({
   const viewportWidth = (): number => (typeof window !== 'undefined' ? window.innerWidth : 1280);
   const viewportHeight = (): number => (typeof window !== 'undefined' ? window.innerHeight : 720);
 
-  if (!isMobile) {
+  if (!isMobile && !isSoftwareWebGL) {
     const hasHalfFloatRT = Boolean(
       renderer.extensions?.has?.('EXT_color_buffer_half_float') ||
       renderer.extensions?.has?.('EXT_color_buffer_float'),

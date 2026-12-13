@@ -76,6 +76,22 @@ export interface VitrineStudioOptions {
   readonly onDisposeExternal?: () => void;
 }
 
+const SOFTWARE_VITRINE_GL_RE = /swiftshader|llvmpipe|software|mesa offscreen|subzero/i;
+
+function detectSoftwareVitrineGL(renderer: THREE.WebGLRenderer | null): boolean {
+  try {
+    const gl = renderer?.getContext();
+    if (!gl) return false;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const info = String(
+      ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    );
+    return SOFTWARE_VITRINE_GL_RE.test(info);
+  } catch {
+    return false;
+  }
+}
+
 function createVitrineGltfLoader(): GLTFLoader {
   const loader = new GLTFLoader();
   if (typeof loader.setMeshoptDecoder === 'function') {
@@ -120,6 +136,7 @@ export function createVitrineStudio({
   let rafId = 0;
   let lastFrameTs = 0;
   let loadSeq = 0;
+  let isSoftwareGL = false;
   let stageInitialized = false;
   let activeModelWrap: THREE.Group | null = null;
   let activeModelItem: FigurineItem | null = null;
@@ -219,7 +236,7 @@ export function createVitrineStudio({
   }
 
   function rebuildEnvironment(): void {
-    if (!renderer || !scene) return;
+    if (!renderer || !scene || isSoftwareGL) return;
     if (pmremRT) {
       try {
         pmremRT.dispose();
@@ -355,18 +372,21 @@ export function createVitrineStudio({
       return;
     }
 
+    isSoftwareGL = detectSoftwareVitrineGL(renderer);
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const isMobileVitrine = /Android|iPhone|iPad|iPod/i.test(ua) || vw < 820;
     const w = Math.max(240, canvasWrap.clientWidth || 640);
     const h = Math.max(240, canvasWrap.clientHeight || 440);
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    renderer.setPixelRatio(Math.min(dpr, isMobileVitrine ? 1.5 : 2));
+    renderer.setPixelRatio(
+      isSoftwareGL ? Math.min(dpr, 0.75) : Math.min(dpr, isMobileVitrine ? 1.5 : 2),
+    );
     renderer.setSize(w, h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isSoftwareGL;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     canvasWrap.appendChild(renderer.domElement);
 

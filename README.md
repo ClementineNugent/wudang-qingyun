@@ -1,117 +1,82 @@
 # 《青云问道 · 武当》
 
-> **在线体验**：[https://wudang.bbroot.com/](https://wudang.bbroot.com/)
+> **一轴青云道，步步见武当。**  
+> 基于 **Vite + TypeScript + Three.js WebGL2 + GSAP + Cloudflare Workers Static Assets** 构建的五幕穿云登高武当数字文旅空间站。
 
-**「一轴青云道，步步见武当」**——一座基于原生 ES Modules、Three.js WebGL2 与 GSAP 构建的五幕穿云登高武当数字文旅空间站。
-
-全站依武当山真实海拔与两日问道时序展开，以「叠水天镜 · 步步登高」串联四重海拔古建水镜空间、交互式「一柱十二梁」纯木榫卯三维模型、三尊程序化 SDF 雕塑武当文化意象、单 `AudioContext` 空间声景与可导出双面明信片/锁屏壁纸的「武当云海时辰笺」。
-
----
-
-## 五幕体验动线
-
-| 幕次 | 地理与海拔 | 核心内容与交互 |
-|---|---|---|
-| **序 · 启门** | 玄岳门 · `180M`（寅时） | 四层深度视差「治世玄岳」石牌坊门户，穿过石坊进入三章 60fps 实时 Ken Burns 穿云序幕，经青黛云雾过渡步入三维镜池。 |
-| **第一境 · 红墙** | 太子坡 · 复真观 · `600M`（卯时） | 九曲黄河墙、明代敞廊水镜与实景画窗；内置可多层级动态拆解与复位的「一柱十二梁」纯木榫卯三维示意模型；左侧云海游廊呈现「云深见势 · 宗师一招半式」。 |
-| **第二境 · 紫霄** | 紫霄宫崇台 · `780M`（辰时） | 沿悬空青石太极云桥抬升，轻划拱门云幕触发「太极拨云手」，呈现重檐歇山木构大殿、孔雀蓝琉璃瓦与古道石阶画窗，穿「紫霄出云门」赴南岩。 |
-| **第三境 · 绝壁** | 南岩宫 → 朝天宫段 · `1050M — 1310M`（巳时） | 绝壁丹宫画窗、元代悬崖「龙头香」与古神道远眺；云壑间可邂逅展膜滑翔的南岩红白鼯鼠（「南岩小飞鼠」）；穿一二三天门云幕登顶。 |
-| **第四境 · 问鼎** | 天柱峰 · 紫金城 · 太和宫金殿 · `1612M`（次日卯时） | `136°` 曲面全景天柱峰金殿实景圣坛、云海环幕与穹顶「玄武龟蛇 · 水火既济云象」；长按太极 `1.2` 秒落印生成「武当云海时辰笺」，支持 360° 翻转盘玩、切换朱砂白文方印，并导出 `1200×1600` 双面明信片与 `1080×1920` 锁屏壁纸。 |
-| **终 · 画册、造物与行旅志** | 全山实拍长卷 · `180M — 1612M` | 34 景海拔递增三维透视无框画廊与海拔刻度轴、5 件交互式「武当造物 · 3D 文创概念展馆」（玄武铜塑、太极宗师、可拆解一柱十二梁、南岩小飞鼠、实时双面时辰笺）、五卷可展开行旅索引（经典游线、山上山下联动、文博谱系、交通票务四季贴士与官方平台指引）。 |
+在线预览：[wudang.bbroot.com](https://wudang.bbroot.com/)
 
 ---
 
-## 目录结构
+## 一、全站五幕与文化体验
+
+1. **序幕 · 一息入山（`src/packages/prologue`）**：五镜头动漫影院 × Cut-3 实景 3D 紫霄穿行，共享主 WebGL2 上下文与单一 `AudioContext`，经「玄岳门洞水墨穿景（Aperture Crossing）」无缝接入第一幕。
+2. **第一幕 · 玄岳镜池 & 太子坡九曲红墙（`src/packages/water`, `src/packages/sanctuary`）**：四阶地单活 `Reflector` 平面镜水、第一镜池古画与武当实景光波水影（#33）、太子坡九曲黄河墙对开明窗与可 3 层错落拆解的「一柱十二梁」（`/models/twelve_beams_baked.glb`）。
+3. **第二幕 · 紫霄皇家崇台（`src/packages/sanctuary`）**：十四级太极云阶、可交互「太极拨云」山门、紫霄宫重檐歇山 3D 殿宇与三处细察热区、云龙丹陛与明代铜香炉。
+4. **第三幕 · 南岩绝壁与红白鼯鼠（`src/packages/sanctuary`）**：悬崖龙头香与双层青烟、四只红白鼯鼠五态滑翔生态群落、一/二/三天门二十四级穿云石阶。
+5. **第四幕 · 天柱金顶破晓与登顶星落回眸（`src/packages/sanctuary`, `src/packages/topography`）**：72%–92% 滚动驱动五段破晓编排（#34）、太和宫铜铸鎏金金殿、北方七宿与玄武云象凝形；92%–99% 帧率无关（10–120fps）登顶星落回眸（#32），44m 视差星渊与双曲面水丝记忆幔。
+6. **终章雅集与 3D 文创展馆（`src/packages/epilogue`, `src/packages/shichen` · 懒加载独立分包）**：
+   - 1.2s 蓄气朱砂落印仪式与 **111°E 武当真太阳时 × 明《大统历》百刻制**「武当云海时辰笺」（360° 盘玩、双面明信片与 9:16 锁屏壁纸导出）。
+   - 三十四景实拍 3D 透视长卷与海拔梳尺、五卷行旅手札、五件 3D 武当文创概念展馆（独立懒挂载 WebGL2 暗棚转台）。
+7. **单一 `AudioContext` 五幕空间声景（`src/packages/audio`）**：3.2s 山谷/殿宇脉冲混响、十二平均律五声音阶量化、全站 0ms 静音切幕隔离（#22）。
+
+---
+
+## 二、深模块目录架构（`dependency-cruiser` 强制门禁）
+
+每个 `src/packages/<domain>/` 均为**深模块**：对外仅暴露包根入口文件（`index.ts` 及少量聚焦次入口），内部实现藏于私有 `lib/`，测试位于 `tests/` 且只能跨公开入口调用，并强制单向分层与零循环依赖。详见 [src/packages/README.md](./src/packages/README.md)、[GLOSSARY.md](./GLOSSARY.md) 与 [docs/adr/](./docs/adr/)。
 
 ```text
-wudang-qingyun/
-├── wrangler.jsonc                   # Cloudflare Workers Static Assets 部署配置（assets: ./dist）
-├── public/                          # 静态资源目录（构建时物化至无软链 ./dist）
-│   ├── _headers                     # HTTP 缓存与安全响应头
-│   ├── index.html -> ../web/v7-opening.html
-│   ├── v7-opening.html -> ../web/v7-opening.html
-│   ├── js -> ../web/js
-│   ├── data -> ../web/data
-│   ├── css/                         # 样式模块（base-hud / inspect-stage / epilogue-shichen / figurine-shop）
-│   ├── fonts/                       # 本地自托管 WOFF2 字库（SIL OFL 1.1）
-│   ├── twelve_beams_baked.glb       # 「一柱十二梁」纯木榫卯三维模型
-│   ├── models/                      # 11 尊武当建筑、山崖与程序化 SDF 烘焙三维雕塑/展馆模型
-│   ├── pbr/                         # 建筑 PBR 贴图与 1K HDRI 环境光
-│   ├── real_v7/                     # 实景摄影、天空云海贴图、玄岳门前景图与 34 景图鉴数据
-│   ├── real_v3/                     # 群峰云岚、环幕古画与水波法线贴图
-│   ├── gallery_real/                # 武当古建高清实拍图库
-│   ├── opening_candidates/          # 明清古舆图与轻量化自然/器物拟音
-│   ├── soundtrack/                  # 五幕空间配乐
-│   └── vendor/                      # 本地化 Three.js + GSAP 最小运行时集合
-├── web/
-│   ├── v7-opening.html              # 站点主入口
-│   ├── data/
-│   │   ├── wudang-routes.json       # 游线、全域生态、文化谱系、实用贴士与署名数据
-│   │   └── wudang-figurines.json    # 五件 3D 文创概念展品目录、涂装与展台相机配置
-│   └── js/                          # 49 个无环原生 ESM 模块
-│       ├── v7-opening.js            # 主 3D 渲染管线与模块编排
-│       ├── v7-audio-engine.js       # 统一单 AudioContext 空间声景与混响引擎（配 audio/）
-│       ├── v7-interlude.js          # 开篇三章 60fps 实时 Ken Burns 序幕（配 interlude/）
-│       ├── v7-acts34.js             # 第三境南岩绝壁与第四境天柱金顶圣坛（配 acts34/）
-│       ├── v7-epilogue.js           # 终章 34 景画廊、行旅索引与时辰笺控制（配 epilogue/）
-│       ├── v7-figurine-shop.js      # 「武当造物」5 件 3D 文创概念展馆（配 shop/）
-│       ├── v7-shichen-card.js       # 「武当云海时辰笺」111°E 太阳时百刻制明信片与壁纸引擎（配 shichen/）
-│       └── opening/                 # 24 个无环 ESM 场景子模块
-└── scripts/
-    ├── dev_server.mjs               # 零依赖跨平台本地开发服务器（默认端口 4173）
-    ├── build_cf_pages.mjs           # 无软链 ./dist 静态构建脚本
-    ├── test_modular_structure.mjs   # 模块结构、运行时冒烟与产物校验套件
-    ├── wudang_sculpt_lib.py         # Python/NumPy SDF Surface Nets 雕塑与 glTF 2.0 烘焙库
-    ├── bake_twelve_beams_glb.py     # 「一柱十二梁」GLB 构建脚本
-    ├── bake_taiji_master_glb.py     # 云海太极宗师 GLB 烘焙脚本
-    ├── bake_feishu_glb.py           # 南岩红白鼯鼠 GLB 烘焙脚本
-    ├── bake_xuanwu_glb.py           # 玄武龟蛇图腾 GLB 烘焙脚本
-    └── remaster_audio.py            # 配乐响度/调性重制与器物拟音合成脚本
+├── index.html                        # Vite 应用入口（零 importmap、零 ?v=、零内联 style=）
+├── src/
+│   ├── styles/                       # 6 层级联样式表（Vite 打包 + 内容哈希）
+│   ├── app/                          # 应用编排壳：AppStore、Typed EventBus、去阻滞预加载、HUD/光标、IBL/恢复
+│   └── packages/
+│       ├── topography/               # [Layer 0 纯数学] 29 关键帧路由、阶地边界、#34 破晓曲线、#32 登顶步态
+│       ├── audio/                    # [Layer 1 声景] 单 AudioContext 空间混音、五声 Foley 与山林生态
+│       ├── shichen/                  # [Layer 1/2 时辰笺] 111°E 真太阳时百刻制、命定典藏、双面画布与 mesh3d.ts
+│       ├── water/                    # [Layer 2 镜水] 4 阶地单活 Reflector、FFT 涟漪、#33 实景水影
+│       ├── prologue/                 # [Layer 2 序幕] 一息入山 5 镜头影院、Cut-3 LiveCutPort、门洞穿景
+│       ├── sanctuary/                # [Layer 2 五幕圣境] 预烘 PBR、红墙十二梁、紫霄、南岩、金顶、recall.ts、postfx.ts
+│       └── epilogue/                 # [Layer 3 懒加载] 蓄气落印、34 景透视画廊、5 卷手札、5 件 3D 文创展馆
+├── public/
+│   ├── _headers                      # /assets/* 1 年 immutable 缓存 + 零 unsafe-inline 严格 CSP
+│   ├── data/                         # wudang-figurines.json, wudang-routes.json
+│   ├── fonts/                        # Noto Serif CJK SC (OFL 1.1) & AR PL UKai CN (Arphic)
+│   ├── models/                       # 12 枚场景/展馆 Meshopt GLB（含 twelve_beams_baked.glb）
+│   ├── pbr/baked/                    # 7 张离线预烘青石/孔雀蓝/翠绿琉璃瓦 384×384 WebP（134 KB）
+│   └── real_v7/ real_v3/ gallery_real/ soundtrack/ opening_candidates/
+├── scripts/                          # bake_pbr_textures.mjs + 16 个离线 Python/Blender 资产烘焙脚本
+├── tests/                            # 静态契约守卫、产物完整性与 Playwright 真浏览器端到端验收
+└── wrangler.jsonc                    # Cloudflare Workers Static Assets (./dist)
 ```
 
 ---
 
-## 本地运行、构建与部署
-
-### 1. 本地预览（无需安装依赖）
+## 三、开发、验收与部署
 
 ```bash
-node scripts/dev_server.mjs
-```
+# 安装依赖（Node >= 22）
+npm install
 
-启动后访问 `http://127.0.0.1:4173/`（可通过 `PORT=8088 node scripts/dev_server.mjs` 自定义端口）。
+# 本地开发服务器（Vite HMR）
+npm run dev
 
-### 2. 构建发布产物与全量校验
+# 离线重烘青石/琉璃瓦 7 张 WebP PBR 贴图
+npm run bake:pbr
 
-```bash
-node scripts/build_cf_pages.mjs
-node scripts/test_modular_structure.mjs --phase=cf
-```
+# 全套工程门禁：tsc --noEmit + ESLint + Prettier + dependency-cruiser + Vitest + Vite build
+npm run check
 
-### 3. Cloudflare Workers / Pages 部署
+# 真浏览器端到端冒烟（含真实 public/_headers 严格 CSP 校验）
+npm run test:e2e
 
-```bash
-node scripts/build_cf_pages.mjs && npx wrangler deploy
-```
-
-使用 Cloudflare Pages Git CI 时，设置构建命令为 `node scripts/build_cf_pages.mjs`，输出目录为 `dist`。
-
-### 4. 三维模型与音频离线重烘（可选）
-
-```bash
-python3 scripts/bake_twelve_beams_glb.py
-python3 scripts/bake_taiji_master_glb.py
-python3 scripts/bake_feishu_glb.py
-python3 scripts/bake_xuanwu_glb.py
-python3 scripts/remaster_audio.py
+# 一键部署至 Cloudflare Workers Static Assets
+npm run build && npx wrangler deploy
 ```
 
 ---
 
-## 素材署名
+## 四、开源协议与第三方素材署名
 
-- **武当实景摄影**：Wikimedia Commons（Yumeto、Gisling、liuzr99、kl.fitness、Tauno Tõhk、折金扇，CC BY / CC BY-SA，详见 `public/real_v7/wudang_atlas.json`）及武当山宣传图库摄影作品（刘国胜、陆国庆、卢家亮、杨晓宁、邓丽芬）。
-- **古舆图与古画**：明·宋旭《武当山图》、清乾隆《大岳太和山纪略》、北宋·王希孟《千里江山图》（Public Domain）。
-- **材质与环境光**：Poly Haven（CC0 1.0）。
-- **配乐与自然声景**：Kevin MacLeod（incompetech.com，CC BY 4.0：*Meditation Impromptu 01* / *Ripples* / *Meditation Impromptu 02* / *Eastern Thought* / *Water Lily*）与 Wikimedia Commons（CC0 1.0），叠加 Web Audio 物理建模古琴泛音、洞箫、道观钟磬与海拔生态声景。
-- **字体**：自托管开源字库子集（Noto Serif CJK SC — SIL Open Font License 1.1，见 `public/fonts/OFL.txt`；AR PL UKai CN — Arphic Public License，见 `public/fonts/ARPHICPL.txt` 与 `public/fonts/NOTICE.txt`）。
+- 本仓库原创源码与原创着色器采用 **MIT License**（见 [LICENSE](./LICENSE)）。
+- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1 / Arphic Public License）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与明清公版舆图的详细版权及署名核对清单见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。

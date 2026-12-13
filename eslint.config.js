@@ -22,7 +22,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/bake_pbr_textures.mjs'],
+    files: ['scripts/bake_pbr_textures.mjs', 'tests/e2e/dist-server.mjs'],
     languageOptions: {
       globals: {
         console: 'readonly',

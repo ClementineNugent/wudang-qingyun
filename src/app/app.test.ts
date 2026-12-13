@@ -302,9 +302,9 @@ describe('src/app/preloader — UnblockedPreloader & Two-Tier Warmup', () => {
       beforeCompile: vi.fn(),
       renderOneFrame: swRenderOne,
     });
-    expect(swInitTexture).toHaveBeenCalledTimes(1);
+    expect(swInitTexture).not.toHaveBeenCalled();
     expect(swCompileAsync).not.toHaveBeenCalled();
-    expect(swRenderOne).toHaveBeenCalledTimes(1);
+    expect(swRenderOne).not.toHaveBeenCalled();
 
     // Hardware WebGL: Tier 1 compiles ONLY visible Act 1; Tier 2 compiles hidden Acts 2-4 incrementally
     const hwCompileAsync = vi.fn((obj: THREE.Object3D) => {
@@ -449,6 +449,24 @@ describe('src/app/adaptive-quality — AdaptiveQualityController', () => {
       shadowInterval: 1,
       ancientMirrorMode: 'full',
     });
+
+    // Software WebGL starts directly in lightweight saver profile while hardware stays high
+    const swMirrorWater = {
+      setVogelTaps: vi.fn(),
+      setReflectionResolution: vi.fn(),
+      setAncientMirrorMode: vi.fn(),
+    };
+    const swCtrl = createAdaptiveQualityController({
+      isMobile: false,
+      maxDpr: 2.0,
+      isSoftwareWebGL: true,
+      mirrorWater: swMirrorWater,
+    });
+    swCtrl.attachTargets();
+    expect(swCtrl.getTier()).toBe('saver');
+    expect(swCtrl.getCurDpr()).toBe(0.75);
+    expect(swMirrorWater.setReflectionResolution).toHaveBeenLastCalledWith(256);
+    expect(swMirrorWater.setVogelTaps).toHaveBeenLastCalledWith(4);
   });
 });
 
@@ -592,5 +610,20 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
 
     recovery.dispose();
     ibl.dispose();
+
+    // Software WebGL IBL manager skips heavy CPU PMREM generation cleanly
+    const swPmremSpy = vi.fn(() => mockPmrem);
+    const swIbl = createIblManager({
+      renderer: fakeRenderer,
+      scene: new THREE.Scene(),
+      isSoftwareWebGL: true,
+      hdrLoader: mockLoader,
+      createPmremGenerator: swPmremSpy,
+    });
+    swIbl.ensureFallbackIbl();
+    swIbl.ensureDawnHdri();
+    swIbl.ensureSunriseHdri();
+    expect(swPmremSpy).not.toHaveBeenCalled();
+    swIbl.dispose();
   });
 });

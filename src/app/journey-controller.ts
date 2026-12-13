@@ -711,7 +711,7 @@ export function createJourneyController({
     }
     updateStageUI(pStart, s0.alt);
     wakeAltRuler();
-    renderOne3DFrame();
+    if (keepInterludeLayer) renderOne3DFrame();
     syncLayerInert();
 
     if (useGlide && !keepInterludeLayer && !mirrorWater.ancientMirror) {
@@ -771,7 +771,7 @@ export function createJourneyController({
     camera.updateProjectionMatrix();
     setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
     updateStageUI(clamped, s0.alt);
-    renderOne3DFrame();
+    if (keepInterludeLayer) renderOne3DFrame();
     syncLayerInert();
   }
 
@@ -791,7 +791,7 @@ export function createJourneyController({
     prefersReduced,
     onReveal3D: () => {
       killPortalTween();
-      const keepInterludeLayer = Boolean(state.runtime.interludeActive);
+      const keepInterludeLayer = Boolean(interlude.getState().crossing);
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP, { keepInterludeLayer });
       } else {
@@ -829,7 +829,6 @@ export function createJourneyController({
       stageCaption?.classList.add('visible');
       scrollCue?.classList.add('show');
       if (replayIntroBtn) replayIntroBtn.hidden = false;
-      renderOne3DFrame();
       if (!wasReplay && !state.runtime.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
         mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
       }
@@ -914,27 +913,12 @@ export function createJourneyController({
     const thresholdY = maxS + Math.max(48, Math.round(winH * 0.14));
     if (epilogueSectionEl) {
       const destY = Math.max(epilogueSectionEl.offsetTop, thresholdY);
-      if (instant || prefersReduced) {
-        syncWindowScroll(destY, 320);
-        syncEpilogueScrollState(true);
+      syncWindowScroll(destY, instant || prefersReduced ? 320 : 750);
+      syncEpilogueScrollState(true);
+      if (realEpilogue) {
+        realEpilogue.ensureEpiloguePreloaded();
       } else {
-        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        virtualSyncUntil = Math.max(virtualSyncUntil, now + 800);
-        const curScrollY = typeof window !== 'undefined' ? window.scrollY || 0 : 0;
-        if (curScrollY < thresholdY) {
-          syncWindowScroll(thresholdY, 750);
-        }
-        syncEpilogueScrollState(true);
-        if (realEpilogue) {
-          realEpilogue.scrollToEpilogue();
-        } else {
-          pendScroll = true;
-          try {
-            epilogueSectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } catch {
-            // Ignore scrollIntoView errors in virtual DOMs.
-          }
-        }
+        pendScroll = true;
       }
     } else if (realEpilogue) {
       realEpilogue.scrollToEpilogue();

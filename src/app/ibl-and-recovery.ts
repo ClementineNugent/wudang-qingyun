@@ -44,6 +44,7 @@ export interface IblManagerOptions {
   readonly renderer: THREE.WebGLRenderer | null;
   readonly scene: THREE.Scene | null;
   readonly isPageDisposed?: () => boolean;
+  readonly isSoftwareWebGL?: boolean;
   readonly hdrLoader?: HdrLoaderLike | null;
   readonly createPmremGenerator?: (renderer: THREE.WebGLRenderer) => PmremGeneratorLike;
 }
@@ -86,6 +87,7 @@ export function createIblManager({
   renderer,
   scene,
   isPageDisposed = () => false,
+  isSoftwareWebGL = false,
   hdrLoader = null,
   createPmremGenerator = (r) => new THREE.PMREMGenerator(r),
 }: IblManagerOptions): IblManager {
@@ -110,7 +112,7 @@ export function createIblManager({
   let iblGen = 0;
 
   function ensureFallbackIbl(): void {
-    if (isPageDisposed() || !renderer || !scene || envFallbackTex) return;
+    if (isSoftwareWebGL || isPageDisposed() || !renderer || !scene || envFallbackTex) return;
     pmremGen = createPmremGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     envFallbackRt = pmremGen.fromScene(roomEnv, 0.04);
@@ -122,7 +124,7 @@ export function createIblManager({
   }
 
   function ensureDawnHdri(): void {
-    if (dawnHdriRequested || isPageDisposed() || !loader || !renderer) return;
+    if (isSoftwareWebGL || dawnHdriRequested || isPageDisposed() || !loader || !renderer) return;
     ensureFallbackIbl();
     if (!pmremGen) return;
     dawnHdriRequested = true;
@@ -154,7 +156,7 @@ export function createIblManager({
   }
 
   function ensureSunriseHdri(): void {
-    if (sunriseHdriRequested || isPageDisposed() || !loader || !renderer) return;
+    if (isSoftwareWebGL || sunriseHdriRequested || isPageDisposed() || !loader || !renderer) return;
     ensureFallbackIbl();
     if (!pmremGen) return;
     sunriseHdriRequested = true;

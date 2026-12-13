@@ -65,6 +65,7 @@ export function createMirrorWaterSystem({
   scene,
   loadTex,
   isMobile = false,
+  isSoftwareWebGL = false,
   prefersReduced = false,
   fogAct1,
   curDpr = 1,
@@ -125,14 +126,20 @@ export function createMirrorWaterSystem({
       circleRadius > 0
         ? new THREE.CircleGeometry(circleRadius, 64)
         : new THREE.PlaneGeometry(width, length);
+    const reflSize = isSoftwareWebGL ? 256 : isMobile ? 512 : 1024;
     const refl = new Reflector(geo, {
       clipBias: 0.004,
-      textureWidth: isMobile ? 512 : 1024,
-      textureHeight: isMobile ? 512 : 1024,
+      textureWidth: reflSize,
+      textureHeight: reflSize,
       color: 0xeef5fa,
-      multisample: isMobile ? 0 : 2,
+      multisample: isMobile || isSoftwareWebGL ? 0 : 2,
       shader,
     }) as TerraceReflector<U>;
+    if (isSoftwareWebGL) {
+      // Avoid compiling duplicate clipped-plane LLVM shader variants on CPU software rasterizers;
+      // water mesh, ripple rings, #33 Ancient Water Mirror, and #32 Star-Abyss stay fully active.
+      refl.onBeforeRender = () => {};
+    }
 
     // Assign shared waterNormalTex AFTER UniformsUtils.clone inside Reflector (prevents cloning unloaded Texture!)
     refl.material.uniforms.uNormalMap.value = waterNormalTex;
