@@ -79,5 +79,5 @@ npm run build && npx wrangler deploy
 
 ## 四、开源协议与第三方素材署名
 
-- 本仓库原创源码与原创着色器采用 **MIT License**（见 [LICENSE](./LICENSE)）。
-- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1 / Arphic Public License）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与宋明公版古图的详细版权及署名核对清单见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。
+- **适用范围说明**：[LICENSE](./LICENSE) 中的 **MIT License** 仅适用于本仓库原创源码与原创着色器。
+- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1 / Arphic Public License）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与宋明公版古图均受其各自原协议约束，详见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。

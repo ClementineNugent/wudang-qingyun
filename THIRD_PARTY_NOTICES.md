@@ -1,6 +1,6 @@
 # Third-Party Notices & Asset Attribution Checklist
 
-> Original source code in this repository is licensed under MIT ([LICENSE](./LICENSE)). All third-party code, fonts, photography, audio, HDRIs, and historical scans retain their original licenses below.
+> **License Scope Notice:** The MIT License in [LICENSE](./LICENSE) applies **only** to the original source code and original shaders authored in this repository. All third-party libraries (including GSAP), fonts (SIL OFL 1.1 / Arphic Public License), Creative Commons photography, official Wudang publicity photography, CC BY 4.0 music tracks, CC0 PBR/HDRI assets, and historical scans remain governed by their respective licenses documented below.
 
 ## 1. Software Dependencies
 
