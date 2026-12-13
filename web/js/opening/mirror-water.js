@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=11';
-import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=4';
+import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=5';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, prefersReduced = false, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime, getCameraZ = () => 5.4 }) {
 /* ============================================================================
@@ -32,16 +32,19 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   const ancientFragmentBlock = enableAncientMap ? /* glsl */ `
         // Terrace 1 Real Wudang Reflection Portal (Issue #33): true optical reflection-ray swap into real Wudang Mountain inside ripples (0 cost when idle!)
         float realPortalGlow = 0.0;
-        if (uAncientReady > 0.5 && t >= uLastRevealTime && (t - uLastRevealTime) < 4.42) {
+        if (uAncientReady > 0.5 && t >= uLastRevealTime && (t - uLastRevealTime) < 6.85) {
           float revealAmt = 0.0;
           for (int j = 0; j < 6; j++) {
             vec4 rv = uRevealWaves[j];
             float rAge = t - rv.z;
-            if (rAge > 0.05 && rAge < 4.40 && rv.w > 0.005) {
+            float isClick = smoothstep(0.84, 0.90, rv.w);
+            float dur = mix(4.80, 6.80, isClick);
+            float holdEnd = mix(2.25, 3.60, isClick);
+            if (rAge > 0.05 && rAge < dur && rv.w > 0.005) {
               vec2 dVec = p - rv.xy;
               float rd = length(vec2(dVec.x, dVec.y * 0.72));
-              float rise = smoothstep(0.05, 0.38, rAge);
-              float fall = 1.0 - smoothstep(2.15, 4.38, rAge);
+              float rise = smoothstep(0.05, 0.42, rAge);
+              float fall = 1.0 - smoothstep(holdEnd, dur - 0.02, rAge);
               float timeEnv = rise * fall;
               float localMask = 0.0;
               if (uAncientReduced > 0.5) {

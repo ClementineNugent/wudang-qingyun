@@ -17,7 +17,7 @@ import * as THREE from 'three';
  */
 export const ANCIENT_MAP_URL = '/real_v7/official/wudang_xianshan_panorama.webp';
 export const ANCIENT_REVEAL_SLOTS = 6;
-export const ANCIENT_REVEAL_EXPIRE_SEC = 4.40;
+export const ANCIENT_REVEAL_EXPIRE_SEC = 6.80;
 export const ANCIENT_CLICK_MIX = 0.92;
 export const ANCIENT_HOVER_MIX = 0.0;
 export const ANCIENT_DEMO_MIX = 0.82;
