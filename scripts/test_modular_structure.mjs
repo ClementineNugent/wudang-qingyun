@@ -531,14 +531,14 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(mockU.uAncientReady.value, 1, 'Loaded ancient map must activate uAncientReady on Terrace 1');
     assert.equal(amCtrl.emitReveal(0, -10, 2.0, 'walk'), false, 'Walking ripples must NEVER trigger ancient reveal');
     assert.equal(amCtrl.emitReveal(0, -10, 2.0, 'click'), true, 'Valid click inside Terrace 1 must emit reveal');
-    assert.equal(mockU.uRevealWaves.value[0].w, 0.40, 'Click maxMix must default to 0.40');
+    assert.equal(mockU.uRevealWaves.value[0].w, 0.78, 'Click maxMix must default to 0.78');
     // Same-spot rapid click coalesces into slot 0 instead of evicting distant reveals
     assert.equal(amCtrl.emitReveal(0.1, -10.1, 2.15, 'click'), true);
     assert.equal(mockU.uRevealWaves.value[1].w, 0, 'Same-spot rapid click (<0.85m, <0.38s) must coalesce into existing slot');
-    // Hover cadence zero-pop floor (>= 0.44s fast move, >= 0.46s slow move)
+    // Hover cadence zero-pop floor (>= 0.70s fast move, >= 0.72s slow move across 6 slots for 4.20s expire)
     assert.equal(amCtrl.triggerHoverReveal(1.0, -12.0, 2.2), true, 'First desktop hover reveal must emit');
-    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.55), false, 'Hover at 0.35s (<0.44s floor) must be throttled to prevent 6-slot pop');
-    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.66), true, 'Hover at 0.46s must emit cleanly');
+    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.75), false, 'Hover at 0.55s (<0.70s floor) must be throttled to prevent 6-slot pop');
+    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.94), true, 'Hover at 0.74s must emit cleanly');
     amCtrl.setMode('tap-only');
     assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'hover'), false, 'Low-end tap-only mode must disable hover reveal');
     assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'click'), true, 'Low-end tap-only mode must preserve active tap reveal');
@@ -609,7 +609,7 @@ async function testOpeningFactoriesRuntime() {
     demoCtrl.scheduleFirstEntryDemo();
     for (let ti = beforeDemoTimers; ti < scheduledTimeouts.length; ti++) if (!scheduledTimeouts[ti].cleared) scheduledTimeouts[ti].fn();
     assert.equal(demoRippleCount, 1, 'First-entry demo must fire exactly once on live Terrace 1');
-    assert.equal(demoU.uRevealWaves.value[0].w, 0.20, 'First-entry demo maxMix must stay <= 0.20');
+    assert.equal(demoU.uRevealWaves.value[0].w, 0.56, 'First-entry demo maxMix must equal 0.56');
     assert.equal(demoCtrl.isDemoConsumed(), true, 'First-entry demo must stay consumed after running once');
     demoCtrl.dispose();
     // Regression (Round 3 P2): Offscreen painting-panel crop math (1920x945 -> sx=1062, sy=189, sw=718, sh=680, uAncientCrop=(0,0,1,1)) + mobile saver in-flight discard retry refund

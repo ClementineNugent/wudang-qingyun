@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=11';
-import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=1';
+import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=2';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, prefersReduced = false, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime, getCameraZ = () => 5.4 }) {
 /* ============================================================================
@@ -30,56 +30,73 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uniform float uLastRevealTime;
   ` : '';
   const ancientFragmentBlock = enableAncientMap ? /* glsl */ `
-        // Terrace 1 Ancient Water Mirror (Issue #33): local world-anchored Ming《武当山图》ink ridges behind ripple crests (0 cost when idle!)
-        if (uAncientReady > 0.5 && t >= uLastRevealTime && (t - uLastRevealTime) < 2.62) {
+        // Terrace 1 Ancient Water Mirror (Issue #33): upright perspective-harmonized Ming《武当山图》silk-and-ink bloom behind ripples (0 cost when idle!)
+        if (uAncientReady > 0.5 && t >= uLastRevealTime && (t - uLastRevealTime) < 4.22) {
           float revealAmt = 0.0;
+          float crestGlow = 0.0;
           for (int j = 0; j < 6; j++) {
             vec4 rv = uRevealWaves[j];
             float rAge = t - rv.z;
-            if (rAge > 0.10 && rAge < 2.61 && rv.w > 0.005) {
-              float rd = length(p - rv.xy);
-              float rise = smoothstep(0.10, 0.58, rAge);
-              float fall = 1.0 - smoothstep(1.20, 2.60, rAge);
+            if (rAge > 0.06 && rAge < 4.20 && rv.w > 0.005) {
+              vec2 dVec = p - rv.xy;
+              // Perspective-balanced ellipse on grazing water plane (reveals upright pines + Tianzhu peaks cleanly!)
+              float rd = length(vec2(dVec.x, dVec.y * 0.68));
+              float rise = smoothstep(0.06, 0.40, rAge);
+              float fall = 1.0 - smoothstep(1.95, 4.18, rAge);
               float timeEnv = rise * fall;
               float localMask = 0.0;
               if (uAncientReduced > 0.5) {
-                localMask = (1.0 - smoothstep(0.55, 2.35, rd)) * timeEnv * rv.w;
+                localMask = (1.0 - smoothstep(0.85, 3.35, rd)) * timeEnv * rv.w;
               } else {
-                float crestR = rAge * 2.75;
-                float wB = max(0.08, crestR - 0.16);
-                float wA = max(0.0, wB - 0.46);
+                float crestR = rAge * 3.15;
+                float wB = max(0.12, crestR - 0.10);
+                float wA = max(0.0, wB - 0.58);
                 float wakeOuter = 1.0 - smoothstep(wA, wB, rd);
-                float maxPatchR = mix(1.75, 2.75, smoothstep(0.22, 0.36, rv.w));
-                float rInner = maxPatchR * 0.44;
-                float inkEdge = 1.0 - smoothstep(rInner, maxPatchR, rd + n1.x * 0.22);
+                float maxPatchR = mix(2.35, 3.95, smoothstep(0.42, 0.76, rv.w));
+                float rInner = maxPatchR * 0.36;
+                float inkEdge = 1.0 - smoothstep(rInner, maxPatchR, rd + n1.x * 0.30);
                 localMask = wakeOuter * inkEdge * timeEnv * rv.w;
+                float dRim = (rd - wB) / 0.22;
+                float rimBand = exp(-(dRim * dRim)) * inkEdge * (1.0 - smoothstep(0.48, 1.65, rAge)) * rv.w;
+                crestGlow = max(crestGlow, rimBand);
               }
               revealAmt = max(revealAmt, localMask);
             }
           }
-          // Compute planar UV derivatives BEFORE ripple distortion in uniform flow (prevents +4.5 mip blur & WebGL2 UB!)
-          float uNorm = clamp((p.x + 4.40) / 9.84, 0.0, 1.0);
-          float zNorm = clamp((5.60 - p.y) / 55.60, 0.0, 1.0);
-          vec2 localUv = vec2(mix(0.04, 0.96, uNorm), mix(0.98, 0.02, zNorm));
+          // Compute continuous planar UV derivatives BEFORE wrap/ripple distortion (zero mipmap seam & WebGL2 UB-free!)
+          float uNorm = clamp((p.x + 4.30) / 9.60, 0.0, 1.0);
+          float zBay = (2.80 - p.y) / 12.2;
+          float zFrac = fract(zBay);
+          float xEdgeFade = smoothstep(0.0, 0.06, uNorm) * (1.0 - smoothstep(0.94, 1.0, uNorm));
+          float bayEdgeFade = smoothstep(0.0, 0.07, zFrac) * (1.0 - smoothstep(0.93, 1.0, zFrac));
+          vec2 derivUv = uAncientCrop.xy + vec2(mix(0.03, 0.97, uNorm), zBay * 0.94) * uAncientCrop.zw;
+          vec2 mapDx = dFdx(derivUv);
+          vec2 mapDy = dFdy(derivUv);
+          // Upright orientation: near feet (z ≈ +2.8) -> bottom Ming pines (v=0.03), forward (-Z) -> soaring Tianzhu peaks (v=0.97)
+          vec2 localUv = vec2(mix(0.03, 0.97, uNorm), mix(0.03, 0.97, zFrac));
           vec2 mapBaseUv = uAncientCrop.xy + localUv * uAncientCrop.zw;
-          vec2 mapDx = dFdx(mapBaseUv);
-          vec2 mapDy = dFdy(mapBaseUv);
-          vec2 mapUv = mapBaseUv - distort * mix(vec2(1.18, 1.08), vec2(0.36, 0.30), uAncientReduced) * uAncientCrop.zw;
+          vec2 mapUv = mapBaseUv - distort * mix(vec2(0.46, 0.42), vec2(0.16, 0.14), uAncientReduced) * uAncientCrop.zw;
+          revealAmt *= bayEdgeFade * xEdgeFade;
           if (revealAmt > 0.004) {
             vec2 cMin = uAncientCrop.xy + uAncientCrop.zw * 0.004;
             vec2 cMax = uAncientCrop.xy + uAncientCrop.zw * 0.996;
             vec3 mapLin = texture2DGradEXT(uAncientMap, clamp(mapUv, cMin, cMax), mapDx, mapDy).rgb;
             float mapLum = dot(mapLin, vec3(0.2126, 0.7152, 0.0722));
-            float inkStroke = 1.0 - smoothstep(0.042, 0.155, mapLum);
-            // Monotonic decoupled blend: subtle dark-water ground lift + crisp Song ink strokes strictly <= 40% click / 20% hover
+            float mountainWash = 1.0 - smoothstep(0.088, 0.168, mapLum);
+            float inkStroke = 1.0 - smoothstep(0.026, 0.120, mapLum);
             float wLum = dot(waterCol, vec3(0.2126, 0.7152, 0.0722));
-            float darkWater = 1.0 - smoothstep(0.05, 0.20, wLum);
-            vec3 celadonPaper = mix(vec3(0.30, 0.36, 0.38), vec3(0.38, 0.37, 0.32), 0.40);
-            vec3 paperTone = mix(waterCol * vec3(0.92, 0.96, 0.98), celadonPaper, mix(0.30, 0.44, darkWater));
-            vec3 inkTarget = mix(vec3(0.020, 0.032, 0.042), mapLin * vec3(0.76, 0.82, 0.86), 0.18);
-            float paperMix = clamp(revealAmt * mix(0.16, 0.40, darkWater), 0.0, 0.22);
-            waterCol = mix(waterCol, paperTone, paperMix);
-            waterCol = mix(waterCol, inkTarget, clamp(revealAmt * inkStroke, 0.0, 0.40));
+            float darkWater = 1.0 - smoothstep(0.05, 0.24, wLum);
+            // 1. Water-harmonized antique Song-Ming silk veil (subtle warm parchment without harsh cream disc over red wall!)
+            vec3 antiqueSilk = mix(vec3(0.34, 0.34, 0.28), vec3(0.42, 0.38, 0.29), 0.50);
+            vec3 silkPaper = mix(waterCol * vec3(0.98, 0.96, 0.88), mix(antiqueSilk, mapLin * vec3(1.55, 1.48, 1.30), 0.36), mix(0.62, 0.72, darkWater));
+            float silkMix = clamp(revealAmt * mix(0.42, 0.50, darkWater), 0.0, 0.40);
+            waterCol = mix(waterCol, silkPaper, silkMix);
+            // 2. Smoky celadon-ink mountain silhouettes & ridge shading
+            waterCol = mix(waterCol, vec3(0.078, 0.106, 0.114), clamp(revealAmt * mountainWash * 0.52, 0.0, 0.42));
+            // 3. Crisp pine-soot Ming brushwork (pines, cliff pavilions, Tianzhu ridges & moss dots)
+            waterCol = mix(waterCol, vec3(0.012, 0.019, 0.026), clamp(revealAmt * inkStroke * 0.98, 0.0, 0.78));
+            // 4. Delicate celadon-gold wavefront halo uniting Terrace 1 with Terrace 4 Starfall Mirror
+            waterCol += vec3(0.90, 0.78, 0.46) * crestGlow * 0.11 * xEdgeFade * bayEdgeFade;
           }
         }
   ` : '';
@@ -685,7 +702,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec, opts = {}) {
   ring.mesh.position.set(wx, wy + 0.024, wz);
   ring.spire.position.set(wx, wy + 0.36, wz);
   ring.startTime = nowSec;
-  ring.mat.uniforms.uAlphaScale.value = revealed ? 0.54 : 1.0;
+  ring.mat.uniforms.uAlphaScale.value = revealed ? 0.24 : 1.0;
   if (wy < 1.5) {
     ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
     ring.mat.uniforms.uPoolBounds.value.set(-4.05, 5.25, -49.8, 5.4);

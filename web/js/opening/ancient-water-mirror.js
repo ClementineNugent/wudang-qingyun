@@ -16,12 +16,12 @@ import * as THREE from 'three';
  */
 export const ANCIENT_MAP_URL = '/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp';
 export const ANCIENT_REVEAL_SLOTS = 6;
-export const ANCIENT_REVEAL_EXPIRE_SEC = 2.61;
-export const ANCIENT_CLICK_MIX = 0.40;
-export const ANCIENT_HOVER_MIX = 0.20;
-export const ANCIENT_DEMO_MIX = 0.20;
-export const HOVER_REVEAL_MIN_INTERVAL_SEC = 0.46;
-export const HOVER_REVEAL_FAST_FLOOR_SEC = 0.44;
+export const ANCIENT_REVEAL_EXPIRE_SEC = 4.20;
+export const ANCIENT_CLICK_MIX = 0.78;
+export const ANCIENT_HOVER_MIX = 0.42;
+export const ANCIENT_DEMO_MIX = 0.56;
+export const HOVER_REVEAL_MIN_INTERVAL_SEC = 0.72;
+export const HOVER_REVEAL_FAST_FLOOR_SEC = 0.70;
 export const HOVER_REVEAL_MIN_MOVE_DIST = 0.85;
 export const CLICK_AUDIO_COOLDOWN_SEC = 0.15;
 const LOAD_RETRY_MAX = 2;
@@ -121,6 +121,7 @@ export function createAncientWaterMirrorController({
   // First-entry single demo drop state (at most once per journey, never queued/replayed)
   let demoConsumed = false;
   let demoTimer = 0;
+  let demoPendingOnLoadUntil = 0;
   let userActed = false;
 
   // Hover reveal cadence + click audio cooldown
@@ -216,6 +217,12 @@ export function createAncientWaterMirrorController({
           texLoaded = true;
           if (uniforms.uAncientMap) uniforms.uAncientMap.value = loadedTex;
           syncShaderReady();
+          if (demoPendingOnLoadUntil && Date.now() <= demoPendingOnLoadUntil) {
+            demoPendingOnLoadUntil = 0;
+            fireFirstEntryDemoDrop();
+          } else {
+            demoPendingOnLoadUntil = 0;
+          }
         },
         undefined,
         () => {
@@ -304,6 +311,7 @@ export function createAncientWaterMirrorController({
       clearTimeout(demoTimer);
       demoTimer = 0;
     }
+    demoPendingOnLoadUntil = 0;
     if (markConsumed) demoConsumed = true;
   }
 
@@ -316,6 +324,24 @@ export function createAncientWaterMirrorController({
     activePointers.clear();
     multiTouchCancelled = false;
     primaryDown = null;
+  }
+
+  function fireFirstEntryDemoDrop() {
+    if (disposed || userActed || prefersReduced || mode === 'off') return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    if (!state?.entered || state.interludeActive || state.portalZooming || state.inspecting || state.inEpilogue || state.glPaused) return false;
+    const camZ = typeof getCameraZ === 'function' ? getCameraZ() : 5.4;
+    if (typeof getActiveTerraceIdx === 'function' && getActiveTerraceIdx(camZ) !== 1) return false;
+    if (camZ < -18.0) return false;
+    if (!texLoaded) {
+      demoPendingOnLoadUntil = Date.now() + 2800;
+      return false;
+    }
+    const dropX = 0.15;
+    const dropZ = -3.2;
+    const nowSec = state.simTime || 0;
+    triggerRipple(mirrorTerrace1, dropX, dropZ, 0.85, nowSec);
+    return emitReveal(dropX, dropZ, nowSec, 'demo');
   }
 
   function scheduleFirstEntryDemo() {
@@ -336,19 +362,8 @@ export function createAncientWaterMirrorController({
     demoTimer = setTimeout(() => {
       demoTimer = 0;
       demoConsumed = true;
-      if (disposed || userActed || prefersReduced || mode === 'off') return;
-      if (typeof document !== 'undefined' && document.hidden) return;
-      if (!state?.entered || state.interludeActive || state.portalZooming || state.inspecting || state.inEpilogue || state.glPaused) return;
-      const camZ = typeof getCameraZ === 'function' ? getCameraZ() : 5.4;
-      if (typeof getActiveTerraceIdx === 'function' && getActiveTerraceIdx(camZ) !== 1) return;
-      if (camZ < -18.0) return;
-
-      const dropX = -0.35;
-      const dropZ = -6.2;
-      const nowSec = state.simTime || 0;
-      triggerRipple(mirrorTerrace1, dropX, dropZ, 0.62, nowSec);
-      if (texLoaded) emitReveal(dropX, dropZ, nowSec, 'demo');
-    }, 440);
+      fireFirstEntryDemoDrop();
+    }, 480);
   }
 
   function onTerrace1Prepare() {
