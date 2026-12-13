@@ -97,6 +97,9 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
       expect(expectedAlt.length).toBeGreaterThan(0);
     }
 
+    // At Golden Summit arrival (0.855 VIEW), Taiji seal stays hidden until phantoms dissolve (>= 0.96)
+    await expect(page.locator('#shichenTrigger')).not.toHaveClass(/\bvisible\b/);
+
     // 5. Open Epilogue & trigger Shichen Modal (111°E 100-ke dual-sided postcard)
     await page.locator('#routeBtn').click();
     await expect(page.locator('#epilogueSection')).not.toHaveAttribute('inert', '', {

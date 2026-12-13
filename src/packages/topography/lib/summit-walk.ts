@@ -61,6 +61,11 @@ export interface SummitWalkController {
   getSealPull(): number;
 }
 
+const ACT4_START = 0.808;
+const ACT4_SPEED_SCALE = 0.9;
+const ACT4_FORWARD_LEAD = 0.0065 * ACT4_SPEED_SCALE;
+const ACT4_REVERSE_LEAD = 0.011 * ACT4_SPEED_SCALE;
+
 const SEAL_PULL_WHEEL_PX = 460;
 const SEAL_PULL_WHEEL_CAP = 76;
 const SEAL_PULL_DRIVE_SPAN = 0.0095;
@@ -167,7 +172,11 @@ export function createSummitWalk(
       state.targetP = reduced ? (station ?? p) : p;
     } else {
       const goal = (state.targetP - p) * delta < 0 ? p : state.targetP;
-      state.targetP = clamp(goal + delta, Math.max(VIEW, p - 0.011), Math.min(SEAL, p + 0.0065));
+      state.targetP = clamp(
+        goal + delta,
+        Math.max(VIEW, p - ACT4_REVERSE_LEAD),
+        Math.min(SEAL, p + ACT4_FORWARD_LEAD),
+      );
     }
     return false;
   }
@@ -186,7 +195,8 @@ export function createSummitWalk(
       if (sealPull > 0) clearSealPull();
       strength = Math.max(strength, amount);
       const lead = 0.024;
-      const d = clamp(dy, -90, 90) * 0.000115;
+      const approachGain = state.currentP >= ACT4_START ? 0.000115 * ACT4_SPEED_SCALE : 0.000115;
+      const d = clamp(dy, -90, 90) * approachGain;
       const goal =
         state.currentP >= 0.83 && (state.targetP - state.currentP) * d < 0
           ? state.currentP
@@ -210,7 +220,7 @@ export function createSummitWalk(
       now - wheelStarted >= 280 &&
       amount >= Math.max(12, strength * 0.85);
     strength = Math.max(strength, amount);
-    return drive(clamp(dy, -90, 90) * 0.000095, fresh || pushing);
+    return drive(clamp(dy, -90, 90) * (0.000095 * ACT4_SPEED_SCALE), fresh || pushing);
   }
 
   function key(direction: number, page: boolean, repeat: boolean): boolean {
@@ -218,7 +228,14 @@ export function createSummitWalk(
       return false;
     }
     const local = state.currentP >= VIEW && !(state.currentP === VIEW && direction < 0);
-    return drive(direction * (local ? 0.0065 : page ? 0.068 : 0.026), !repeat, page, !repeat);
+    const step = local
+      ? ACT4_FORWARD_LEAD
+      : page
+        ? 0.068
+        : state.currentP >= ACT4_START
+          ? 0.026 * ACT4_SPEED_SCALE
+          : 0.026;
+    return drive(direction * step, !repeat, page, !repeat);
   }
 
   function tick(seconds: number): boolean {
@@ -236,7 +253,9 @@ export function createSummitWalk(
       if (sealPull > 0) clearSealPull();
       return true;
     }
-    if (station !== null) state.targetP = clamp(station, p - 0.011, p + 0.0065);
+    if (station !== null) {
+      state.targetP = clamp(station, p - ACT4_REVERSE_LEAD, p + ACT4_FORWARD_LEAD);
+    }
     const dt = clamp(seconds, 0, 0.1);
     if (p >= SEAL && sealPull > 0) {
       sealIdleSec += dt;
@@ -244,10 +263,16 @@ export function createSummitWalk(
         sealPull = Math.max(0, sealPull - dt * SEAL_PULL_DECAY_RATE);
       }
     }
-    // Paced per narrative beat: serene starfall -> spacious recall & 3D beam lock -> sweeping dawn break -> calm seal
-    const maxRate = p < HIT ? 0.027 : p < CONVERGE ? 0.018 : p < CLEAR ? 0.023 : 0.021;
+    // Paced per narrative beat (0.9x serene Act 4 walk): starfall -> recall & 3D phantoms -> dawn break -> seal
+    const baseRate = p < HIT ? 0.027 : p < CONVERGE ? 0.018 : p < CLEAR ? 0.023 : 0.021;
+    const maxRate = baseRate * ACT4_SPEED_SCALE;
     const next =
-      p + clamp((state.targetP - p) * (1 - Math.exp(-14 * dt)), -0.052 * dt, maxRate * dt);
+      p +
+      clamp(
+        (state.targetP - p) * (1 - Math.exp(-14 * dt)),
+        -0.052 * ACT4_SPEED_SCALE * dt,
+        maxRate * dt,
+      );
     state.currentP = Math.abs(next - state.targetP) < 0.0001 ? state.targetP : next;
     if (p < SEAL && state.currentP >= SEAL) {
       sealLockedUntilFresh = true;

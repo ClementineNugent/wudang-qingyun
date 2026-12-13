@@ -19,30 +19,8 @@
   text-shadow: none;
 }
 
-/* During 85.5%-96.0% twilight starfall, 3D beams/veils & stardust convergence: keep Taiji
-   seal softly grounded at lower-center (never shoved off to the corner, always hover-reachable!) */
-.summit-water #shichenTrigger.visible {
-  transform: translate(-50%, 56px) scale(0.66);
-  opacity: 0.14;
-  transition:
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.55s ease;
-}
-.summit-water #shichenTrigger.visible:is(:hover, :focus-within) {
-  opacity: 0.96;
-  transform: translate(-50%, 14px) scale(0.9);
-}
-.summit-water #shichenTrigger :is(.sh-hold-status, .sh-quick-row) {
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-.summit-water
-  #shichenTrigger.visible:is(:hover, :focus-within)
-  :is(.sh-hold-status, .sh-quick-row) {
-  opacity: 1;
-}
-
-/* At 96.0%-99.0% solidified finale: Taiji seal rises smoothly into luminous centerpiece position */
+/* At 96.0%-99.0% solidified finale (after all phantoms dissolve at 94.8%):
+   Taiji seal rises smoothly into luminous centerpiece position alongside the finale verse */
 .summit-finale #shichenTrigger.visible {
   transform: translate(-50%, 0) scale(1);
   opacity: 1;
@@ -143,9 +121,6 @@
     letter-spacing: 0.16em;
     margin-top: 10px;
     padding-top: 8px;
-  }
-  .summit-water #shichenTrigger.visible {
-    transform: translate(-50%, 42px) scale(0.72);
   }
 }
 

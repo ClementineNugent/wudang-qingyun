@@ -527,9 +527,9 @@ describe('#32 summit walk kinematics & memory selection', () => {
     for (const fps of [10, 15, 20, 30, 60, 120]) {
       const { c, s } = fixture(VIEW);
       const times: number[] = [];
-      for (let i = 0; i < fps * 9; i += 1) {
+      for (let i = 0; i < fps * 10; i += 1) {
         expect(c.wheel(800, (1000 * i) / fps)).toBe(false);
-        expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00651);
+        expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00586);
         const prev = s.currentP;
         expect(c.tick(1 / fps)).toBe(true);
         expect(s.currentP).toBeGreaterThanOrEqual(prev);
@@ -540,17 +540,17 @@ describe('#32 summit walk kinematics & memory selection', () => {
       }
       expect(s.currentP).toBe(SEAL);
       expect(times).toHaveLength(4);
-      expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(3.4);
-      expect(times[3]!).toBeGreaterThan(5.2);
-      expect(times[3]!).toBeLessThan(7.8);
+      expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(3.8);
+      expect(times[3]!).toBeGreaterThan(5.8);
+      expect(times[3]!).toBeLessThan(8.6);
       // A single light wheel notch at SEAL must NOT jump into Epilogue
-      expect(c.wheel(18, 9500)).toBe(false);
+      expect(c.wheel(18, 10500)).toBe(false);
       expect(c.getSealPull()).toBeGreaterThan(0);
       expect(c.getSealPull()).toBeLessThan(0.1);
       // Deliberate sustained pull crosses resistance threshold and triggers Epilogue
       let entered = false;
       for (let k = 1; k <= 8; k += 1) {
-        if (c.wheel(80, 9500 + k * 45)) {
+        if (c.wheel(80, 10500 + k * 45)) {
           entered = true;
           break;
         }
@@ -567,6 +567,13 @@ describe('#32 summit walk kinematics & memory selection', () => {
       pre.c.wheel(400, i * 20);
     }
     expect(pre.s.targetP).toBeLessThanOrEqual(0.2 + 0.02401);
+
+    // Act 4 approach (>= 0.808) scales wheel sensitivity to 0.9x compared with Acts 1-3
+    const act2 = fixture(0.4);
+    const act4Approach = fixture(0.82);
+    act2.c.wheel(60, 0);
+    act4Approach.c.wheel(60, 0);
+    expect((act4Approach.s.targetP - 0.82) / (act2.s.targetP - 0.4)).toBeCloseTo(0.9, 6);
 
     // Arriving at SEAL locks out residual decaying trackpad inertia
     const { c, s } = fixture(0.988);
@@ -604,7 +611,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
     }
     expect(s.currentP).toBe(VIEW);
     c.wheel(120, 1000);
-    expect(settle()).toBeCloseTo(VIEW + 0.0065, 6);
+    expect(settle()).toBeCloseTo(VIEW + 0.00585, 6);
     c.wheel(120, 1050);
     c.tick(1 / 60);
     const p = s.currentP;

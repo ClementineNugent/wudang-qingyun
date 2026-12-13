@@ -1038,7 +1038,10 @@ function bootWudangApp(): void {
       const onStair3 =
         THREE.MathUtils.smoothstep(route.currentP, 0.72, 0.76) *
         (1.0 - THREE.MathUtils.smoothstep(route.currentP, 0.8, 0.83));
-      const dampRate = THREE.MathUtils.lerp(2.25, 1.72, Math.max(onStair1, onStair2, onStair3));
+      const inAct4Approach = THREE.MathUtils.smoothstep(route.currentP, 0.808, 0.83);
+      const dampRate =
+        THREE.MathUtils.lerp(2.25, 1.72, Math.max(onStair1, onStair2, onStair3)) *
+        THREE.MathUtils.lerp(1.0, 0.9, inAct4Approach);
       route.currentP += (route.targetP - route.currentP) * (1.0 - Math.exp(-dampRate * dt));
     }
 

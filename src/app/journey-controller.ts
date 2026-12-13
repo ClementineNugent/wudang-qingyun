@@ -410,13 +410,25 @@ export function createJourneyController({
     realEpilogue?.setSummitTriggerVisible(pendTrig);
   }
 
+  // Reveal Taiji seal right as the finale verse begins fading in past CLEAR (0.966 -> 0.974)
+  const SUMMIT_FINALE_TRIGGER_P = 0.968;
+
   function syncSummitTriggerVisibility(): void {
     if (typeof window === 'undefined') return;
     const over = (window.scrollY || window.pageYOffset || 0) - getTrackMaxScroll();
+    if (
+      over <= 0 &&
+      state.runtime.entered &&
+      state.route.currentP >= VIEW &&
+      !state.runtime.interludeActive &&
+      !state.runtime.inEpilogue
+    ) {
+      ensureEpilogueLoaded();
+    }
     setSummitTriggerVisible(
       over <= 0 &&
         state.runtime.entered &&
-        state.route.currentP >= 0.855 &&
+        state.route.currentP >= SUMMIT_FINALE_TRIGGER_P &&
         state.route.currentP < 0.992 &&
         !state.interaction.inspecting &&
         !state.runtime.interludeActive &&
@@ -1203,7 +1215,8 @@ export function createJourneyController({
         finger.fresh = false;
         const d = dy / Math.max(1, window.innerHeight);
         const local = state.route.currentP >= VIEW && !(state.route.currentP === VIEW && d < 0);
-        finishInput(walk.drive(d * (local ? 0.036 : 0.092), fresh));
+        const touchGain = local ? 0.036 * 0.9 : state.route.currentP >= 0.808 ? 0.092 * 0.9 : 0.092;
+        finishInput(walk.drive(d * touchGain, fresh));
       },
       { passive: false },
     );
