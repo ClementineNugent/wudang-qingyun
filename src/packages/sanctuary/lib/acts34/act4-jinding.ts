@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TERRACE4_Y as DEFAULT_TERRACE4_Y, type SummitDawnState } from '../../../topography';
 import type { Acts34SharedCraft, DeferredTexOptions, PanoramicPhotoOptions } from './shared-craft';
+import { createSummitCraneGeometries } from './summit-crane-geometry';
 import { attachTianzhuGoldenHall3D, type SummitGoldenHallController } from './summit-golden-hall';
 
 /**
@@ -822,82 +823,7 @@ export function buildAct4Jinding({
   summitCranesGroup.visible = false;
   root.add(summitCranesGroup);
 
-  function buildCraneWingPairGeometry(): THREE.BufferGeometry {
-    const SPAN_SEGS = 14;
-    const CHORD_SEGS = 4;
-    const WING_SPAN = 1.18;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    for (const side of [-1, 1] as const) {
-      const baseVertex = positions.length / 3;
-      for (let i = 0; i <= SPAN_SEGS; i++) {
-        const s = i / SPAN_SEGS; // 0 = shoulder, 1 = primary wingtip
-        const x = side * (0.065 + s * WING_SPAN);
-        const leadZ = 0.19 + Math.sin(s * Math.PI * 0.82) * 0.14 - s * s * 0.36;
-        const taper = Math.pow(Math.max(0, 1.0 - s), 0.58);
-        const featherNotch = s > 0.7 ? Math.sin((s - 0.7) * 46.0) * 0.024 * (1.0 - s * 0.35) : 0.0;
-        const chordWidth = 0.48 * taper + 0.055 * (1.0 - s * 0.65) + featherNotch;
-        const trailZ = leadZ - Math.max(0.032, chordWidth);
-        const camberY = Math.sin(s * Math.PI) * 0.052 - s * 0.018;
-
-        for (let j = 0; j <= CHORD_SEGS; j++) {
-          const c = j / CHORD_SEGS; // 0 = leading edge, 1 = trailing edge
-          const z = leadZ + (trailZ - leadZ) * c;
-          const arch = Math.sin(c * Math.PI) * 0.032 * (1.0 - s * 0.55);
-          positions.push(x, camberY + arch, z);
-          uvs.push(s, c);
-        }
-      }
-      const stride = CHORD_SEGS + 1;
-      for (let i = 0; i < SPAN_SEGS; i++) {
-        for (let j = 0; j < CHORD_SEGS; j++) {
-          const a = baseVertex + i * stride + j;
-          const b = a + stride;
-          const c = a + 1;
-          const d = b + 1;
-          if (side > 0) indices.push(a, c, b, c, d, b);
-          else indices.push(a, b, c, c, b, d);
-        }
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  const craneWingGeo = buildCraneWingPairGeometry();
-  const craneTorsoGeo = new THREE.SphereGeometry(0.115, 14, 10);
-  craneTorsoGeo.scale(0.84, 0.7, 2.75);
-  const craneNeckGeo = new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.015, 0.24),
-      new THREE.Vector3(0, 0.055, 0.48),
-      new THREE.Vector3(0, 0.072, 0.72),
-      new THREE.Vector3(0, 0.058, 0.9),
-    ]),
-    12,
-    0.031,
-    8,
-    false,
-  );
-  const craneHeadGeo = new THREE.SphereGeometry(0.048, 10, 8);
-  craneHeadGeo.scale(0.86, 0.84, 1.28);
-  const craneCrownGeo = new THREE.SphereGeometry(0.024, 8, 6);
-  craneCrownGeo.scale(0.95, 0.65, 1.25);
-  const craneBeakGeo = new THREE.ConeGeometry(0.017, 0.23, 6);
-  craneBeakGeo.rotateX(Math.PI / 2);
-  const craneTailGeo = new THREE.ConeGeometry(0.125, 0.34, 5);
-  craneTailGeo.rotateX(-Math.PI / 2);
-  craneTailGeo.scale(1.05, 0.28, 1.0);
-  const craneLegGeo = new THREE.CylinderGeometry(0.009, 0.007, 0.56, 5);
-  craneLegGeo.rotateX(Math.PI / 2);
-  const craneNeckBandGeo = new THREE.CylinderGeometry(0.032, 0.035, 0.24, 7);
+  const craneGeos = createSummitCraneGeometries();
 
   const mkCraneMat = (
     color: string,
@@ -905,6 +831,7 @@ export function buildAct4Jinding({
     emissiveIntensity: number,
     roughness: number,
     metalness = 0.0,
+    extra: Partial<THREE.MeshStandardMaterialParameters> = {},
   ): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({
       color: new THREE.Color(color),
@@ -914,11 +841,16 @@ export function buildAct4Jinding({
       metalness,
       transparent: true,
       opacity: 1.0,
+      ...extra,
     });
-  const craneWhiteMat = mkCraneMat('#f7f2e7', '#d8b67c', 0.22, 0.72, 0.04);
-  const craneInkMat = mkCraneMat('#19212a', '#10161e', 0.08, 0.8, 0.06);
-  const craneCrownMat = mkCraneMat('#b62d22', '#8c2218', 0.35, 0.55);
-  const craneBeakMat = mkCraneMat('#d4b672', '#9c7d3c', 0.22, 0.5);
+  // Vertex-colored lofted plumage shared by body/neck/head/crown & trailing feathered legs
+  const craneBodyMat = mkCraneMat('#ffffff', '#d8b67c', 0.16, 0.7, 0.04, {
+    vertexColors: true,
+  });
+  const craneInkMat = mkCraneMat('#19212a', '#10161e', 0.08, 0.78, 0.05, {
+    side: THREE.DoubleSide,
+  });
+  const craneBeakMat = mkCraneMat('#cfb36e', '#9c7d3c', 0.2, 0.44, 0.06);
 
   function makeCraneWingMat(phaseOffset: number, flapSpeed: number): THREE.ShaderMaterial {
     const mat = new THREE.ShaderMaterial({
@@ -934,15 +866,18 @@ export function buildAct4Jinding({
         uFogDensity: { value: 0.0046 },
       },
       vertexShader: /* glsl */ `
+        attribute float aSurface;
         uniform float uTime;
         uniform float uPhase;
         uniform float uSpeed;
         varying vec2 vUv;
         varying vec3 vW;
         varying float vLift;
+        varying float vSurface;
 
         void main() {
           vUv = uv;
+          vSurface = aSurface;
           vec3 p = position;
           float s = uv.x; // 0 shoulder -> 1 wingtip
           float ph = uTime * uSpeed + uPhase;
@@ -969,24 +904,32 @@ export function buildAct4Jinding({
         varying vec2 vUv;
         varying vec3 vW;
         varying float vLift;
+        varying float vSurface;
 
         void main() {
           float s = vUv.x;
           float c = vUv.y;
+          float isUpper = smoothstep(-0.2, 0.2, vSurface);
 
           // Iconic Chinese red-crowned crane plumage: luminous Xuan-white inner wing + Song-ink black primary tips & trailing tertials
           float tipInk = smoothstep(0.60, 0.80, s);
           float trailInk = smoothstep(0.56, 0.82, c) * smoothstep(0.28, 0.58, s);
           float inkMask = clamp(max(tipInk, trailInk * 0.94), 0.0, 1.0);
 
-          float ribs = 0.96 + 0.04 * sin(s * 54.0 + c * 4.0);
-          vec3 whitePlume = vec3(0.98, 0.95, 0.89) * ribs;
-          vec3 inkPlume = vec3(0.08, 0.11, 0.15) * (0.92 + 0.08 * ribs);
+          float ribs = 0.95 + 0.05 * sin(s * 62.0 + c * 4.5);
+          // Upper airfoil catches warm sunrise light; underside receives subtle cool sky-bounce & backlit feather glow
+          vec3 upperWhite = vec3(0.98, 0.95, 0.89) * ribs;
+          vec3 lowerWhite = vec3(0.84, 0.87, 0.90) * (0.94 + 0.06 * ribs);
+          vec3 whitePlume = mix(lowerWhite, upperWhite, isUpper);
+          vec3 inkPlume = vec3(0.08, 0.11, 0.15) * (0.90 + 0.10 * ribs);
 
           float sunKiss = (1.0 - c) * (0.55 + 0.45 * smoothstep(-0.3, 0.45, vLift));
           vec3 col = mix(whitePlume, inkPlume, inkMask);
-          col += vec3(0.16, 0.11, 0.04) * sunKiss * (1.0 - inkMask * 0.72);
-          float rim = exp(-c * 8.5) * 0.18;
+          col += vec3(0.18, 0.12, 0.04) * sunKiss * (0.35 + 0.65 * isUpper) * (1.0 - inkMask * 0.72);
+          // Translucent dawn backlighting through thin trailing feathers on the underside
+          float backLit = (1.0 - isUpper) * smoothstep(0.35, 0.95, c) * (1.0 - inkMask * 0.75) * (0.45 + 0.55 * smoothstep(-0.2, 0.45, vLift));
+          col += vec3(0.22, 0.15, 0.07) * backLit;
+          float rim = exp(-c * 8.5) * (0.14 + 0.10 * isUpper);
           col += vec3(1.0, 0.86, 0.56) * rim;
 
           // Feathered primary wingtip silhouette cutout at outer tip (s > 0.82) for delicate splayed crane feathers
@@ -1099,29 +1042,16 @@ export function buildAct4Jinding({
     const grp = new THREE.Group();
     grp.scale.setScalar(spec.scale);
     const wingMat = makeCraneWingMat(idx * 1.45, spec.flap);
-    const addPart = (
-      geo: THREE.BufferGeometry,
-      mat: THREE.Material,
-      x: number,
-      y: number,
-      z: number,
-      rx = 0,
-    ): void => {
+    const addPart = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): void => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
-      if (rx) m.rotation.x = rx;
       grp.add(m);
     };
-    addPart(craneWingGeo, wingMat, 0, 0.02, 0.04);
-    addPart(craneTorsoGeo, craneWhiteMat, 0, 0, 0);
-    addPart(craneNeckGeo, craneWhiteMat, 0, 0, 0);
-    addPart(craneNeckBandGeo, craneInkMat, 0, 0.048, 0.54, Math.PI / 2 - 0.14);
-    addPart(craneHeadGeo, craneWhiteMat, 0, 0.062, 0.91);
-    addPart(craneCrownGeo, craneCrownMat, 0, 0.098, 0.9);
-    addPart(craneBeakGeo, craneBeakMat, 0, 0.056, 1.05);
-    addPart(craneTailGeo, craneInkMat, 0, 0.01, -0.38);
-    addPart(craneLegGeo, craneInkMat, -0.034, -0.045, -0.56);
-    addPart(craneLegGeo, craneInkMat, 0.034, -0.045, -0.56);
+    addPart(craneGeos.wings, wingMat, 0, 0.024, 0.03);
+    addPart(craneGeos.body, craneBodyMat);
+    addPart(craneGeos.beak, craneBeakMat);
+    addPart(craneGeos.tail, craneInkMat);
+    addPart(craneGeos.legs, craneBodyMat);
     summitCranesGroup.add(grp);
     return { spec, grp, wingMat, idx };
   });
@@ -1264,22 +1194,25 @@ export function buildAct4Jinding({
       THREE.MathUtils.smoothstep(bodyLit, 0.38, 0.92);
     summitCranesGroup.visible = inSummitZone && craneOp > 0.005;
     if (summitCranesGroup.visible) {
-      craneWhiteMat.opacity = craneOp;
+      craneBodyMat.opacity = craneOp;
       craneInkMat.opacity = craneOp;
-      craneCrownMat.opacity = craneOp;
       craneBeakMat.opacity = craneOp;
       for (const cr of summitCranes) {
         const s = cr.spec;
         const ang = s.phase + animT * s.speed;
         const angNext = ang + Math.sign(s.speed) * 0.06;
+        // Subtle aerodynamic body counter-bob synchronized with wingbeat phase
+        const wingBeatBob = reducedMotion
+          ? 0.0
+          : -Math.sin(animT * s.flap + cr.idx * 1.45) * 0.038 * s.scale;
         cr.grp.position.set(
           Math.sin(ang) * s.rx,
-          s.yBase + Math.sin(ang * 2.0 + cr.idx) * s.yAmp,
+          s.yBase + Math.sin(ang * 2.0 + cr.idx) * s.yAmp + wingBeatBob,
           s.cz + Math.cos(ang) * s.rz,
         );
         _craneNextPos.set(
           Math.sin(angNext) * s.rx,
-          s.yBase + Math.sin(angNext * 2.0 + cr.idx) * s.yAmp,
+          s.yBase + Math.sin(angNext * 2.0 + cr.idx) * s.yAmp + wingBeatBob,
           s.cz + Math.cos(angNext) * s.rz,
         );
         cr.grp.lookAt(_craneNextPos);

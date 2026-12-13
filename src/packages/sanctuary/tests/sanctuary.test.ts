@@ -130,6 +130,38 @@ describe('sanctuary deep module', () => {
     });
     expect(acts34.group).toBeInstanceOf(THREE.Group);
 
+    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 5 sculpted meshes each, volumetric wings & zero NaN
+    const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes');
+    expect(cranesGroup).toBeInstanceOf(THREE.Group);
+    expect(cranesGroup?.children.length).toBe(7);
+    const sampleCrane = cranesGroup?.children[0];
+    expect(sampleCrane?.children.length).toBe(5);
+    const wingMesh = sampleCrane?.children[0] as THREE.Mesh | undefined;
+    const bodyMesh = sampleCrane?.children[1] as THREE.Mesh | undefined;
+    const surfaceAttr = wingMesh?.geometry.getAttribute('aSurface');
+    expect(surfaceAttr).toBeDefined();
+    expect(bodyMesh?.geometry.getAttribute('color')).toBeDefined();
+    let hasUpperSkin = false;
+    let hasLowerSkin = false;
+    if (surfaceAttr) {
+      for (let i = 0; i < surfaceAttr.count; i++) {
+        const s = surfaceAttr.getX(i);
+        if (s > 0) hasUpperSkin = true;
+        if (s < 0) hasLowerSkin = true;
+      }
+    }
+    expect(hasUpperSkin && hasLowerSkin).toBe(true);
+    for (const child of sampleCrane?.children ?? []) {
+      const geo = (child as THREE.Mesh).geometry;
+      for (const attrName of ['position', 'normal', 'color', 'aSurface'] as const) {
+        const attr = geo.getAttribute(attrName);
+        if (!attr) continue;
+        for (let i = 0; i < attr.array.length; i++) {
+          expect(Number.isFinite(attr.array[i])).toBe(true);
+        }
+      }
+    }
+
     const cloudIp = buildCloudIpApparitions({
       scene,
       fogAct1,
