@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=11';
-import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=3';
+import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=4';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, prefersReduced = false, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime, getCameraZ = () => 5.4 }) {
 /* ============================================================================
@@ -51,7 +51,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
                 float wB = max(0.14, crestR - 0.08);
                 float wA = max(0.0, wB - 0.68);
                 float wakeOuter = 1.0 - smoothstep(wA, wB, rd);
-                float maxPatchR = mix(2.75, 4.55, smoothstep(0.68, 0.90, rv.w));
+                float maxPatchR = mix(3.75, 4.55, smoothstep(0.80, 0.92, rv.w));
                 float rInner = maxPatchR * 0.42;
                 float softEdge = 1.0 - smoothstep(rInner, maxPatchR, rd + n1.x * 0.28);
                 localMask = wakeOuter * softEdge * timeEnv * rv.w;

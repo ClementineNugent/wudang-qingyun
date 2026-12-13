@@ -19,11 +19,8 @@ export const ANCIENT_MAP_URL = '/real_v7/official/wudang_xianshan_panorama.webp'
 export const ANCIENT_REVEAL_SLOTS = 6;
 export const ANCIENT_REVEAL_EXPIRE_SEC = 4.40;
 export const ANCIENT_CLICK_MIX = 0.92;
-export const ANCIENT_HOVER_MIX = 0.68;
+export const ANCIENT_HOVER_MIX = 0.0;
 export const ANCIENT_DEMO_MIX = 0.82;
-export const HOVER_REVEAL_MIN_INTERVAL_SEC = 0.76;
-export const HOVER_REVEAL_FAST_FLOOR_SEC = 0.74;
-export const HOVER_REVEAL_MIN_MOVE_DIST = 0.85;
 export const CLICK_AUDIO_COOLDOWN_SEC = 0.15;
 const LOAD_RETRY_MAX = 2;
 const LOAD_RETRY_COOLDOWN_MS = 10000;
@@ -126,10 +123,7 @@ export function createAncientWaterMirrorController({
   let demoPendingOnLoadUntil = 0;
   let userActed = false;
 
-  // Hover reveal cadence + click audio cooldown
-  let lastHoverRevealTs = -99.0;
-  let lastHoverX = 999.0;
-  let lastHoverZ = 999.0;
+  // Click audio cooldown
   let lastClickAudioTs = -99.0;
 
   // Window-scoped pointer/touch tracking (prevents leaked pointerIds on off-canvas release/cancel/blur)
@@ -288,14 +282,12 @@ export function createAncientWaterMirrorController({
 
   function emitReveal(wx, wz, nowSec, source) {
     if (disposed || mode === 'off' || !texLoaded || !uniforms) return false;
-    if (source !== 'click' && source !== 'hover' && source !== 'demo') return false;
-    if (source === 'hover' && (mode !== 'full' || prefersReduced)) return false;
+    // Deliberate ceremony: ONLY intentional click/tap and the single welcoming entry demo open the real Wudang reflection (never hover/walk!)
+    if (source !== 'click' && source !== 'demo') return false;
     if (source === 'demo' && prefersReduced) return false;
     if (!isPointInTerrace1Water(wx, wz)) return false;
 
-    const maxMix = source === 'click'
-      ? ANCIENT_CLICK_MIX
-      : (source === 'demo' ? ANCIENT_DEMO_MIX : ANCIENT_HOVER_MIX);
+    const maxMix = source === 'click' ? ANCIENT_CLICK_MIX : ANCIENT_DEMO_MIX;
     const arr = uniforms.uRevealWaves?.value;
     if (!Array.isArray(arr) || !arr.length) return false;
 
@@ -497,32 +489,10 @@ export function createAncientWaterMirrorController({
     window.addEventListener('contextmenu', resetPointerState);
   }
 
-  function canHoverReveal({ tIdx, pt, dist, firstHit, modalOpen, onCanvas, pointerType }) {
-    if (disposed || mode !== 'full' || prefersReduced) return false;
-    if (tIdx !== 1 || !onCanvas || pointerType === 'touch') return false;
-    if (firstHit || state?.inspecting || modalOpen) return false;
-    if (!pt || !(dist < 48)) return false;
-    return isPointInTerrace1Water(pt.x, pt.z);
-  }
+  // Hover on water keeps purely delicate physical ripples — never reveals real Wudang without intentional click
+  function canHoverReveal() { return false; }
 
-  function triggerHoverReveal(wx, wz, nowSec) {
-    ensureLoaded();
-    markUserInteracted();
-    const tSec = Number.isFinite(nowSec) ? nowSec : (state?.simTime || 0);
-    const dt = tSec - lastHoverRevealTs;
-    const moved = Math.hypot(wx - lastHoverX, wz - lastHoverZ);
-    // Keep 6-slot window spanning >= 2.64s > 2.61s so hover patches fade completely without popping!
-    if (dt < HOVER_REVEAL_MIN_INTERVAL_SEC && !(dt >= HOVER_REVEAL_FAST_FLOOR_SEC && moved >= HOVER_REVEAL_MIN_MOVE_DIST)) {
-      return false;
-    }
-    const ok = emitReveal(wx, wz, tSec, 'hover');
-    if (ok) {
-      lastHoverRevealTs = tSec;
-      lastHoverX = wx;
-      lastHoverZ = wz;
-    }
-    return ok;
-  }
+  function triggerHoverReveal() { return false; }
 
   function triggerClickReveal(wx, wz, nowSec) {
     ensureLoaded();

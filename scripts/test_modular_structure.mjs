@@ -535,10 +535,10 @@ async function testOpeningFactoriesRuntime() {
     // Same-spot rapid click coalesces into slot 0 instead of evicting distant reveals
     assert.equal(amCtrl.emitReveal(0.1, -10.1, 2.15, 'click'), true);
     assert.equal(mockU.uRevealWaves.value[1].w, 0, 'Same-spot rapid click (<0.85m, <0.38s) must coalesce into existing slot');
-    // Hover cadence zero-pop floor (>= 0.74s fast move, >= 0.76s slow move across 6 slots for 4.40s expire)
-    assert.equal(amCtrl.triggerHoverReveal(1.0, -12.0, 2.2), true, 'First desktop hover reveal must emit');
-    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.80), false, 'Hover at 0.60s (<0.74s floor) must be throttled to prevent 6-slot pop');
-    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.98), true, 'Hover at 0.78s must emit cleanly');
+    // Hover restraint: hovering water triggers physical ripples ONLY, never unsolicited real-Wudang reveal
+    assert.equal(amCtrl.canHoverReveal({ tIdx: 1, pt: { x: 0, z: -10 }, dist: 10, firstHit: null, modalOpen: false, onCanvas: true, pointerType: 'mouse' }), false, 'Hover on water must NOT trigger real-Wudang reveal');
+    assert.equal(amCtrl.triggerHoverReveal(1.0, -12.0, 2.2), false, 'Desktop hover must never emit real-Wudang reveal');
+    assert.equal(amCtrl.emitReveal(1.0, -12.0, 2.5, 'hover'), false, 'Hover source must always be blocked');
     amCtrl.setMode('tap-only');
     assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'hover'), false, 'Low-end tap-only mode must disable hover reveal');
     assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'click'), true, 'Low-end tap-only mode must preserve active tap reveal');

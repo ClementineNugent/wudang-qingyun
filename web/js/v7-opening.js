@@ -9,18 +9,18 @@ import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
 import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS, sampleRoute as sampleRoutePure } from './opening/scene-data.js?v=11';
 import { createOpeningMaterials } from './opening/materials.js?v=15';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=20';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=21';
 import { buildMountainEnvironment } from './opening/environment.js?v=21';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=31';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=37';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=38';
 import { createSummitRecall } from './opening/summit-recall.js?v=1';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=25';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
-import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=5';
+import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=6';
 import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=1';
 
 let epilogueModPromise = null;

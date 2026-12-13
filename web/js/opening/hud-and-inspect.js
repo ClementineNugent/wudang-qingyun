@@ -520,9 +520,6 @@ export function createOpeningHudAndInspect({
         if (state.simTime - lastRippleTs > 0.18) {
           triggerRipple(activeMirror, state.cursorWorld.x, state.cursorWorld.z, 0.55, state.simTime);
           lastRippleTs = state.simTime;
-          if (ancientMirror?.canHoverReveal({ tIdx, pt: wh[0].point, dist: wh[0].distance, firstHit, modalOpen, onCanvas: pendingPointer.onCanvas, pointerType: pendingPointer.pointerType })) {
-            ancientMirror.triggerHoverReveal(wh[0].point.x, wh[0].point.z, state.simTime);
-          }
         }
       }
     }
