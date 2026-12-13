@@ -838,7 +838,7 @@ export function buildWindowsAndBeams({
     }
     if (
       !act3WinTexLoaded &&
-      (camZ < -56.0 ||
+      (camZ < -24.0 ||
         (state.inspecting &&
           state.inspecting.kind === 'window' &&
           state.inspecting.win?.actId === 'act3'))

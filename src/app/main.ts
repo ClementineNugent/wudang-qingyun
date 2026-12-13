@@ -523,7 +523,17 @@ function createCinemaLiveCutPort({
 
       if (mode === 'zixiao' && zixiaoDiorama) {
         // Cut 3 (780M): Sweeping crane skim over Zixiao Mirror Pool up past peacock-blue eaves
-        if (acts34) acts34.group.visible = false;
+        // Keep Act 3 visible behind Zixiao Hall's open central doorway (Act 4 stays self-culled until camZ < -108)
+        if (acts34) {
+          acts34.ensureAct3AssetsLoaded();
+          acts34.update(t, dt, camera.position, {
+            nanyanMix: 0,
+            mistGateMix: 0,
+            summitMix: 0,
+            currentP: 0.44,
+          });
+          acts34.setFog(CUT_FOG_ZIXIAO, 0.0036);
+        }
         mirrorWater.setActiveTerrace(2, camera.position.z);
         applyAtmosphere({
           fogCol: CUT_FOG_ZIXIAO,
@@ -1429,12 +1439,14 @@ function bootWudangApp(): void {
     }
 
     if (acts34) {
-      if (runtime.entered) acts34.ensureAssetsForProgress(route.atmoP);
+      if (runtime.entered) {
+        acts34.ensureAssetsForProgress(Math.max(route.atmoP, route.currentP, route.targetP));
+      }
       const inspKind = inspecting?.kind;
       if (
         !acts34Primed ||
         acts34.group.visible ||
-        camera.position.z < -56.0 ||
+        camera.position.z < -34.0 ||
         inspKind === 'dragon' ||
         inspKind === 'golden_hall'
       ) {

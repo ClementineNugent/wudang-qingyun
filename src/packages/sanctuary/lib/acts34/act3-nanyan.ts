@@ -1268,7 +1268,7 @@ export function buildAct3Nanyan({
     // 2. Real photographic cliffside cloud puffs + deep valley cloud-sea gentle drift
     nanyanCloudSeaMat.uniforms.uTime!.value = t;
     nanyanCloudSeaMat.uniforms.uNanyanMix!.value = nanyanMix;
-    nanyanCloudSea.visible = camZ < -72.0 && camZ > -192.0;
+    nanyanCloudSea.visible = camZ < -36.0 && camZ > -192.0;
     for (const rb of cliffMistRibbons) {
       rb.mat.uniforms.uTime!.value = t;
       rb.mat.uniforms.uStrength!.value = rb.baseOp * (0.72 + 0.32 * nanyanMix + 0.16 * mistGateMix);

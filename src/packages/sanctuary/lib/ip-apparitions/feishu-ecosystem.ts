@@ -1153,7 +1153,7 @@ export function buildNanyanFeishuEcosystem({
     inspectKind: string | null | undefined,
   ): void {
     const isInspecting = inspectKind === 'feishu';
-    if ((gateActive && currentP >= 0.42) || isInspecting) ensureFeishuLoaded();
+    if ((gateActive && currentP >= 0.2) || isInspecting) ensureFeishuLoaded();
 
     const hero = feishuFlock[0];
     if (isInspecting && !wasInspecting && hero) {
@@ -1185,7 +1185,7 @@ export function buildNanyanFeishuEcosystem({
     }
     wasInspecting = isInspecting;
 
-    const approach = THREE.MathUtils.smoothstep(-camera.position.z, 76.0, 112.0);
+    const approach = THREE.MathUtils.smoothstep(-camera.position.z, 54.0, 102.0);
     const depart = 1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 162.0, 180.0);
     feishuAppear = isInspecting
       ? 1.0

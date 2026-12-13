@@ -27,6 +27,7 @@ function createStubTexLoader() {
 describe('sanctuary deep module', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('loads all 7 pre-baked WebP PBR maps with exact sRGB/linear color spaces (no CPU canvas bake)', () => {
@@ -664,5 +665,78 @@ describe('sanctuary deep module', () => {
     });
     expect(isletL.position.y).toBe(afterDisposeY);
     expect(lanternGlowMat.emissiveIntensity).toBe(afterDisposeGlow);
+  });
+
+  it('keeps Act 3 hidden at cold-start, preloads Act 3 before Act 2, and renders Act 3 through the Zixiao doorway without leaking Act 4', () => {
+    const loadedGlbUrls: string[] = [];
+    const loadedTexUrls: string[] = [];
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url) => {
+      loadedGlbUrls.push(url);
+    });
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url) => {
+      loadedTexUrls.push(url);
+      return new THREE.Texture() as ReturnType<THREE.TextureLoader['load']>;
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xcadbe7);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    vi.stubGlobal('document', {
+      createElementNS: vi.fn(),
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    });
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+      onPlayFoley: vi.fn(),
+    });
+
+    // 1. Cold-start at Prologue (p = 0, camZ = 5.4): zero Act 3/4 downloads & group culled
+    acts34.ensureAssetsForProgress(0.0);
+    acts34.update(0.5, 0.016, new THREE.Vector3(0, 1.42, 5.4), { currentP: 0.0 });
+    expect(acts34.group.visible).toBe(false);
+    expect(acts34.goldenHallGroup.visible).toBe(false);
+    expect(loadedGlbUrls).toEqual([]);
+    expect(loadedTexUrls).toEqual([]);
+
+    // 2. Background warmup / mid-Act 1 (p = 0.20 / 0.35): hydrates Act 3 without loading Act 4
+    acts34.ensureAssetsForProgress(0.2);
+    expect(loadedGlbUrls).toContain('/models/nanyan_cliff_pine.glb');
+    expect(loadedTexUrls).toContain('/gallery_real/nanyan_dragon.webp');
+    expect(loadedTexUrls).toContain('/real_v7/official/dayue_taihe_cloudsea.webp');
+    expect(loadedGlbUrls.some((u) => u.includes('golden_hall') || u.includes('jinding'))).toBe(
+      false,
+    );
+
+    // 3. Approaching & entering Act 2 (Taiji Bridge -54.5, Zixiao Gate -61.4, Plaza -68.8):
+    //    Act 3 is visible through Zixiao Main Hall's open doorway while Act 4 Golden Hall stays culled!
+    for (const [camZ, p] of [
+      [-45.2, 0.29],
+      [-54.5, 0.33],
+      [-61.4, 0.37],
+      [-68.8, 0.405],
+    ] as const) {
+      acts34.update(1.2, 0.016, new THREE.Vector3(0, 4.8, camZ), { currentP: p });
+      expect(acts34.group.visible).toBe(true);
+      expect(acts34.goldenHallGroup.visible).toBe(false);
+    }
+
+    // 4. Returning to early Act 1 re-culls Acts 3 & 4 cleanly
+    acts34.update(2.0, 0.016, new THREE.Vector3(0, 1.54, -16.8), { currentP: 0.16 });
+    expect(acts34.group.visible).toBe(false);
+    expect(acts34.goldenHallGroup.visible).toBe(false);
   });
 });

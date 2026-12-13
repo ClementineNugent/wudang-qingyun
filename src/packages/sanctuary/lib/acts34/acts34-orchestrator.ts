@@ -28,10 +28,10 @@ import { buildThreeHeavenGates } from './three-heaven-gates';
  *
  * Performance Slimming:
  * - ZERO cold-start downloads for Act 3/4 heavy assets (GLBs, PBR maps, panoramic photos)
- * - Act 3 assets hydrate lazily when camZ < -74 (or progress >= 0.40)
+ * - Act 3 assets hydrate lazily when camZ < -24 (or progress >= 0.20) so they are warm before Act 2 entry
  * - Act 4 assets hydrate lazily when camZ < -122 (or progress >= 0.60)
- * - Per-frame Act 3/4 update math skips cleanly when camZ > -72 while keeping Act 2->3 rear courtyard
- *   visible seamlessly as soon as camZ <= -68 (full Zixiao Plaza & Danbi doorway sightline!)
+ * - Per-frame Act 3/4 update math skips cleanly when camZ > -36 while keeping Act 2->3 rear courtyard,
+ *   Stairway 2, and Nanyan sightline visible seamlessly as soon as camZ <= -36 (in sync with Zixiao Hall!)
  *
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
@@ -155,7 +155,7 @@ export function buildActs3And4({
 
   function ensureAssetsForProgress(p: number): void {
     if (typeof p !== 'number' || Number.isNaN(p)) return;
-    if (p >= 0.4) act3.ensureAct3AssetsLoaded();
+    if (p >= 0.2) act3.ensureAct3AssetsLoaded();
     if (p >= 0.48) act4.summitGoldenHall?.ensureLoaded?.();
     if (p >= 0.6) act4.ensureAct4AssetsLoaded();
   }
@@ -209,13 +209,13 @@ export function buildActs3And4({
   ): void {
     const camZ = camPos ? camPos.z : 0;
 
-    // 1. Progressive deferred asset hydration well ahead of player arrival (avoid firing GLB bursts while crossing Zixiao Archway!)
-    if (camZ < -74.0) act3.ensureAct3AssetsLoaded();
+    // 1. Progressive deferred asset hydration well ahead of player arrival (hydrate Act 3 during Act 1 before Zixiao Gate!)
+    if (camZ < -24.0) act3.ensureAct3AssetsLoaded();
     if (camZ < -122.0) act4.ensureAct4AssetsLoaded();
 
-    // 2. Keep Act 2->3 rear courtyard & Stairway 2 visible across the entire Zixiao Plaza / Danbi sightline (camZ <= -68)
+    // 2. Keep Act 2->3 rear courtyard, Stairway 2 & Nanyan visible across the entire Taiji Bridge / Zixiao Gate / Hall doorway sightline (camZ <= -36)
     const hasAct34Mix = nanyanMix > 0.005 || mistGateMix > 0.005 || summitMix > 0.005;
-    const showRoot = camZ <= -68.0 || hasAct34Mix;
+    const showRoot = camZ <= -36.0 || hasAct34Mix;
     root.visible = showRoot;
     if (showRoot && fogDirty) {
       shared.syncFog(lastFogColor, lastFogDensity);
@@ -223,8 +223,8 @@ export function buildActs3And4({
       fogDirty = false;
     }
 
-    // 3. Skip heavy Act 3/4 per-frame math cleanly when far away in Act 0/1/Taiji Bridge (camZ > -72)
-    if (camZ > -72.0 && !hasAct34Mix) {
+    // 3. Skip heavy Act 3/4 per-frame math cleanly when far away in Act 0/1 (camZ > -36); Act 4 remains self-culled until camZ < -108
+    if (camZ > -36.0 && !hasAct34Mix) {
       if (!farCulled) {
         act3.setFarHidden();
         gates.setFarHidden();
