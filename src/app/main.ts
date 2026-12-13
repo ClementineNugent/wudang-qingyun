@@ -264,10 +264,14 @@ function createPackageStatePorts(store: AppStore): PackageStatePorts {
 }
 
 function createCinemaLiveCutPort({
+  renderer,
   scene,
   camera,
   materials,
   mirrorWater,
+  archSystem,
+  winBeams,
+  winBeamsState,
   zixiaoDiorama,
   zixiaoState,
   acts34,
@@ -275,10 +279,14 @@ function createCinemaLiveCutPort({
   envSystem,
   ibl,
 }: {
+  readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly materials: SanctuaryMaterials;
   readonly mirrorWater: MirrorWaterSystem;
+  readonly archSystem: Terrace12Architecture;
+  readonly winBeams: WindowsAndBeamsSystem;
+  readonly winBeamsState: WindowsAndBeamsState;
   readonly zixiaoDiorama: ZixiaoRoyalPlaza | null;
   readonly zixiaoState: ZixiaoDioramaState;
   readonly acts34: Acts3And4Controller | null;
@@ -301,10 +309,12 @@ function createCinemaLiveCutPort({
   const zeroNdc = new THREE.Vector2(0, 0);
 
   let warmed = false;
+  let xuanyueTouchdownRippled = false;
   let savedFogDensity = 0.0046;
   let savedDirIntensity = 2.22;
   let savedHemiIntensity = 1.06;
   let savedEnvIntensity = 0.78;
+  let savedArtifactSpotIntensity = 24.0;
   let savedActs34Visible = false;
   let savedSkyTime = 0;
   let savedSkyMorning = 0;
@@ -465,7 +475,7 @@ function createCinemaLiveCutPort({
         }
       }
     },
-    prepareFrame({ mode, t, dt, sunElev }: LiveCutFrameArgs): void {
+    prepareFrame({ mode, u, t, dt, sunElev }: LiveCutFrameArgs): void {
       if (scene.fog instanceof THREE.FogExp2) {
         savedFogColor.copy(scene.fog.color);
         savedFogDensity = scene.fog.density;
@@ -478,6 +488,7 @@ function createCinemaLiveCutPort({
       savedDirIntensity = materials.dirLight.intensity;
       savedHemiIntensity = materials.hemiLight.intensity;
       savedEnvIntensity = scene.environmentIntensity;
+      savedArtifactSpotIntensity = materials.artifactSpot.intensity;
       savedDirPos.copy(materials.dirLight.position);
       savedDirTargetPos.copy(materials.dirLight.target.position);
       savedSunDir.copy(materials.curSunDir);
@@ -595,20 +606,27 @@ function createCinemaLiveCutPort({
           programmaticJump: true,
         });
       } else {
-        // Cut 5 (180M Xuanyue Landing): Smooth eye-level glide landing 1:1 onto Act 0 (p=0.00)
+        // Cut 5 (180M Xuanyue Cloud-Break Swoop): High mist glide clearing smoothly into exact Act 0 (p=0.00)
         if (acts34) acts34.group.visible = false;
+        ibl.ensureDawnHdri();
+        ibl.syncEnvironmentForSlot('dawn', 0.0, { dt, reducedMotion: true });
+
+        const clampedU = THREE.MathUtils.clamp(u, 0, 1);
+        const mistClear = 1.0 - Math.pow(1.0 - clampedU, 2.2);
+        const xuanyueFogDensity = THREE.MathUtils.lerp(0.036, 0.0044, mistClear);
+
         zixiaoDiorama?.update({
           t,
           dt,
           camera,
           curFog: FOG_ACT1,
-          curFogDensity: 0.0044,
+          curFogDensity: xuanyueFogDensity,
           state: CUT_ZIXIAO_STATE,
         });
         mirrorWater.setActiveTerrace(1, camera.position.z);
         applyAtmosphere({
           fogCol: FOG_ACT1,
-          fogDensity: 0.0044,
+          fogDensity: xuanyueFogDensity,
           waterTint: TINT_ACT1,
           morningMix: 0.0,
           dawnMix: 0.0,
@@ -623,6 +641,61 @@ function createCinemaLiveCutPort({
           envInt: 0.84,
           t,
         });
+        // Match exact Act 0 linear directional light color, shadow snap & artifact spotlight
+        materials.dirLight.color.setRGB(1.0, 0.94, 0.82);
+        materials.artifactSpot.intensity = 24.0;
+        const sSnap = 0.25;
+        const stx = Math.round(camera.position.x / sSnap) * sSnap;
+        const sty = Math.round(camera.position.y / sSnap) * sSnap;
+        const stz = Math.round((camera.position.z - 12.0) / sSnap) * sSnap;
+        materials.dirLight.target.position.set(stx, sty, stz);
+        materials.dirLight.position.set(
+          stx + materials.curSunDir.x * 36.0,
+          sty + materials.curSunDir.y * 36.0,
+          stz + materials.curSunDir.z * 36.0,
+        );
+
+        // Keep distant mountain rings, clouds, cascades & windows alive during aerial swoop
+        for (const mr of envSystem.mountainRingEntries) {
+          mr.mesh.position.z = mr.baseZ + camera.position.z * mr.parallaxZ;
+          mr.mesh.position.y = mr.baseY + camera.position.y * 0.42;
+        }
+        archSystem.cascadeMat.uniforms.uTime.value = t;
+        archSystem.underCloudMat.uniforms.uTime.value = t;
+        archSystem.skylightCloudMat.uniforms.uTime.value = t;
+        archSystem.skylightCloudMat.uniforms.uMorningMix.value = 0.0;
+        archSystem.sunbeamMat.uniforms.uTime.value = t;
+        archSystem.sunbeamMat.uniforms.uMorningMix.value = 0.0;
+        envSystem.moteMat.uniforms.uTime.value = t;
+        envSystem.moteMat.uniforms.uMorningMix.value = 0.0;
+        envSystem.moteMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+        for (const cs of envSystem.cloudSheets) {
+          cs.mat.uniforms.uTime.value = t;
+          cs.mat.uniforms.uMorningMix.value = 0.0;
+          cs.mesh.position.x = cs.baseX + Math.sin(t * 0.14 + cs.ph) * 2.0;
+        }
+        for (const fs of archSystem.floatingSteps) {
+          fs.grp.position.y = fs.baseY + Math.sin(t * 1.05 + fs.phase) * 0.028;
+        }
+        winBeams.updateWindowsAndBeams({
+          t,
+          dt,
+          camera,
+          raycaster: dummyRay,
+          curFog: FOG_ACT1,
+          curFogDensity: xuanyueFogDensity,
+          state: winBeamsState,
+        });
+
+        // Graceful touchdown ripple on Xuanyue mirror pool ("一念踏水入武当")
+        if (clampedU < 0.15) {
+          xuanyueTouchdownRippled = false;
+        } else if (!xuanyueTouchdownRippled && clampedU >= 0.72) {
+          xuanyueTouchdownRippled = true;
+          mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 0.0, -3.2, 0.62, t);
+        }
+        mirrorWater.updateWaterClickRings(t, camera, renderer.getPixelRatio());
+
         cloudIp?.update({
           t,
           dt,
@@ -654,6 +727,7 @@ function createCinemaLiveCutPort({
       materials.dirLight.intensity = savedDirIntensity;
       materials.hemiLight.intensity = savedHemiIntensity;
       scene.environmentIntensity = savedEnvIntensity;
+      materials.artifactSpot.intensity = savedArtifactSpotIntensity;
       materials.dirLight.position.copy(savedDirPos);
       materials.dirLight.target.position.copy(savedDirTargetPos);
       materials.skyDome.position.copy(savedSkyDomePos);
@@ -1852,10 +1926,14 @@ function bootWudangApp(): void {
       camera,
       isSoftwareWebGL,
       liveCutPort: createCinemaLiveCutPort({
+        renderer,
         scene,
         camera,
         materials,
         mirrorWater,
+        archSystem,
+        winBeams,
+        winBeamsState: ports.winBeamsState,
         zixiaoDiorama,
         zixiaoState: ports.zixiaoState,
         acts34,

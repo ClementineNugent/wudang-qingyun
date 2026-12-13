@@ -298,7 +298,7 @@ export function lens(
   return [(1 - w) * ax, (1 - h) * ay, w, h];
 }
 
-/** 2.35:1 anamorphic letterbox bar height (retracting smoothly during live 3D Xuanyue landing). */
+/** 2.35:1 anamorphic letterbox bar height (melting smoothly into morning mist during cloud-break). */
 export function cinemaBarHeight(
   pos: number,
   aspect: number,
@@ -312,6 +312,9 @@ export function cinemaBarHeight(
       ? Math.min(0.108, Math.max(0.055, (1 - aspect / targetRatio) * 0.46))
       : 0.048;
   const enter = ramp(0.0, 0.12, pos);
-  const retract = 1 - ramp(0.15, 0.92, crossing);
-  return idealBar * enter * retract;
+  // Begin opening letterbox early as cranes enter the cloud bank (pos 2.58..2.88),
+  // finishing cleanly before crossing completes so live 3D Xuanyue lands full-bleed.
+  const cloudOpen = 1 - ramp(2.58, 2.88, pos);
+  const crossRetract = 1 - ramp(0.0, 0.45, crossing);
+  return idealBar * enter * cloudOpen * crossRetract;
 }

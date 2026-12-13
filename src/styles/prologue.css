@@ -535,6 +535,36 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   .wdi-root.is-quiet .wdi-bottom { opacity: 0.64; transform: none; }
 }
 
+/* Cloud-break Xuanyue 3D landing: dissolve cinema vignette & top/bottom chrome cleanly (overrides .is-quiet & :hover) */
+.wdi-root.is-landing::before {
+  opacity: 0;
+  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wdi-root.is-landing .wdi-top,
+.wdi-root.is-landing.is-quiet .wdi-top,
+.wdi-root.is-landing .wdi-top:hover,
+.wdi-root.is-landing .wdi-top:focus-within {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wdi-root.is-landing .wdi-bottom,
+.wdi-root.is-landing.is-quiet .wdi-bottom,
+.wdi-root.is-landing .wdi-bottom:hover,
+.wdi-root.is-landing .wdi-bottom:focus-within {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wdi-root.is-landing .wdi-story-block {
+  text-shadow:
+    0 1px 3px rgba(8, 16, 26, 0.86),
+    0 2px 18px rgba(8, 16, 26, 0.72),
+    0 0 32px rgba(8, 16, 26, 0.45);
+}
+
 /* Mid-lower editorial cinema verse (sits cleanly above the 2.39:1 bottom black letterbox bar) */
 .wdi-story-block {
   margin-top: auto;

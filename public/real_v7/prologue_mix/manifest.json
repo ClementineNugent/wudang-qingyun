@@ -4,7 +4,7 @@
   "fps": 25,
   "timelineFrames": 400,
   "shotCount": 2,
-  "handoffSeconds": 2.0,
+  "handoffSeconds": 2.2,
   "video": {
     "src": "/real_v7/prologue_mix/prologue-rift.mp4",
     "webm": "/real_v7/prologue_mix/prologue-rift.webm",
@@ -65,7 +65,7 @@
       "id": "live_xuanyue_3d",
       "chapter": "gate",
       "live3d": "xuanyue",
-      "startFrame": 335,
+      "startFrame": 352,
       "endFrame": 399,
       "src": "/real_v7/prologue_mix/anime-mirror.webp",
       "field": "/real_v7/prologue_mix/anime-mirror-field.webp",

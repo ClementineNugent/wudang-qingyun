@@ -915,7 +915,15 @@ export function createJourneyController({
         gateLayer.hidden = true;
         gateLayer.style.opacity = '';
       }
-      if (typeof document !== 'undefined') document.body.classList.remove('interlude-active');
+      if (typeof document !== 'undefined') {
+        if (!prefersReduced && typeof window !== 'undefined') {
+          document.body.classList.add('hud-stagger-in');
+          window.setTimeout(() => {
+            document.body.classList.remove('hud-stagger-in');
+          }, 1100);
+        }
+        document.body.classList.remove('interlude-active');
+      }
       syncLayerInert({
         entered: true,
         interludeActive: false,
@@ -959,7 +967,15 @@ export function createJourneyController({
       interlude.skip();
     } else {
       reveal3DTerrace1({ glide: false, keepInterludeLayer: false });
-      if (typeof document !== 'undefined') document.body.classList.remove('interlude-active');
+      if (typeof document !== 'undefined') {
+        if (!prefersReduced && typeof window !== 'undefined') {
+          document.body.classList.add('hud-stagger-in');
+          window.setTimeout(() => {
+            document.body.classList.remove('hud-stagger-in');
+          }, 1100);
+        }
+        document.body.classList.remove('interlude-active');
+      }
       syncLayerInert({
         entered: true,
         interludeActive: false,

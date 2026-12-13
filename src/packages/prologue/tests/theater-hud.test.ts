@@ -185,11 +185,13 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(kicker?.textContent).toBe('鹤掠紫金 · 溶雾归山');
     expect(verse?.textContent).toBe('群鹤穿云掠雪峰，轻岚化雾降玄岳。');
     expect(credit?.textContent).toBe('破卷入山 · 序幕影片');
+    expect(root?.classList.contains('is-landing')).toBe(false);
 
-    director.seek(2.85); // frame 380 -> live_xuanyue_3d overrides place & verse cleanly
+    director.seek(2.85); // frame 380 -> live_xuanyue_3d overrides place & verse cleanly and dissolves cinema chrome
     expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
     expect(verse?.textContent).toBe('云散归落玄岳门，一念踏水入武当。');
     expect(credit?.textContent).toBe('实时 3D · 玄岳门');
+    expect(root?.classList.contains('is-landing')).toBe(true);
 
     // Seeking past DISSOLVE_START starts live-3D Xuanyue landing crossing without premature onReveal3D
     director.seek(3.05);

@@ -221,6 +221,9 @@ export function createInterludeRootDOM(
       }
     }
 
+    const isXuanyueLanding = Boolean(shot?.live3d === 'xuanyue');
+    root.classList.toggle('is-landing', isXuanyueLanding);
+
     const localT = clamp01((pos - i * chSpan) / chSpan);
     const amount =
       reduced || paused ? 1 : ramp(0.02, 0.16, localT) * (1 - ramp(0.84, 0.98, localT));
@@ -290,7 +293,15 @@ export function createInterludeRootDOM(
   }
 
   function wheel(e: WheelEvent): void {
-    if (e.ctrlKey || ending) return;
+    if (e.ctrlKey) return;
+    if (ending) {
+      // Allow eager users scrolling down during the cloud-break glide to take control immediately
+      if (e.deltaY > 8) {
+        e.preventDefault();
+        onSkip();
+      }
+      return;
+    }
     e.preventDefault();
     wakeChrome();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;

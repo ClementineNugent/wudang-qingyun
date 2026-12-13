@@ -68,6 +68,8 @@ interface FilmStageUniforms {
   readonly uHasVideoA: THREE.IUniform<number>;
   readonly uHasVideoB: THREE.IUniform<number>;
   readonly uVideoAspect: THREE.IUniform<number>;
+  readonly uExposure: THREE.IUniform<number>;
+  readonly uMistOpen: THREE.IUniform<number>;
   readonly uCamera: THREE.IUniform<THREE.Vector2>;
   readonly uSunA: THREE.IUniform<THREE.Vector2>;
   readonly uSunB: THREE.IUniform<THREE.Vector2>;
@@ -187,6 +189,8 @@ export function createFilmStage({
       uHasVideoA: { value: 0 },
       uHasVideoB: { value: 0 },
       uVideoAspect: { value: videoFilm?.getAspect() ?? 2.352941 },
+      uExposure: { value: renderer?.toneMappingExposure ?? 0.96 },
+      uMistOpen: { value: 0 },
       uCamera: { value: new THREE.Vector2() },
       uSunA: { value: new THREE.Vector2(0.82, 0.22) },
       uSunB: { value: new THREE.Vector2(0.67, 0.37) },
@@ -288,8 +292,13 @@ export function createFilmStage({
 
     const liveMode = resolveLiveCutMode(shot?.live3d);
     if (liveMode && cinema3D) {
-      // For Xuanyue Landing, glide continuously across both tail frames and crossing 0..1 -> 1:1 p=0.00!
-      const liveU = liveMode === 'xuanyue' ? Math.min(1, shotU * 0.42 + crossing * 0.58) : shotU;
+      if (liveMode === 'xuanyue') {
+        // Restore native Act 0 DPR as soon as Xuanyue cloud-break starts so landing has zero sharpness pop
+        homeDpr();
+      }
+      // For Xuanyue Landing, glide continuously across both tail frames (0..0.45) and crossing (0.45..1.0)
+      // with C1-matched speed right into exact Act 0 p=0.00!
+      const liveU = liveMode === 'xuanyue' ? Math.min(1, shotU * 0.45 + crossing * 0.55) : shotU;
       const liveTex = cinema3D.renderCut({ slot, mode: liveMode, u: liveU, t: time, dt });
       if (liveTex) {
         liveUniform.value = liveTex;
@@ -385,6 +394,8 @@ export function createFilmStage({
     u.uFgPetals.value = fgPetalsImg ? texture(activeGpu, fgPetalsImg) : activeGpu.emptyAlpha;
     u.uExit.value = crossing;
     u.uBars.value = cinemaBarHeight(pos, ratio, crossing, reduced);
+    u.uExposure.value = renderer.toneMappingExposure ?? 0.96;
+    u.uMistOpen.value = Math.max(ramp(2.52, 2.86, pos), crossing);
 
     const debug = renderer.debug;
     const previous = debug.onShaderError;

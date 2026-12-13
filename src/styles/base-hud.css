@@ -193,6 +193,20 @@ body.epilogue-fading:not(.in-epilogue) .shichen-trigger {
   transition: none !important;
 }
 
+/* Breathable staggered entrance for Act 0 HUD right after prologue cloud-break landing */
+body.hud-stagger-in .top-bar {
+  transition: opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0ms, background 0.55s ease;
+}
+body.hud-stagger-in .alt-ruler {
+  transition: opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+body.hud-stagger-in .stage-caption {
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 220ms, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 220ms;
+}
+body.hud-stagger-in .scroll-cue {
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 360ms, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 360ms;
+}
+
 /* =====================================================================
    MINIMAL TOP BAR (ONLY Brand + Sound + Permanent 「路线与预约」)
    ===================================================================== */

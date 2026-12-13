@@ -68,9 +68,9 @@ export function sampleCinema3DCutCurve(
     const s = easeOut(clampedU);
     return {
       s,
-      pos: [0.0, THREE.MathUtils.lerp(2.42, 1.42, s), THREE.MathUtils.lerp(11.4, 5.4, s)],
-      look: [0.0, THREE.MathUtils.lerp(1.92, 1.72, s), THREE.MathUtils.lerp(-22.0, -26.0, s)],
-      fov: THREE.MathUtils.lerp(50.5, 44.5, s),
+      pos: [0.0, THREE.MathUtils.lerp(5.2, 1.42, s), THREE.MathUtils.lerp(14.8, 5.4, s)],
+      look: [0.0, THREE.MathUtils.lerp(1.25, 1.72, s), THREE.MathUtils.lerp(-22.0, -26.0, s)],
+      fov: THREE.MathUtils.lerp(51.5, 44.5, s),
       sunElev: 0.5,
     };
   }
@@ -113,8 +113,11 @@ export function createCinema3DCutRenderer({
   function ensureTarget(slot: 0 | 1): THREE.WebGLRenderTarget | null {
     if (!renderer) return null;
     const size = renderer.getDrawingBufferSize(sizeScratch);
-    const w = Math.max(320, Math.min(1440, Math.round(size.x * 0.9)));
-    const h = Math.max(180, Math.min(810, Math.round(size.y * 0.9)));
+    // Preserve exact viewport aspect ratio via uniform scaling (eliminates handoff aspect snap!)
+    const maxDim = Math.max(1, size.x, size.y);
+    const scale = maxDim > 1600 ? 1600 / maxDim : 1.0;
+    const w = Math.max(320, Math.round(size.x * scale));
+    const h = Math.max(180, Math.round(size.y * scale));
     if (targets[slot] && rtW === w && rtH === h) return targets[slot];
     if (rtW !== w || rtH !== h) {
       targets[0]?.dispose();
@@ -124,11 +127,17 @@ export function createCinema3DCutRenderer({
       rtW = w;
       rtH = h;
     }
+    const hasHalfFloatRT =
+      !softwareGL &&
+      Boolean(
+        renderer.extensions?.has?.('EXT_color_buffer_half_float') ||
+        renderer.extensions?.has?.('EXT_color_buffer_float'),
+      );
     targets[slot] = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
-      type: THREE.UnsignedByteType,
-      colorSpace: THREE.SRGBColorSpace,
+      type: hasHalfFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      colorSpace: THREE.LinearSRGBColorSpace,
       samples: renderer.capabilities?.isWebGL2 && !softwareGL ? 4 : 0,
       depthBuffer: true,
       stencilBuffer: false,

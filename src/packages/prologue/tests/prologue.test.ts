@@ -125,7 +125,7 @@ describe('@wudang/prologue public contract', () => {
       expect(edit.fps).toBe(25);
       expect(edit.timelineFrames).toBe(400);
       expect(edit.duration).toBe(16);
-      expect(edit.handoffSeconds).toBe(2);
+      expect(edit.handoffSeconds).toBe(2.2);
       expect(edit.video).toEqual({
         src: '/real_v7/prologue_mix/prologue-rift.mp4',
         webm: '/real_v7/prologue_mix/prologue-rift.webm',
@@ -188,22 +188,22 @@ describe('@wudang/prologue public contract', () => {
       const sCranes = cutAt(edit, 2.4, () => false);
       expect(sCranes).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 3 });
 
-      // Dawn-mist dissolve overlap (frame = 352, overlap 335..369 -> 35 frames)
-      const overlapPos = (352 / 400) * 3;
+      // Dawn-mist dissolve overlap (frame = 360, overlap 352..369 -> 18 frames)
+      const overlapPos = (360 / 400) * 3;
       const sOverlap = cutAt(edit, overlapPos, () => false);
       expect(sOverlap.a).toBe(0);
       expect(sOverlap.b).toBe(1);
-      expect(sOverlap.blend).toBeCloseTo(17 / 35, 5);
+      expect(sOverlap.blend).toBeCloseTo(8 / 18, 5);
       expect(sOverlap.primary).toBe(0);
 
-      // Past midpoint (frame = 356) primary hands over to live_xuanyue_3d
-      const sOverlapPast = cutAt(edit, (356 / 400) * 3, () => false);
+      // Past midpoint (frame = 364) primary hands over to live_xuanyue_3d
+      const sOverlapPast = cutAt(edit, (364 / 400) * 3, () => false);
       expect(sOverlapPast.a).toBe(0);
       expect(sOverlapPast.b).toBe(1);
       expect(sOverlapPast.primary).toBe(1);
 
       // Reduced motion snaps transition blend to 0 or 1
-      const sOverlapReduced = cutAt(edit, (356 / 400) * 3, () => true, true);
+      const sOverlapReduced = cutAt(edit, (364 / 400) * 3, () => true, true);
       expect(sOverlapReduced.blend).toBe(1);
       expect(sOverlapReduced.primary).toBe(1);
 
@@ -232,7 +232,7 @@ describe('@wudang/prologue public contract', () => {
       expect(reducedCrop[2]).toBeCloseTo(1 / 1.03, 5);
     });
 
-    it('computes 2.35:1 cinema letterbox height entering smoothly and retracting across 0.15..0.92 on crossing', () => {
+    it('computes 2.35:1 cinema letterbox height entering smoothly and melting open during cloud-break (pos 2.58..2.88)', () => {
       expect(cinemaBarHeight(0, 16 / 9, 0, false)).toBe(0);
       const fullBar = cinemaBarHeight(1.0, 16 / 9, 0, false);
       expect(fullBar).toBeGreaterThan(0.055);
@@ -241,9 +241,15 @@ describe('@wudang/prologue public contract', () => {
       const ultraWideBar = cinemaBarHeight(1.0, 2.5, 0, false);
       expect(ultraWideBar).toBeCloseTo(0.048, 5);
 
-      expect(cinemaBarHeight(3.0, 16 / 9, 0.1, false)).toBeCloseTo(fullBar, 5);
-      expect(cinemaBarHeight(3.2, 16 / 9, 0.5, false)).toBeLessThan(fullBar);
-      expect(cinemaBarHeight(3.45, 16 / 9, 0.95, false)).toBe(0);
+      // Still full height before cloud-break starts (pos = 2.50)
+      expect(cinemaBarHeight(2.5, 16 / 9, 0, false)).toBeCloseTo(fullBar, 5);
+      // Smoothly opening during cloud-break mist (pos = 2.73)
+      const midOpen = cinemaBarHeight(2.73, 16 / 9, 0, false);
+      expect(midOpen).toBeGreaterThan(0);
+      expect(midOpen).toBeLessThan(fullBar);
+      // Already fully full-bleed before crossing starts (pos = 2.90)
+      expect(cinemaBarHeight(2.9, 16 / 9, 0, false)).toBe(0);
+      expect(cinemaBarHeight(3.0, 16 / 9, 0.1, false)).toBe(0);
       expect(cinemaBarHeight(1.0, 16 / 9, 0, true)).toBe(0);
     });
   });
@@ -340,12 +346,12 @@ describe('@wudang/prologue public contract', () => {
       expect(sEnd.look).toEqual([-0.4, 23.2, -239.0]);
       expect(sEnd.fov).toBeCloseTo(45, 5);
 
-      // Xuanyue 1:1 landing onto Act 0 p=0.00!
+      // Xuanyue aerial cloud-break swoop landing 1:1 onto Act 0 p=0.00!
       const xStart = sampleCinema3DCutCurve(0, 'xuanyue');
       const xEnd = sampleCinema3DCutCurve(1, 'xuanyue');
-      expect(xStart.pos).toEqual([0.0, 2.42, 11.4]);
-      expect(xStart.look).toEqual([0.0, 1.92, -22.0]);
-      expect(xStart.fov).toBeCloseTo(50.5, 5);
+      expect(xStart.pos).toEqual([0.0, 5.2, 14.8]);
+      expect(xStart.look).toEqual([0.0, 1.25, -22.0]);
+      expect(xStart.fov).toBeCloseTo(51.5, 5);
 
       expect(xEnd.pos).toEqual([0.0, 1.42, 5.4]);
       expect(xEnd.look).toEqual([0.0, 1.72, -26.0]);
@@ -372,7 +378,10 @@ describe('@wudang/prologue public contract', () => {
 
       const mockRenderer = {
         capabilities: { isWebGL2: true },
-        getDrawingBufferSize: vi.fn((out: THREE.Vector2) => out.set(1600, 900)),
+        extensions: {
+          has: vi.fn((ext: string) => ext === 'EXT_color_buffer_half_float'),
+        },
+        getDrawingBufferSize: vi.fn((out: THREE.Vector2) => out.set(1920, 1200)),
         getRenderTarget: vi.fn(() => activeTarget),
         setRenderTarget: vi.fn((rt: THREE.WebGLRenderTarget | null) => {
           activeTarget = rt;
@@ -413,6 +422,10 @@ describe('@wudang/prologue public contract', () => {
       expect(texA).not.toBe(texB);
       expect(renderedTargets[0]?.samples).toBe(4);
       expect(renderedTargets[1]?.samples).toBe(4);
+      // Hardware HalfFloat linear HDR RT preserves exact 16:10 viewport aspect ratio (1920x1200 -> 1600x1000)
+      expect(renderedTargets[0]?.texture.type).toBe(THREE.HalfFloatType);
+      expect(renderedTargets[0]?.texture.colorSpace).toBe(THREE.LinearSRGBColorSpace);
+      expect(renderedTargets[0]!.width / renderedTargets[0]!.height).toBeCloseTo(1920 / 1200, 5);
 
       expect(prepareFrame).toHaveBeenNthCalledWith(
         1,
@@ -470,8 +483,16 @@ describe('@wudang/prologue public contract', () => {
       });
       expect(softTex).not.toBeNull();
       expect(renderedTargets[0]?.samples).toBe(0);
+      expect(renderedTargets[0]?.texture.type).toBe(THREE.UnsignedByteType);
       softCutRenderer.dispose();
       prevTarget.dispose();
+    });
+
+    it('applies ACESFilmicToneMapping + sRGBTransferOETF to linear live-3D RTs in film-shader.ts', () => {
+      const shaderSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-shader.ts'), 'utf8');
+      expect(shaderSrc).toContain('vec3 acesFilmic(');
+      expect(shaderSrc).toContain('vec3 linearToSRGB(');
+      expect(shaderSrc).toContain('linearToSRGB(acesFilmic(linearCol, uExposure))');
     });
   });
 });

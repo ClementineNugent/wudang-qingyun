@@ -25,12 +25,48 @@ export const fragmentShader = /* glsl */ `
   uniform float uHasLiveA, uHasLiveB;
   uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue
   uniform float uHasVideoA, uHasVideoB, uVideoAspect;
+  uniform float uExposure, uMistOpen;
 
   float sat(float s) { return clamp(s, 0.0, 1.0); }
   float hash21(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.11369, 0.13787));
     q += dot(q, q.yzx + 19.19);
     return fract((q.x + q.y) * q.z);
+  }
+
+  // Exact Three.js ACESFilmicToneMapping + sRGBTransferOETF for linear HDR live-3D RenderTargets
+  // so live 3D cuts match postfx.ts pixel-for-pixel with zero dark-gamma crush or handoff brightness pop.
+  vec3 rrtAndOdtFit(vec3 v) {
+    vec3 a = v * (v + 0.0245786) - 0.000090537;
+    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+    return a / b;
+  }
+
+  vec3 acesFilmic(vec3 color, float exposure) {
+    const mat3 ACESInputMat = mat3(
+      vec3(0.59719, 0.07600, 0.02840),
+      vec3(0.35458, 0.90834, 0.13383),
+      vec3(0.04823, 0.01566, 0.83777)
+    );
+    const mat3 ACESOutputMat = mat3(
+      vec3( 1.60475, -0.10208, -0.00327),
+      vec3(-0.53108,  1.10813, -0.07276),
+      vec3(-0.07367, -0.00605,  1.07602)
+    );
+    color = max(color, vec3(0.0)) * (exposure / 0.6);
+    color = ACESInputMat * color;
+    color = rrtAndOdtFit(color);
+    color = ACESOutputMat * color;
+    return clamp(color, 0.0, 1.0);
+  }
+
+  vec3 linearToSRGB(vec3 c) {
+    vec3 safe = max(c, vec3(0.0));
+    return mix(
+      pow(max(safe, vec3(0.0)), vec3(0.41666)) * 1.055 - vec3(0.055),
+      safe * 12.92,
+      vec3(lessThanEqual(safe, vec3(0.0031308)))
+    );
   }
 
   vec3 vapour(vec2 p) {
@@ -129,16 +165,24 @@ export const fragmentShader = /* glsl */ `
     return col;
   }
 
-  // Grade a live 3D cut so it harmonizes effortlessly with the opening and lands 1:1 on exit
+  // Tone-map & encode linear HDR live 3D cut identically to postfx.ts so Xuanyue lands 1:1 with zero pop
   vec3 exposeLive3D(sampler2D liveTex, float liveMode, vec2 sun, vec2 p, vec3 cloud, float gradeAmt) {
     vec2 uv3 = vec2(p.x, 1.0 - p.y);
+
+    // Live 3D Xuanyue Landing (mode 3): pure pixel-exact ACESFilmic + sRGB output (zero chroma / zero split-tone)
+    if (liveMode > 2.5) {
+      vec3 linearCol = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).rgb;
+      return linearToSRGB(acesFilmic(linearCol, uExposure));
+    }
+
     vec2 rad = p - 0.5;
     float r2 = dot(rad, rad);
     float chroma = 0.0020 * r2 * gradeAmt;
-    vec3 col;
-    col.r = texture2D(liveTex, clamp(uv3 + rad * chroma, 0.001, 0.999)).r;
-    col.g = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).g;
-    col.b = texture2D(liveTex, clamp(uv3 - rad * chroma, 0.001, 0.999)).b;
+    vec3 linearCol;
+    linearCol.r = texture2D(liveTex, clamp(uv3 + rad * chroma, 0.001, 0.999)).r;
+    linearCol.g = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).g;
+    linearCol.b = texture2D(liveTex, clamp(uv3 - rad * chroma, 0.001, 0.999)).b;
+    vec3 col = linearToSRGB(acesFilmic(linearCol, uExposure));
 
     if (gradeAmt <= 0.001) return col;
 
@@ -152,15 +196,12 @@ export const fragmentShader = /* glsl */ `
       graded += vec3(1.0, 0.78, 0.44) * rays * 0.24;
       graded += vec3(1.0, 0.74, 0.40) * halation * 0.13;
       graded += vec3(1.0, 0.86, 0.56) * animeEmbers(p, 0.90) * 0.52;
-    } else if (liveMode < 2.5) {
+    } else {
       // Live 3D Golden Hall & Xuanwu: warm sunrise climax glow + drifting golden embers
       graded = mix(graded * vec3(0.94, 0.94, 1.02), graded * vec3(1.10, 1.01, 0.88), smoothstep(0.28, 0.82, lum));
       graded += vec3(1.0, 0.74, 0.36) * rays * 0.26;
       graded += vec3(1.0, 0.80, 0.44) * halation * 0.16;
       graded += vec3(1.0, 0.86, 0.52) * animeEmbers(p, 1.45) * 0.68;
-    } else {
-      // Live 3D Xuanyue Landing (mode 3): ultra-subtle mist glow fading cleanly to 1:1 raw live 3D!
-      graded = mix(col, graded + vec3(1.0, 0.86, 0.58) * rays * 0.10 + vec3(1.0, 0.88, 0.62) * animeEmbers(p, 0.55) * 0.22, 0.60);
     }
     return mix(col, graded, gradeAmt);
   }
@@ -256,13 +297,14 @@ export const fragmentShader = /* glsl */ `
       float inkNoise = (cloud.g - 0.5) * 0.56 + (cloud.r - 0.5) * 0.32 + (cloud.b - 0.5) * 0.16;
 
       if (uHasVideoA > 0.5 && uLiveModeB > 2.5) {
-        // Silky Act-1 dawn-mist dissolve from Rift video cloud-bank push-in straight into Live 3D Xuanyue Gate!
-        float mistField = p.y * 0.52 + (1.0 - abs(p.x - 0.5) * 0.42) * 0.18;
-        float sweep = uMix * 1.48 - 0.24 - (mistField + inkNoise * 0.58) * 0.68;
-        float spread = smoothstep(-0.34, 0.34, sweep);
-        float mistBand = (1.0 - smoothstep(0.0, 0.34, abs(sweep))) * 4.0 * uMix * (1.0 - uMix);
+        // Silky Act-1 dawn-mist cloud-parting dissolve from Rift video's #cddae3 mist tail into Live 3D Xuanyue!
+        float centerGlow = length((p - vec2(0.5, 0.46)) * vec2(0.82, 1.08));
+        float mistField = centerGlow * 0.48 + p.y * 0.24;
+        float sweep = uMix * 1.44 - 0.22 - (mistField + inkNoise * 0.52) * 0.62;
+        float spread = smoothstep(-0.38, 0.38, sweep);
+        float mistBand = (1.0 - smoothstep(0.0, 0.42, abs(sweep))) * 4.0 * uMix * (1.0 - uMix);
         col = mix(col, incoming, spread);
-        col = mix(col, vec3(0.80, 0.855, 0.894), mistBand * 0.72);
+        col = mix(col, vec3(0.804, 0.855, 0.890), mistBand * 0.52);
       } else {
         float fieldLine = 0.68 * (1.0 - p.x) + 0.32 * p.y;
         float feather = 0.18;
@@ -292,22 +334,36 @@ export const fragmentShader = /* glsl */ `
       }
     }
 
-    float sheen = max(0.0, wave) * 0.16 + trail * 0.11;
+    float xuanyueWeight = mix(
+      uHasLiveA * step(2.5, uLiveModeA),
+      uHasLiveB * step(2.5, uLiveModeB),
+      uMix
+    );
+    float sheen = (max(0.0, wave) * 0.16 + trail * 0.11) * (1.0 - xuanyueWeight);
     col += vec3(1.0, 0.82, 0.46) * sheen;
 
     float videoWeight = mix(uHasVideoA, uHasVideoB, uMix);
-    float vignette = smoothstep(0.18, 0.64, dot(p - 0.5, p - 0.5));
-    col *= 1.0 - (0.17 - 0.09 * videoWeight) * vignette * gradeAmt;
-    col += (hash21(gl_FragCoord.xy + floor(19.0 * uTime)) - 0.5) * (0.014 * (1.0 - 0.65 * videoWeight)) * gradeAmt;
+    float r2 = dot(p - 0.5, p - 0.5);
+    // Smoothly converge vignette & grain from cinema print onto exact postfx.ts parameters (vig 0.055, grain 0.0055)
+    float cinemaVig = 1.0 - (0.17 - 0.09 * videoWeight) * smoothstep(0.18, 0.64, r2) * gradeAmt;
+    float postfxVig = 1.0 - smoothstep(0.32, 0.86, r2) * 0.055;
+    col *= mix(cinemaVig, postfxVig, xuanyueWeight);
 
-    // 2.35:1 Anamorphic Widescreen Cinema Letterbox Bars (landscape only when portrait cinema band handles video)
+    float grainVal = hash21(gl_FragCoord.xy + floor(18.0 * uTime)) - 0.5;
+    float cinemaGrain = grainVal * (0.014 * (1.0 - 0.65 * videoWeight)) * gradeAmt;
+    float postfxGrain = grainVal * 0.0055;
+    col += mix(cinemaGrain, postfxGrain, xuanyueWeight);
+
+    // 2.35:1 Anamorphic Widescreen Cinema Letterbox Bars (melting smoothly into morning mist as clouds open)
     float portraitVideoSuppress = (uAspect < 1.25 && videoWeight > 0.05) ? (1.0 - videoWeight) : 1.0;
     float effBars = uBars * portraitVideoSuppress;
     if (effBars > 0.001) {
       float edgeDist = min(vScreen.y, 1.0 - vScreen.y);
-      float barMask = 1.0 - smoothstep(effBars - 0.002, effBars + 0.002, edgeDist);
-      float glint = (1.0 - smoothstep(0.0, 0.003, abs(edgeDist - effBars))) * 0.26 * gradeAmt;
-      col = mix(col, vec3(0.02, 0.03, 0.045), barMask);
+      float barMask = 1.0 - smoothstep(effBars - 0.0025, effBars + 0.0025, edgeDist);
+      float barAlpha = barMask * (1.0 - uMistOpen * 0.72);
+      vec3 barColor = mix(vec3(0.02, 0.03, 0.045), vec3(0.804, 0.855, 0.890), smoothstep(0.0, 0.9, uMistOpen));
+      float glint = (1.0 - smoothstep(0.0, 0.003, abs(edgeDist - effBars))) * 0.26 * gradeAmt * (1.0 - uMistOpen);
+      col = mix(col, barColor, barAlpha);
       col += vec3(0.95, 0.78, 0.48) * glint;
     }
 
