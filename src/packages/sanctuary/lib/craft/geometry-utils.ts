@@ -22,9 +22,18 @@ export function addMergedByMaterial(
 ): void {
   const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const seenSrcGeos = new Set<THREE.BufferGeometry>();
+  const preservedSrcGeos = new Set<THREE.BufferGeometry>();
 
   for (const m of meshes) {
     m.updateMatrix();
+    if (Array.isArray(m.material) && m.material.length > 1) {
+      preservedSrcGeos.add(m.geometry);
+      m.castShadow = castShadow && !m.material.some((mat) => noShadowMats?.has(mat) ?? false);
+      m.receiveShadow = receiveShadow;
+      parent.add(m);
+      continue;
+    }
+
     seenSrcGeos.add(m.geometry);
     const baked = m.geometry.clone();
     baked.applyMatrix4(m.matrix);
@@ -42,19 +51,64 @@ export function addMergedByMaterial(
   }
 
   for (const [mat, geos] of buckets.entries()) {
-    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    const allowCastShadow = castShadow && !(noShadowMats?.has(mat) ?? false);
+    if (geos.length === 1) {
+      const only = geos[0];
+      if (only) {
+        const out = new THREE.Mesh(only, mat);
+        out.castShadow = allowCastShadow;
+        out.receiveShadow = receiveShadow;
+        parent.add(out);
+      }
+      continue;
+    }
+
+    // Normalize mixed indexed (e.g. BoxGeometry/CylinderGeometry) + non-indexed (e.g. ExtrudeGeometry)
+    // geometries and intersect attributes so BufferGeometryUtils.mergeGeometries never silently returns null.
+    const hasIndexed = geos.some((g) => g.index !== null);
+    const hasNonIndexed = geos.some((g) => g.index === null);
+    const normalized: THREE.BufferGeometry[] = [];
+    for (const g of geos) {
+      let cur = g;
+      if (!cur.attributes.normal) cur.computeVertexNormals();
+      if (hasIndexed && hasNonIndexed && cur.index !== null) {
+        cur = cur.toNonIndexed();
+        g.dispose();
+      }
+      normalized.push(cur);
+    }
+
+    const commonAttrs = new Set<string>(Object.keys(normalized[0]?.attributes ?? {}));
+    for (let i = 1; i < normalized.length; i++) {
+      const attrs = normalized[i]?.attributes ?? {};
+      for (const name of [...commonAttrs]) {
+        if (!(name in attrs)) commonAttrs.delete(name);
+      }
+    }
+    for (const g of normalized) {
+      for (const name of Object.keys(g.attributes)) {
+        if (!commonAttrs.has(name)) g.deleteAttribute(name);
+      }
+    }
+
+    const merged = mergeGeometries(normalized, false);
     if (merged) {
       const out = new THREE.Mesh(merged, mat);
-      out.castShadow = castShadow && !(noShadowMats?.has(mat) ?? false);
+      out.castShadow = allowCastShadow;
       out.receiveShadow = receiveShadow;
       parent.add(out);
-    }
-    if (geos.length > 1) {
-      for (const g of geos) g.dispose();
+      for (const g of normalized) g.dispose();
+    } else {
+      for (const g of normalized) {
+        const out = new THREE.Mesh(g, mat);
+        out.castShadow = allowCastShadow;
+        out.receiveShadow = receiveShadow;
+        parent.add(out);
+      }
     }
   }
 
   for (const g of seenSrcGeos) {
-    g.dispose();
+    if (!preservedSrcGeos.has(g)) g.dispose();
   }
 }

@@ -693,6 +693,132 @@ describe('sanctuary deep module', () => {
       createElementNS: vi.fn(),
       createElement: () => ({ width: 0, height: 0, getContext: () => null }),
     });
+
+    try {
+      const acts34 = buildActs3And4({
+        scene,
+        materials,
+        helpers: {
+          makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+          addCurvedArchRoof: materials.addCurvedArchRoof,
+        },
+        interactables: [],
+        onPlayFoley: vi.fn(),
+      });
+
+      // 1. Cold-start at Prologue (p = 0, camZ = 5.4): zero Act 3/4 downloads & group culled
+      acts34.ensureAssetsForProgress(0.0);
+      acts34.update(0.5, 0.016, new THREE.Vector3(0, 1.42, 5.4), { currentP: 0.0 });
+      expect(acts34.group.visible).toBe(false);
+      expect(acts34.goldenHallGroup.visible).toBe(false);
+      expect(loadedGlbUrls).toEqual([]);
+      expect(loadedTexUrls).toEqual([]);
+
+      // 2. Background warmup / mid-Act 1 (p = 0.20 / 0.35): hydrates Act 3 without loading Act 4
+      acts34.ensureAssetsForProgress(0.2);
+      expect(loadedGlbUrls).toContain('/models/nanyan_cliff_pine.glb');
+      expect(loadedTexUrls).toContain('/gallery_real/nanyan_dragon.webp');
+      expect(loadedTexUrls).toContain('/real_v7/official/dayue_taihe_cloudsea.webp');
+      expect(loadedGlbUrls.some((u) => u.includes('golden_hall') || u.includes('jinding'))).toBe(
+        false,
+      );
+
+      // 3. Approaching & entering Act 2 (Taiji Bridge -54.5, Zixiao Gate -61.4, Plaza -68.8):
+      //    Act 3 is visible through Zixiao Main Hall's open doorway while Act 4 Golden Hall stays culled!
+      for (const [camZ, p] of [
+        [-45.2, 0.29],
+        [-54.5, 0.33],
+        [-61.4, 0.37],
+        [-68.8, 0.405],
+      ] as const) {
+        acts34.update(1.2, 0.016, new THREE.Vector3(0, 4.8, camZ), { currentP: p });
+        expect(acts34.group.visible).toBe(true);
+        expect(acts34.goldenHallGroup.visible).toBe(false);
+      }
+
+      // 4. Returning to early Act 1 re-culls Acts 3 & 4 cleanly
+      acts34.update(2.0, 0.016, new THREE.Vector3(0, 1.54, -16.8), { currentP: 0.16 });
+      expect(acts34.group.visible).toBe(false);
+      expect(acts34.goldenHallGroup.visible).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('assigns non-degenerate UVs to every UV-textured Terrace 1-2 mesh including the 55m curved timber eave beam', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    buildTerrace12Architecture({ scene, fogAct1, materials });
+
+    let foundCurvedTimber = false;
+    const missingUvMeshes: string[] = [];
+
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const needsUv = matList.some(
+        (m) =>
+          m instanceof THREE.MeshStandardMaterial &&
+          Boolean(m.map || m.normalMap || m.roughnessMap),
+      );
+      if (!needsUv) return;
+
+      const uv = obj.geometry.getAttribute('uv');
+      if (!uv || uv.count === 0) {
+        missingUvMeshes.push(obj.name || obj.geometry.type);
+        return;
+      }
+
+      let uMin = Infinity;
+      let uMax = -Infinity;
+      let vMin = Infinity;
+      let vMax = -Infinity;
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        expect(Number.isFinite(u)).toBe(true);
+        expect(Number.isFinite(v)).toBe(true);
+        if (u < uMin) uMin = u;
+        if (u > uMax) uMax = u;
+        if (v < vMin) vMin = v;
+        if (v > vMax) vMax = v;
+      }
+      expect(uMax - uMin).toBeGreaterThan(0);
+      expect(vMax - vMin).toBeGreaterThan(0);
+
+      if (obj.material === materials.timberMat && obj.geometry.type === 'BufferGeometry') {
+        foundCurvedTimber = true;
+        // 55.4m curved eave timber ribbon mapped by arc length & cross-section perimeter
+        expect(uMax - uMin).toBeGreaterThan(30);
+        expect(vMax - vMin).toBeGreaterThan(0.5);
+      }
+    });
+
+    expect(missingUvMeshes).toEqual([]);
+    expect(foundCurvedTimber).toBe(true);
+  });
+
+  it('builds differentiated Ming Three Heaven Gates with normalized Extrude+Box batching, ascending silhouettes, tilted plaques & clear veil spacing', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
     const acts34 = buildActs3And4({
       scene,
       materials,
@@ -704,39 +830,76 @@ describe('sanctuary deep module', () => {
       onPlayFoley: vi.fn(),
     });
 
-    // 1. Cold-start at Prologue (p = 0, camZ = 5.4): zero Act 3/4 downloads & group culled
-    acts34.ensureAssetsForProgress(0.0);
-    acts34.update(0.5, 0.016, new THREE.Vector3(0, 1.42, 5.4), { currentP: 0.0 });
-    expect(acts34.group.visible).toBe(false);
-    expect(acts34.goldenHallGroup.visible).toBe(false);
-    expect(loadedGlbUrls).toEqual([]);
-    expect(loadedTexUrls).toEqual([]);
+    const g1 = acts34.group.getObjectByName('HeavenGate_1_Yitianmen') as THREE.Group | undefined;
+    const g2 = acts34.group.getObjectByName('HeavenGate_2_Ertianmen') as THREE.Group | undefined;
+    const g3 = acts34.group.getObjectByName('HeavenGate_3_Santianmen') as THREE.Group | undefined;
+    expect(g1).toBeInstanceOf(THREE.Group);
+    expect(g2).toBeInstanceOf(THREE.Group);
+    expect(g3).toBeInstanceOf(THREE.Group);
 
-    // 2. Background warmup / mid-Act 1 (p = 0.20 / 0.35): hydrates Act 3 without loading Act 4
-    acts34.ensureAssetsForProgress(0.2);
-    expect(loadedGlbUrls).toContain('/models/nanyan_cliff_pine.glb');
-    expect(loadedTexUrls).toContain('/gallery_real/nanyan_dragon.webp');
-    expect(loadedTexUrls).toContain('/real_v7/official/dayue_taihe_cloudsea.webp');
-    expect(loadedGlbUrls.some((u) => u.includes('golden_hall') || u.includes('jinding'))).toBe(
-      false,
-    );
+    const gates = [g1!, g2!, g3!] as const;
+    const localHeights: number[] = [];
+    let totalGateMeshes = 0;
 
-    // 3. Approaching & entering Act 2 (Taiji Bridge -54.5, Zixiao Gate -61.4, Plaza -68.8):
-    //    Act 3 is visible through Zixiao Main Hall's open doorway while Act 4 Golden Hall stays culled!
-    for (const [camZ, p] of [
-      [-45.2, 0.29],
-      [-54.5, 0.33],
-      [-61.4, 0.37],
-      [-68.8, 0.405],
-    ] as const) {
-      acts34.update(1.2, 0.016, new THREE.Vector3(0, 4.8, camZ), { currentP: p });
-      expect(acts34.group.visible).toBe(true);
-      expect(acts34.goldenHallGroup.visible).toBe(false);
+    for (const gate of gates) {
+      gate.updateMatrixWorld(true);
+      let meshCount = 0;
+      let hasSlateArchMesh = false;
+      let hasTiltedSixFacePlaque = false;
+      let maxLocalY = -Infinity;
+
+      gate.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        meshCount += 1;
+        const pos = obj.geometry.attributes.position as THREE.BufferAttribute | undefined;
+        expect(pos && pos.count > 0).toBe(true);
+        for (let i = 0; i < pos!.count; i++) {
+          const y = pos!.getY(i);
+          expect(Number.isFinite(pos!.getX(i))).toBe(true);
+          expect(Number.isFinite(y)).toBe(true);
+          expect(Number.isFinite(pos!.getZ(i))).toBe(true);
+          const localY = y + obj.position.y;
+          if (localY > maxLocalY) maxLocalY = localY;
+        }
+        if (obj.material === materials.slateWallMat && obj.castShadow) {
+          hasSlateArchMesh = true;
+        }
+        if (Array.isArray(obj.material) && obj.material.length === 6 && obj.rotation.x > 0.1) {
+          hasTiltedSixFacePlaque = true;
+        }
+      });
+
+      expect(hasSlateArchMesh).toBe(true);
+      expect(hasTiltedSixFacePlaque).toBe(true);
+      totalGateMeshes += meshCount;
+      localHeights.push(maxLocalY);
     }
 
-    // 4. Returning to early Act 1 re-culls Acts 3 & 4 cleanly
-    acts34.update(2.0, 0.016, new THREE.Vector3(0, 1.54, -16.8), { currentP: 0.16 });
-    expect(acts34.group.visible).toBe(false);
-    expect(acts34.goldenHallGroup.visible).toBe(false);
+    // Strictly ascending Ming architectural hierarchy: Stone Fortress < Cinnabar Tower < Imperial Double-Eave
+    expect(localHeights[0]!).toBeGreaterThan(6.5);
+    expect(localHeights[1]!).toBeGreaterThan(localHeights[0]! + 0.8);
+    expect(localHeights[2]!).toBeGreaterThan(localHeights[1]! + 1.0);
+    // Aggressively batched well below the legacy ~120+ mesh/draw-call footprint
+    expect(totalGateMeshes).toBeLessThanOrEqual(45);
+
+    // Gate mist curtains must never slice through the 3 gate eave Z-envelopes
+    const forbiddenZones: ReadonlyArray<readonly [number, number]> = [
+      [-164.7, -163.3],
+      [-173.1, -170.9],
+      [-181.2, -178.8],
+    ];
+    for (const child of acts34.group.children) {
+      if (
+        child instanceof THREE.Mesh &&
+        child.renderOrder === 3 &&
+        child.material instanceof THREE.ShaderMaterial &&
+        'uOpen' in child.material.uniforms
+      ) {
+        const z = child.position.z;
+        for (const [zMin, zMax] of forbiddenZones) {
+          expect(z < zMin || z > zMax).toBe(true);
+        }
+      }
+    }
   });
 });
