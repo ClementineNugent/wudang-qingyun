@@ -14,14 +14,14 @@ import { buildMountainEnvironment } from './opening/environment.js?v=21';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=32';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=33';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=39';
 import { createSummitRecall } from './opening/summit-recall.js?v=1';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=26';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=27';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=7';
-import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=2';
+import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=3';
 
 let epilogueModPromise = null;
 const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=27')));

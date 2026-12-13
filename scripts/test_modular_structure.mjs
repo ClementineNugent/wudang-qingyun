@@ -1196,7 +1196,7 @@ async function testOpeningFactoriesRuntime() {
     assert.ok(d76.envSwapDip > 0.95 && d84.envSwapDip < 0.05, 'HDRI envSwapDip must cushion the 76% swap inside thick mist');
     assert.ok(d80.cloudRimMix > 0.35 && d80.ridgeGlintMix === 0 && d80.hallBodyMix === 0 && d80.xuanwuSilhouetteMix === 0, '80% must warm cloud rim before copper ridge, body, or Xuanwu');
     assert.ok(d82.ridgeGlintMix > 0 && d82.xuanwuSilhouetteMix === 0 && d82.xuanwuMix === 0, 'Golden Hall copper ridge glint must strictly lead Xuanwu silhouette emergence');
-    assert.ok(d835.xuanwuSilhouetteMix > 0.10 && d835.xuanwuSilhouetteMix < 0.35 && d84.ridgeGlintMix > d84.xuanwuMix, 'Xuanwu distant misty silhouette must begin gently around 83.5% while ridge still leads');
+    assert.ok(d835.xuanwuSilhouetteMix > 0.25 && d835.xuanwuSilhouetteMix < 0.55 && d84.ridgeGlintMix > d84.xuanwuMix, 'Xuanwu distant misty silhouette must emerge noticeably around 83.5% while ridge still leads');
     assert.ok(d84.curtainUpperOpen > d84.curtainLowerOpen && d84.ridgeGlintMix > d84.hallBodyMix, '84% must open upper veil & light ridge before lower hall body');
     assert.ok(d88.hallBodyMix > 0.45 && d88.xuanwuMix > 0.35, '88% must bring warm light to hall body and emerge Xuanwu');
     assert.equal(d92.settledAt92, true, '92% must reach settled summit viewing state');
@@ -1299,12 +1299,15 @@ async function testOpeningFactoriesRuntime() {
     };
     stepXw(0.820, -187.8, 20);
     assert.equal(xwTestIp.getXuanwuVisibility(), 0, 'Xuanwu must stay completely hidden at 82.0% while Golden Hall ridge leads');
-    assert.equal(xwTestIp.xuanwuMesh.visible, false, 'Xuanwu mesh must remain hidden before 82.2%');
-    stepXw(0.840, -192.4, 50); // 2.5s stationary pause at ~54m: must remain subtle misty silhouette without auto-running to solid!
+    assert.equal(xwTestIp.xuanwuMesh.visible, false, 'Xuanwu mesh must remain hidden at 82.0%');
+    stepXw(0.840, -192.4, 50); // 2.5s stationary pause right after Golden Hall: visible misty silhouette, zero autoplay to solid!
+    const sil84 = xwTestIp.getXuanwuSilhouetteStrength();
     const vis84 = xwTestIp.getXuanwuVisibility();
-    assert.ok(vis84 > 0.05 && vis84 < 0.24, `84% stationary hold must settle at subtle misty silhouette (no autoplay pop), got ${vis84}`);
-    assert.equal(xwTestIp.xuanwuHit.visible, false, 'Xuanwu hit volume must stay disabled while only a faint distant silhouette');
-    assert.equal(xwBreaths, 0, 'Xuanwu breath audio must not fire on distant faint silhouette');
+    assert.ok(sil84 > 0.25 && sil84 < 0.55, `84% stationary hold must show unmistakable ethereal silhouette without snapping to solid, got sil=${sil84}`);
+    assert.ok(vis84 > 0.005 && vis84 < 0.12, `84% condensed visibility must stay low so label/hit stay quiet during silhouette phase, got vis=${vis84}`);
+    assert.equal(xwTestIp.xuanwuHit.visible, false, 'Xuanwu hit volume must stay disabled while only an ethereal silhouette');
+    assert.equal(xwBreaths, 0, 'Xuanwu breath audio must not fire on ethereal silhouette phase');
+    assert.equal(xwTestIp.XUANWU_POS.z, -246.5, 'Xuanwu 3D world position must remain strictly unchanged');
     stepXw(0.880, -200.4, 80);
     const vis88 = xwTestIp.getXuanwuVisibility();
     assert.ok(vis88 > 0.55 && vis88 <= 0.95, `88% must condense smoothly into vivid sculptural Xuanwu, got ${vis88}`);

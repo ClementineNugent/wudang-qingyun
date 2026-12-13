@@ -411,7 +411,7 @@ export function buildCloudIpApparitions({
   root.add(xuanwuHit);
   interactables.push(xuanwuHit);
 
-  let xuanwuBreathPlayed = false, xuanwuReveal = 0, xuanwuHoldClock = 0, xuanwuStrength = 0, xuanwuInspectMix = 0, xuanwuIsReplay = false;
+  let xuanwuBreathPlayed = false, xuanwuReveal = 0, xuanwuHoldClock = 0, xuanwuStrength = 0, xuanwuCondensedVis = 0, xuanwuInspectMix = 0, xuanwuIsReplay = false;
   let lastXuanwuBreathTs = -99, xuanwuClock = 0;
 
   function playXuanwuBreathCooled(force = false) {
@@ -439,19 +439,19 @@ export function buildCloudIpApparitions({
     const progressP = isInspecting ? currentP : routeP;
     const dawnSilhouette = dawn && Number.isFinite(dawn.xuanwuSilhouetteMix)
       ? dawn.xuanwuSilhouetteMix
-      : THREE.MathUtils.smoothstep(progressP, 0.822, 0.868);
-    const dawnXuanwu = dawn ? dawn.xuanwuMix : THREE.MathUtils.smoothstep(progressP, 0.832, 0.902);
+      : THREE.MathUtils.smoothstep(progressP, 0.820, 0.856);
+    const dawnXuanwu = dawn ? dawn.xuanwuMix : THREE.MathUtils.smoothstep(progressP, 0.834, 0.902);
     const dawnQuiet = dawn ? dawn.quietSummitMix : THREE.MathUtils.smoothstep(progressP, 0.896, 0.920);
     // Strict demand-driven load: only fetched after user reaches mid-ascent (p >= 0.62) or inspects!
     if ((gateActive && progressP >= 0.62) || isInspecting) ensureXuanwuLoaded();
 
-    // Smooth distance gate (~62m -> 56m from Xuanwu) so misty outline emerges afar right after Three Heaven Gates with zero snap
-    const distGate = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(-camera.position.z, 184.5, 190.5);
+    // Smooth distance gate (~65m -> 58m from Xuanwu) so misty silhouette renders visibly right after Three Heaven Gates reveal Golden Hall
+    const distGate = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(-camera.position.z, 181.0, 188.0);
     const scrollSilhouette = isInspecting ? 1.0 : (dawnSilhouette * distGate);
     const scrollCondense = isInspecting ? 1.0 : (dawnXuanwu * distGate);
     const targetReveal = isInspecting
       ? 1.0
-      : THREE.MathUtils.clamp(scrollSilhouette * 0.38 + scrollCondense * 0.62, 0.0, 1.0);
+      : THREE.MathUtils.clamp(scrollSilhouette * 0.30 + scrollCondense * 0.70, 0.0, 1.0);
 
     xuanwuInspectMix = reducedMotion
       ? (isInspecting ? 1.0 : 0.0)
@@ -466,6 +466,7 @@ export function buildCloudIpApparitions({
     if (!activeDrive && xuanwuStrength < 0.006 && xuanwuReveal < 0.006) {
       xuanwuReveal = 0.0;
       xuanwuStrength = 0.0;
+      xuanwuCondensedVis = 0.0;
       xuanwuHoldClock = 0.0;
       if (xuanwuWasVis) {
         xuanwuWasVis = false;
@@ -503,26 +504,27 @@ export function buildCloudIpApparitions({
       : (xuanwuHoldClock < 5.5
         ? 0.92 * breath
         : THREE.MathUtils.lerp(0.92, 0.88, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
-    // Pure zero-floor presence ramp: starts cleanly at 0.0 with misty silhouette, condenses smoothly to full bronze monument
+    // Pure zero-floor presence ramp: lets shader's own silWave render a visible misty silhouette right after Golden Hall,
+    // then condenses smoothly from vapor into solid bronze monument without double-crushing early silhouette alpha!
+    const silLift = scrollSilhouette > 0.0 ? Math.pow(scrollSilhouette, 0.55) : 0.0;
     const scrollPresence = isInspecting
       ? 1.0
-      : THREE.MathUtils.clamp(scrollSilhouette * 0.44 + scrollCondense * 0.56, 0.0, 1.0);
+      : THREE.MathUtils.clamp(silLift * 0.58 + scrollCondense * 0.42, 0.0, 1.0);
     const revealPresence = isInspecting
       ? Math.max(0.25, THREE.MathUtils.smoothstep(xuanwuReveal, 0.0, 0.35))
-      : THREE.MathUtils.smoothstep(xuanwuReveal, 0.01, 0.55);
-    const targetStr = isInspecting
-      ? holdPhase * revealPresence
-      : holdPhase * scrollPresence * (0.45 + 0.55 * revealPresence);
+      : 1.0;
+    const targetStr = holdPhase * scrollPresence * revealPresence;
     xuanwuStrength = reducedMotion
       ? targetStr
-      : THREE.MathUtils.damp(xuanwuStrength, targetStr, isInspecting ? 3.2 : 2.2, dt);
+      : THREE.MathUtils.damp(xuanwuStrength, targetStr, isInspecting ? 3.2 : 2.6, dt);
+    xuanwuCondensedVis = xuanwuStrength * THREE.MathUtils.smoothstep(xuanwuReveal, 0.12, 0.72);
 
-    // Fire sub-harmonic breath ONCE only after Xuanwu visibly condenses (never on distant mist whisper or programmatic jump!)
-    if (!xuanwuBreathPlayed && scrollCondense >= 0.30 && (programmaticJump || xuanwuStrength >= 0.32)) {
+    // Fire sub-harmonic breath ONCE only after Xuanwu visibly condenses (never on distant mist silhouette or programmatic jump!)
+    if (!xuanwuBreathPlayed && scrollCondense >= 0.24 && (programmaticJump || xuanwuCondensedVis >= 0.32)) {
       xuanwuBreathPlayed = true;
       if (!programmaticJump) playXuanwuBreathCooled(false);
     }
-    if (xuanwuReveal >= 0.68 && xuanwuStrength >= 0.45) markUnlocked('xuanwu_summit');
+    if (xuanwuReveal >= 0.68 && xuanwuCondensedVis >= 0.45) markUnlocked('xuanwu_summit');
 
     const animT = reducedMotion ? 0.0 : t;
     if (!xuanwuMatList) xuanwuMatList = [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)];
@@ -558,7 +560,7 @@ export function buildCloudIpApparitions({
 
     const vis = xuanwuStrength > 0.006 && xuanwuReveal > 0.006;
     xuanwuMesh.visible = vis;
-    xuanwuHit.visible = vis && (isInspecting || xuanwuStrength >= 0.32);
+    xuanwuHit.visible = vis && (isInspecting || xuanwuCondensedVis >= 0.32);
   }
 
   function update({ t, dt, gateActive, camera, raycaster, mouseNdc, currentP, routeP = currentP, summitMix, dawn = null, reducedMotion = false, lowTier = false, programmaticJump = false, curFog, inspectKind = null }) {
@@ -586,7 +588,8 @@ export function buildCloudIpApparitions({
     root, masterVignette, masterHit, MASTER_POS,
     feishuGroup, feishuFlock, feishuHit, FEISHU_PERCH_POS,
     xuanwuMesh, xuanwuHit, XUANWU_POS, starPoints,
-    getXuanwuVisibility: () => xuanwuStrength,
+    getXuanwuVisibility: () => xuanwuCondensedVis,
+    getXuanwuSilhouetteStrength: () => xuanwuStrength,
     ensureAct1Loaded: () => ensureMasterLoaded(),
     triggerTaijiMasterPulse, triggerTaijiCloudPulse, triggerFeishuGlide, replayXuanwuApparition,
     getUnlockedWonders: () => Array.from(unlocked),

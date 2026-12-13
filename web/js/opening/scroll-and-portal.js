@@ -5,7 +5,7 @@ import {
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=11';
 import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=9';
-import { computeSummitCameraFov } from './summit-dawn.js?v=2';
+import { computeSummitCameraFov } from './summit-dawn.js?v=3';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
