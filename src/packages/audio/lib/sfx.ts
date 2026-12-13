@@ -172,17 +172,17 @@ export function playDaoistQing(
 }
 
 /**
- * 3. Aged Nanmu Mortise-and-Tenon Wood Foley (Twelve-Beams inspection & explode/lock).
+ * 3. Aged Nanmu Mortise-and-Tenon Wood Foley (Twelve-Beams explode/lock).
  */
 export function playWoodMortise(
   state: AudioEngineInternalState,
-  { exploded = false, gain = 0.48, pan = 0 }: WoodMortiseOptions = {},
+  { exploded = false, gain = 0.32, pan = 0 }: WoodMortiseOptions = {},
 ): void {
   playSampleOneShot(state, 'wood', {
     gain,
-    rate: exploded ? 1.08 : 0.94,
-    rateJitter: 0.035,
-    gainJitter: 0.07,
+    rate: exploded ? 1.04 : 0.94,
+    rateJitter: 0.025,
+    gainJitter: 0.06,
     pan,
     duckDb: 0,
   });

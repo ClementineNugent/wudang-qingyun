@@ -527,7 +527,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
     for (const fps of [10, 15, 20, 30, 60, 120]) {
       const { c, s } = fixture(VIEW);
       const times: number[] = [];
-      for (let i = 0; i < fps * 10; i += 1) {
+      for (let i = 0; i < fps * 10 && s.currentP < SEAL; i += 1) {
         expect(c.wheel(800, (1000 * i) / fps)).toBe(false);
         expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00586);
         const prev = s.currentP;
@@ -543,24 +543,12 @@ describe('#32 summit walk kinematics & memory selection', () => {
       expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(3.8);
       expect(times[3]!).toBeGreaterThan(5.8);
       expect(times[3]!).toBeLessThan(8.6);
-      // A single light wheel notch at SEAL must NOT jump into Epilogue
-      expect(c.wheel(18, 10500)).toBe(false);
-      expect(c.getSealPull()).toBeGreaterThan(0);
-      expect(c.getSealPull()).toBeLessThan(0.1);
-      // Deliberate sustained pull crosses resistance threshold and triggers Epilogue
-      let entered = false;
-      for (let k = 1; k <= 8; k += 1) {
-        if (c.wheel(80, 10500 + k * 45)) {
-          entered = true;
-          break;
-        }
-      }
-      expect(entered).toBe(true);
-      expect(c.getSealPull()).toBe(0);
+      // At SEAL, normal forward scrolling hands off smoothly into Epilogue with zero pull threshold
+      expect(c.wheel(18, 10500)).toBe(true);
     }
   });
 
-  it('enforces heavy pull-to-enter resistance, elastic spring-back, and pre-summit lead cap', () => {
+  it('preserves pre-summit lead cap, 0.9x Act 4 pace, and zero-threshold Epilogue handoff at SEAL', () => {
     // Pre-summit rapid scrolling stays tightly capped within currentP + 0.024
     const pre = fixture(0.2);
     for (let i = 0; i < 30; i += 1) {
@@ -575,29 +563,13 @@ describe('#32 summit walk kinematics & memory selection', () => {
     act4Approach.c.wheel(60, 0);
     expect((act4Approach.s.targetP - 0.82) / (act2.s.targetP - 0.4)).toBeCloseTo(0.9, 6);
 
-    // Arriving at SEAL locks out residual decaying trackpad inertia
-    const { c, s } = fixture(0.988);
-    c.wheel(120, 0);
-    for (let i = 1; i <= 40; i += 1) {
-      c.tick(1 / 60);
-      expect(c.wheel(90 * Math.pow(0.84, i), i * 16)).toBe(false);
-    }
-    expect(s.currentP).toBe(SEAL);
-    expect(c.getSealPull()).toBe(0);
+    // At SEAL, normal forward scroll exits immediately without any resistance threshold
+    const { c, s } = fixture(SEAL);
+    expect(c.wheel(24, 1200)).toBe(true);
+    expect(c.drive(0.002, false)).toBe(true);
 
-    // Partial deliberate pull springs smoothly back to 0 when released
-    expect(c.wheel(80, 1200)).toBe(false);
-    expect(c.wheel(80, 1250)).toBe(false);
-    expect(c.getSealPull()).toBeGreaterThan(0.25);
-    expect(c.getSealPull()).toBeLessThan(0.5);
-    for (let i = 0; i < 75; i += 1) c.tick(1 / 60);
-    expect(c.getSealPull()).toBe(0);
-
-    // Reverse scroll cancels partial pull immediately and climbs back down
-    expect(c.wheel(80, 3000)).toBe(false);
-    expect(c.getSealPull()).toBeGreaterThan(0);
-    expect(c.wheel(-120, 3060)).toBe(false);
-    expect(c.getSealPull()).toBe(0);
+    // Reverse scroll at SEAL immediately steps back below SEAL into Act 4
+    expect(c.wheel(-120, 1400)).toBe(false);
     expect(s.targetP).toBeLessThan(SEAL);
   });
 

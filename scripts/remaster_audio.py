@@ -559,68 +559,53 @@ def synth_daoist_qing_chime(dst_path):
 
 def synth_wood_mortise(dst_path):
     """
-    Physically modeled aged nanmu hardwood mortise-and-tenon foley (榫卯木构):
-    1. Dry hardwood grain friction slide (0-140ms)
-    2. Solid hollow-timber tenon seating knock ("笃") at 130ms
-    3. Crisp secondary wood-lock settle tick at 188ms
+    Subtle, restrained aged-nanmu mortise-and-tenon shift foley (全木榫卯轻移归位):
+    1. Warm low-passed silky wood-grain glide (0-240ms, zero harsh FM buzz)
+    2. Single deeply damped low-register timber seat thud at 205ms (no hollow toy-block ringing)
+    3. Gentle courtyard air decay so it sits naturally inside the serene Wudang soundscape
     """
-    dur = 0.72
+    dur = 0.68
     n = int(dur * SR)
     t = np.arange(n, dtype=np.float64) / SR
-    rng = np.random.default_rng(1200)
+    rng = np.random.default_rng(1208)
 
-    sig_l = np.zeros(n, dtype=np.float64)
-    sig_r = np.zeros(n, dtype=np.float64)
+    # 1. Warm velvety wood-on-wood slide (smooth pink-sloped low-mid friction, zero FM rasp)
+    white_l = rng.standard_normal(n)
+    white_r = rng.standard_normal(n)
+    b_lo, a_lo = signal.butter(2, [140 / (SR / 2), 620 / (SR / 2)], btype='band')
+    b_mid, a_mid = signal.butter(2, [520 / (SR / 2), 1180 / (SR / 2)], btype='band')
+    slide_env = np.sin(np.pi * np.clip(t / 0.24, 0.0, 1.0)) ** 1.6 * (t < 0.24)
+    slide_l = (signal.lfilter(b_lo, a_lo, white_l) * 0.72 + signal.lfilter(b_mid, a_mid, white_l) * 0.18) * slide_env
+    slide_r = (signal.lfilter(b_lo, a_lo, white_r) * 0.72 + signal.lfilter(b_mid, a_mid, white_r) * 0.18) * slide_env
 
-    # 1. Hardwood sliding grain scrape (0 -> 135ms)
-    slide_env = np.exp(-((t - 0.068) / 0.044) ** 2) * (t < 0.155)
-    # Granular wood-fiber modulation
-    grain = 0.65 + 0.35 * np.sin(2.0 * np.pi * 135.0 * t + 1.8 * np.sin(2.0 * np.pi * 27.0 * t))
-    noise_l = rng.standard_normal(n)
-    noise_r = rng.standard_normal(n)
-    b_s1, a_s1 = signal.butter(2, [340 / (SR / 2), 1150 / (SR / 2)], btype='band')
-    b_s2, a_s2 = signal.butter(2, [1400 / (SR / 2), 3200 / (SR / 2)], btype='band')
-    slide_l = (signal.lfilter(b_s1, a_s1, noise_l) * 0.52 + signal.lfilter(b_s2, a_s2, noise_l) * 0.24) * slide_env * grain
-    slide_r = (signal.lfilter(b_s1, a_s1, noise_r) * 0.48 + signal.lfilter(b_s2, a_s2, noise_r) * 0.26) * slide_env * grain
-    sig_l += slide_l * 0.75
-    sig_r += slide_r * 0.75
+    # 2. Single muted heavy nanmu timber settle (warm low-Q damped body resonance, no cartoon knock)
+    t0 = 0.195
+    dt = np.maximum(0.0, t - t0)
+    active = (t >= t0).astype(np.float64)
+    # Soft damped broadband wooden thud (filtered noise burst + subtle low warm cavity mode)
+    thud_env = active * (1.0 - np.exp(-dt / 0.004)) * np.exp(-dt / 0.022)
+    b_thud, a_thud = signal.butter(2, [95 / (SR / 2), 420 / (SR / 2)], btype='band')
+    thud_l = signal.lfilter(b_thud, a_thud, rng.standard_normal(n)) * thud_env * 0.95
+    thud_r = signal.lfilter(b_thud, a_thud, rng.standard_normal(n)) * thud_env * 0.95
 
-    # Helper: modal hardwood knock at offset t0
-    def add_wood_knock(t0, gain, pitch_scale=1.0, pan=0.0):
-        nonlocal sig_l, sig_r
-        dt = np.maximum(0.0, t - t0)
-        active = t >= t0
-        # Nanmu beam modal cavity frequencies (Hz, amp, tau_s — dense aged hardwood damping)
-        modes = [
-            (188.0 * pitch_scale, 0.58, 0.035),  # Warm hollow chest thud
-            (392.0 * pitch_scale, 0.52, 0.025),  # Hardwood body resonance
-            (745.0 * pitch_scale, 0.40, 0.017),  # Crisp timber "du" formant
-            (1380.0 * pitch_scale, 0.24, 0.010), # Tenon shoulder click
-            (2420.0 * pitch_scale, 0.14, 0.006), # Sharp dry wood edge
-        ]
-        k = np.zeros(n, dtype=np.float64)
-        for f, a, tau in modes:
-            k += active * a * np.sin(2.0 * np.pi * f * dt) * (1.0 - np.exp(-dt / 0.0012)) * np.exp(-dt / tau)
-        # Short woody transient impulse
-        imp_env = active * np.exp(-dt / 0.0038)
-        b_i, a_i = signal.butter(2, [400 / (SR / 2), 2600 / (SR / 2)], btype='band')
-        k += signal.lfilter(b_i, a_i, rng.standard_normal(n)) * imp_env * 0.65
-        gl = math.cos((pan + 1.0) * 0.25 * math.pi)
-        gr = math.sin((pan + 1.0) * 0.25 * math.pi)
-        sig_l += k * gain * gl * 1.414
-        sig_r += k * gain * gr * 1.414
+    # Gentle warm beam body undertone (strongly damped so it never rings like a marimba/woodblock)
+    body = active * (1.0 - np.exp(-dt / 0.003)) * (
+        0.26 * np.sin(2.0 * np.pi * 138.0 * dt) * np.exp(-dt / 0.018)
+        + 0.14 * np.sin(2.0 * np.pi * 246.0 * dt) * np.exp(-dt / 0.011)
+    )
 
-    # 2. Primary tenon lock-in knock ("笃!")
-    add_wood_knock(0.128, gain=1.0, pitch_scale=1.0, pan=-0.08)
-    # 3. Secondary interlocking beam settle ("嗒")
-    add_wood_knock(0.188, gain=0.46, pitch_scale=1.24, pan=0.14)
+    sig_l = slide_l * 0.58 + thud_l * 0.85 + body * 0.55
+    sig_r = slide_r * 0.58 + thud_r * 0.85 + body * 0.52
 
     out = np.stack([sig_l, sig_r], axis=1)
-    out = apply_light_courtyard_ir(out, SR, wet=0.09, seed=1200)
-    fo = int(0.08 * SR)
+    out = apply_light_courtyard_ir(out, SR, wet=0.14, seed=1208)
+    b_smooth, a_smooth = signal.butter(2, 1900 / (SR / 2), btype='low')
+    out[:, 0] = signal.lfilter(b_smooth, a_smooth, out[:, 0])
+    out[:, 1] = signal.lfilter(b_smooth, a_smooth, out[:, 1])
+    fo = int(0.12 * SR)
     out[-fo:] *= (0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, fo))))[:, None]
     peak = np.max(np.abs(out)) + 1e-12
-    out = soft_true_peak_limit(out * (10.0 ** (-2.0 / 20.0) / peak), ceiling_db=-2.0)
+    out = soft_true_peak_limit(out * (10.0 ** (-4.5 / 20.0) / peak), ceiling_db=-3.0)
 
     with tempfile.TemporaryDirectory() as tmp:
         w = os.path.join(tmp, 'wood.wav')

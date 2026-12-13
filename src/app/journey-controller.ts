@@ -278,7 +278,6 @@ export function createJourneyController({
   let epilogueHandoffUntil = 0;
   let inspectCloseGuardUntil = 0;
   let virtualSyncRaf = 0;
-  let lastPublishedEnterPull = -1;
   let finger: { y: number; fresh: boolean } | null = null;
   let frozen = false;
   let inspectSessionActive = false;
@@ -300,17 +299,6 @@ export function createJourneyController({
     if (epilogueTransitionTween) {
       epilogueTransitionTween.kill();
       epilogueTransitionTween = null;
-    }
-  }
-
-  function publishEnterPullCue(): void {
-    if (typeof document === 'undefined') return;
-    const enterPull =
-      state.runtime.inEpilogue || locked() || epilogueTransitionTween ? 0 : walk.getSealPull();
-    if (Math.abs(enterPull - lastPublishedEnterPull) > 0.002) {
-      lastPublishedEnterPull = enterPull;
-      document.documentElement.style.setProperty('--epilogue-pull', enterPull.toFixed(4));
-      document.body.classList.toggle('epilogue-pulling', enterPull > 0.01);
     }
   }
 
@@ -356,6 +344,10 @@ export function createJourneyController({
   function getTrackMaxScroll(): number {
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
     return trackEl ? Math.max(1, trackEl.offsetHeight - winH) : 1;
+  }
+
+  function getSealScrollY(maxS = getTrackMaxScroll()): number {
+    return Math.round(maxS * SEAL);
   }
 
   function ensureEpilogueLoaded(): void {
@@ -425,7 +417,11 @@ export function createJourneyController({
 
   function syncSummitTriggerVisibility(): void {
     if (typeof window === 'undefined') return;
-    const over = (window.scrollY || window.pageYOffset || 0) - getTrackMaxScroll();
+    const maxS = getTrackMaxScroll();
+    const sy = window.scrollY || window.pageYOffset || 0;
+    const over = sy - maxS;
+    const sealY = getSealScrollY(maxS);
+    const curtainMargin = Math.max(24, Math.round((maxS - sealY) * 0.35));
     if (
       over <= 0 &&
       state.runtime.entered &&
@@ -437,6 +433,7 @@ export function createJourneyController({
     }
     setSummitTriggerVisible(
       over <= 0 &&
+        sy <= sealY + curtainMargin &&
         state.runtime.entered &&
         state.route.currentP >= SUMMIT_FINALE_TRIGGER_P &&
         state.route.currentP < 0.992 &&
@@ -516,7 +513,6 @@ export function createJourneyController({
   }
 
   function finishInput(gallery: boolean): void {
-    publishEnterPullCue();
     if (gallery && epilogueSectionEl) {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       epilogueHandoffUntil = now + EPILOGUE_TRANSITION_ENTER_SEC * 1000 + 260;
@@ -545,7 +541,6 @@ export function createJourneyController({
   }
 
   function syncEpilogueScrollState(force = false): void {
-    publishEnterPullCue();
     if (
       typeof window === 'undefined' ||
       !state.runtime.entered ||
@@ -556,11 +551,18 @@ export function createJourneyController({
       return;
     }
     const maxS = getTrackMaxScroll();
+    const sealY = getSealScrollY(maxS);
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
 
-    // Catch native momentum before it can hide the stage or cancel a seal
-    if (!state.runtime.inEpilogue && !epilogueTransitionTween && sy > maxS * VIEW + 1) {
+    // Catch native momentum only before SEAL so #32 summit recall stays paced;
+    // once at SEAL (>= 0.99), native scrolling glides continuously into the Epilogue.
+    if (
+      !state.runtime.inEpilogue &&
+      !epilogueTransitionTween &&
+      state.route.currentP < SEAL &&
+      sy > maxS * VIEW + 1
+    ) {
       if (Math.abs(sy - lastSyncedScrollY) < 1 && over <= 0) return;
       if (!activeScrollTween && state.route.currentP < VIEW && !locked()) {
         state.route.targetP = VIEW;
@@ -570,10 +572,6 @@ export function createJourneyController({
     }
 
     if (over > 0 || Boolean(epilogueTransitionTween)) {
-      const wasInEpilogue = state.runtime.inEpilogue;
-      if (!wasInEpilogue) {
-        wudangAudio.cancelPendingCues({ stopActiveVoices: true });
-      }
       ensureEpilogueLoaded();
       const rawFrac = THREE.MathUtils.clamp(
         Math.max(0, over) / Math.max(1, window.innerHeight * 0.85),
@@ -581,37 +579,65 @@ export function createJourneyController({
         1,
       );
       const frac = rawFrac * rawFrac * (3 - 2 * rawFrac);
-      state.runtime.inEpilogue = true;
-      state.runtime.epiloguePaused = frac >= 0.96;
-      document.body.classList.add('in-epilogue');
+      const hudAlpha = THREE.MathUtils.clamp(1.0 - rawFrac / 0.35, 0, 1);
+      const enteredFull = rawFrac >= 0.35 || Boolean(epilogueTransitionTween);
+      const wasInEpilogue = state.runtime.inEpilogue;
+
+      if (typeof document !== 'undefined') {
+        document.documentElement.style.setProperty('--epilogue-hud-alpha', hudAlpha.toFixed(3));
+        document.body.classList.toggle('epilogue-fading', !enteredFull && over > 0);
+      }
+
       if (epilogueSectionEl) epilogueSectionEl.inert = false;
       clear3DHoverChrome();
       state.interaction.bgVisible = false;
       stageEl.style.opacity = (1.0 - frac).toFixed(3);
       stageEl.style.pointerEvents = 'none';
-      if (altRulerEl) altRulerEl.style.opacity = '0';
-      if (stageCaption) stageCaption.style.opacity = '0';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = '0';
       scrollCue?.classList.remove('show');
-      setSummitTriggerVisible(false);
       audioAdapter.updateEpilogueAudio(frac);
-      if (!wasInEpilogue) eventBus.emit('journey:epilogue-entered');
+
+      if (enteredFull) {
+        if (!wasInEpilogue) {
+          wudangAudio.cancelPendingCues({ stopActiveVoices: true });
+        }
+        state.runtime.inEpilogue = true;
+        state.runtime.epiloguePaused = frac >= 0.96;
+        document.body.classList.add('in-epilogue');
+        if (altRulerEl) altRulerEl.style.opacity = '0';
+        if (stageCaption) stageCaption.style.opacity = '0';
+        if (floatLabelsEl) floatLabelsEl.style.opacity = '0';
+        setSummitTriggerVisible(false);
+        if (!wasInEpilogue) eventBus.emit('journey:epilogue-entered');
+      } else {
+        if (wasInEpilogue) {
+          state.runtime.inEpilogue = false;
+          state.runtime.epiloguePaused = false;
+          document.body.classList.remove('in-epilogue');
+          syncLayerInert();
+        }
+        if (altRulerEl) altRulerEl.style.opacity = '';
+        if (stageCaption) stageCaption.style.opacity = '';
+        if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+      }
     } else if (
       state.runtime.inEpilogue ||
       state.runtime.epiloguePaused ||
       stageEl.style.opacity !== '' ||
-      document.body.classList.contains('in-epilogue')
+      document.body.classList.contains('in-epilogue') ||
+      document.body.classList.contains('epilogue-fading')
     ) {
       const wasInEpilogue = state.runtime.inEpilogue;
       state.runtime.inEpilogue = false;
       state.runtime.epiloguePaused = false;
       if (wasInEpilogue && state.route.targetP > VIEW) {
-        state.route.currentP = state.route.targetP = 0.972;
-        state.route.jumpTargetP = 0.972;
+        state.route.currentP = SEAL;
+        state.route.targetP = SEAL;
+        state.route.prevP = SEAL;
         stopSummit();
-        syncTarget();
       }
       audioAdapter.updateEpilogueAudio(0);
+      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+      document.body.classList.remove('epilogue-fading');
       document.body.classList.remove('in-epilogue');
       syncLayerInert();
       stageEl.style.opacity = '';
@@ -619,6 +645,8 @@ export function createJourneyController({
       if (altRulerEl) altRulerEl.style.opacity = '';
       if (stageCaption) stageCaption.style.opacity = '';
       if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+    } else if (state.route.currentP >= SEAL && sy > sealY) {
+      ensureEpilogueLoaded();
     }
   }
 
@@ -633,7 +661,11 @@ export function createJourneyController({
     state.runtime.inEpilogue = false;
     state.runtime.epiloguePaused = false;
     audioAdapter.updateEpilogueAudio(0);
-    if (typeof document !== 'undefined') document.body.classList.remove('in-epilogue');
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+      document.body.classList.remove('epilogue-fading');
+      document.body.classList.remove('in-epilogue');
+    }
     syncLayerInert();
     clear3DHoverChrome();
     stageEl.style.opacity = '';
@@ -682,7 +714,11 @@ export function createJourneyController({
     ) {
       state.runtime.inEpilogue = false;
       state.runtime.epiloguePaused = false;
-      if (typeof document !== 'undefined') document.body.classList.remove('in-epilogue');
+      if (typeof document !== 'undefined') {
+        document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+        document.body.classList.remove('epilogue-fading');
+        document.body.classList.remove('in-epilogue');
+      }
       syncLayerInert();
       clear3DHoverChrome();
       stageEl.style.opacity = '';
@@ -968,7 +1004,6 @@ export function createJourneyController({
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
     const thresholdY = maxS + Math.max(48, Math.round(winH * 0.14));
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    publishEnterPullCue();
     if (epilogueSectionEl) {
       const destY = Math.max(epilogueSectionEl.offsetTop, thresholdY);
       if (realEpilogue) {
@@ -1159,8 +1194,20 @@ export function createJourneyController({
         }
         if (isModalOpen()) return;
         const maxS = getTrackMaxScroll();
+        const sealY = getSealScrollY(maxS);
         const sy = window.scrollY || window.pageYOffset || 0;
         if (sy > maxS + 4) return;
+        if (!state.interaction.inspecting) {
+          // Inside the feathered mist-curtain band (sealY .. maxS): pure native scroll in both directions
+          if (sy > sealY + 2) return;
+          // At Act 4 SEAL scrolling downward: let native scroll transition gradually into Epilogue
+          if (state.route.currentP >= SEAL && e.deltaY > 0) {
+            cancelEntryGlide();
+            cancelScrollTween();
+            ensureEpilogueLoaded();
+            return;
+          }
+        }
         cancelEntryGlide();
         cancelScrollTween();
         mirrorWater.ancientMirror?.cancelDemo?.(true);
@@ -1201,6 +1248,10 @@ export function createJourneyController({
         }
         cancelEntryGlide();
         cancelScrollTween();
+        const maxS = getTrackMaxScroll();
+        const sealY = getSealScrollY(maxS);
+        const sy = window.scrollY || window.pageYOffset || 0;
+        if (sy > sealY + 2) return;
         const firstTouch = e.touches[0];
         if (firstTouch && (state.route.currentP >= 0.81 || state.route.targetP >= VIEW)) {
           finger = { y: firstTouch.clientY, fresh: true };
@@ -1216,10 +1267,15 @@ export function createJourneyController({
         if (!finger || locked() || e.touches.length !== 1 || !e.cancelable) return;
         const firstTouch = e.touches[0];
         if (!firstTouch) return;
-        e.preventDefault();
         const y = firstTouch.clientY;
         const dy = finger.y - y;
         if (Math.abs(dy) < (finger.fresh ? 5 : 1)) return;
+        if (state.route.currentP >= SEAL && dy > 0) {
+          finger = null;
+          ensureEpilogueLoaded();
+          return;
+        }
+        e.preventDefault();
         finger.y = y;
         const fresh = finger.fresh;
         finger.fresh = false;
@@ -1276,6 +1332,18 @@ export function createJourneyController({
           return;
         }
         if (!state.runtime.inEpilogue && self.progress > VIEW && state.route.currentP >= VIEW) {
+          if (state.route.currentP >= SEAL) {
+            const maxS = getTrackMaxScroll();
+            const sealY = getSealScrollY(maxS);
+            if (sy >= sealY - 2) {
+              syncEpilogueScrollState();
+              return;
+            }
+            // Native scroll momentum crossed upward past SEAL: follow smoothly back into Act 4
+            state.route.targetP = Math.max(VIEW, self.progress);
+            syncEpilogueScrollState();
+            return;
+          }
           syncTarget();
           return;
         }
@@ -1379,8 +1447,8 @@ export function createJourneyController({
     cancelEpilogueTransition();
     killPortalTween();
     if (typeof document !== 'undefined') {
-      document.documentElement.style.removeProperty('--epilogue-pull');
-      document.body.classList.remove('epilogue-pulling');
+      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+      document.body.classList.remove('epilogue-fading');
     }
     if (typeof cancelAnimationFrame === 'function' && virtualSyncRaf) {
       cancelAnimationFrame(virtualSyncRaf);

@@ -115,7 +115,7 @@ export function initWudangFigurineShop({
     if (typeof audio.isSoundOn !== 'function' || !audio.isSoundOn()) return;
     try {
       if (kind === 'wood') {
-        audio.playWoodMortise({ exploded: state.exploded, gain: 0.44, pan: 0 });
+        audio.playWoodMortise({ exploded: state.exploded, gain: 0.32, pan: 0 });
       } else if (kind === 'paper') {
         audio.playPaperFlip({ gain: 0.45 });
       } else if (kind === 'finish') {

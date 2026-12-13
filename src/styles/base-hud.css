@@ -182,6 +182,16 @@ body.in-epilogue .shichen-trigger {
   transition: none !important;
   display: none !important;
 }
+/* Scroll-coupled gradual HUD fade as Epilogue rises over the fixed 3D Golden Summit */
+body.epilogue-fading:not(.in-epilogue) .top-bar,
+body.epilogue-fading:not(.in-epilogue) .alt-ruler,
+body.epilogue-fading:not(.in-epilogue) .stage-caption,
+body.epilogue-fading:not(.in-epilogue) .float-labels,
+body.epilogue-fading:not(.in-epilogue) .shichen-trigger {
+  opacity: var(--epilogue-hud-alpha, 1) !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
 
 /* =====================================================================
    MINIMAL TOP BAR (ONLY Brand + Sound + Permanent 「路线与预约」)

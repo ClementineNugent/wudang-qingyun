@@ -543,9 +543,9 @@ export function createHudInspectAdapter({
       lookPos: new THREE.Vector3(c.x, c.y - 0.22, c.z),
     };
     beginInspect(target, TWELVE_BEAMS_INFO, 'artifact');
-    wudangAudio.playWoodMortise({
-      exploded: false,
-      gain: 0.5,
+    wudangAudio.playDaoistQing({
+      gain: 0.28,
+      rate: PENTATONIC_RATES.QING_E4,
       pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
     });
   }
@@ -851,7 +851,7 @@ export function createHudInspectAdapter({
     eventBus.emit('inspect:beams-toggled', { exploded: state.interaction.beamsExploded });
     wudangAudio.playWoodMortise({
       exploded: state.interaction.beamsExploded,
-      gain: 0.52,
+      gain: 0.34,
       pan: 0,
     });
   });
