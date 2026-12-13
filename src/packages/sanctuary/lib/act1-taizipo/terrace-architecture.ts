@@ -11,12 +11,7 @@ import {
   type CorridorWindow,
 } from '../../../topography';
 import type { SanctuaryMaterials } from '../craft/materials';
-import {
-  XUANYUE_PAIFANG_URL,
-  loadSanctuaryGlb,
-  onMingArchKitReady,
-  swapGeometrySafe,
-} from '../craft/ming-arch-kit';
+import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
 
 export interface FloatingStepEntry {
   readonly grp: THREE.Group;
@@ -674,18 +669,8 @@ export function buildTerrace12Architecture({
   instLotusBud.instanceMatrix.needsUpdate = true;
   scene.add(instMidPost, instLotusBud);
 
-  // Upgrade Act 1 colonnade dougong brackets & balustrade finials in-place via shared InstancedMesh GLB geometries
+  // Upgrade Act 1 balustrade finials in-place via shared InstancedMesh GLB geometry
   onMingArchKitReady((kit) => {
-    swapGeometrySafe(instBracketCap, kit.dougong);
-    colZList.forEach((z, idx) => {
-      colDummy.position.set(-5.96, 4.3, z);
-      colDummy.rotation.set(0, Math.PI / 2, 0);
-      colDummy.scale.set(1.06, 1.06, 1.06);
-      colDummy.updateMatrix();
-      instBracketCap.setMatrixAt(idx, colDummy.matrix);
-    });
-    instBracketCap.instanceMatrix.needsUpdate = true;
-
     swapGeometrySafe(instLotusBud, kit.lotusFinial);
     midPostZList.forEach((mz, idx) => {
       colDummy.position.set(-6.05, 1.05, mz);
@@ -695,25 +680,6 @@ export function buildTerrace12Architecture({
       instLotusBud.setMatrixAt(idx, colDummy.matrix);
     });
     instLotusBud.instanceMatrix.needsUpdate = true;
-  });
-
-  // Ming Jiajing (1552) Four-Pillar Five-Roof 「治世玄岳」 Stone Paifang at Act 0 entry (z = -5.8)
-  loadSanctuaryGlb(XUANYUE_PAIFANG_URL, (paifangModel) => {
-    paifangModel.name = 'XuanyueStonePaifang3D';
-    paifangModel.position.set(0.0, TERRACE1_Y, -5.8);
-    paifangModel.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of mats) {
-        if (m instanceof THREE.MeshStandardMaterial) {
-          m.fog = true;
-          m.envMapIntensity = obj.name === 'xuanyue_gilt_accents' ? 1.25 : 0.72;
-        }
-      }
-    });
-    scene.add(paifangModel);
   });
 
   const colBeam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 51.0), timberMat);

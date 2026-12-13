@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { createWudangGltfLoader } from './gltf-loader';
 
 export const MING_ARCH_KIT_URL = '/models/ming_arch_kit.glb';
-export const XUANYUE_PAIFANG_URL = '/models/xuanyue_paifang.glb';
-export const ACT1_VALLEY_CLIFFS_URL = '/models/act1_valley_cliffs.glb';
 
 export interface MingArchKitGeometries {
   readonly dougong: THREE.BufferGeometry;
@@ -113,23 +111,4 @@ export function swapGeometrySafe(
   if (prev instanceof THREE.BufferGeometry) {
     prev.dispose();
   }
-}
-
-/**
- * Load a standalone sculpted GLB in browser environments while staying a silent no-op
- * under headless Node/Vitest runs.
- */
-export function loadSanctuaryGlb(url: string, onLoaded: (scene: THREE.Group) => void): void {
-  if (!canLoadBrowserGlb()) return;
-  const loader = createWudangGltfLoader();
-  loader.load(
-    url,
-    (gltf) => {
-      if (gltf?.scene) onLoaded(gltf.scene);
-    },
-    undefined,
-    () => {
-      // Silent graceful degradation to procedural scene if asset fails to fetch
-    },
-  );
 }

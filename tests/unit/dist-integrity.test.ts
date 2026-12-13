@@ -54,14 +54,8 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     // Every published GLB in public/models/ must carry EXT_meshopt_compression
     const modelsDir = path.join(PUBLIC_DIR, 'models');
     const glbFiles = fs.readdirSync(modelsDir).filter((f) => f.endsWith('.glb'));
-    expect(glbFiles.length).toBeGreaterThanOrEqual(16);
-    for (const requiredGlb of [
-      'ming_arch_kit.glb',
-      'xuanyue_paifang.glb',
-      'act1_valley_cliffs.glb',
-    ]) {
-      expect(glbFiles, `missing sculpted GLB ${requiredGlb}`).toContain(requiredGlb);
-    }
+    expect(glbFiles.length).toBeGreaterThanOrEqual(14);
+    expect(glbFiles, 'missing sculpted GLB ming_arch_kit.glb').toContain('ming_arch_kit.glb');
     for (const file of glbFiles) {
       const buf = fs.readFileSync(path.join(modelsDir, file));
       const jsonLen = buf.readUInt32LE(12);
