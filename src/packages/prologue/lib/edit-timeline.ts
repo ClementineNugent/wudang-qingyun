@@ -1,6 +1,6 @@
 /**
- * Pure edit decisions for 「国风破云 × 实时 3D 飞掠五境 → 落回玄岳门」.
- * Times are 24 fps film marks; pos 0..3 retains public chapter/seek & audio contracts.
+ * Pure edit decisions for 「破卷入山 × 实时 3D 玄岳门落地」 (plus legacy 5-cut anime-cinema-3d).
+ * Times are film frame marks; pos 0..3 retains public chapter/seek & audio contracts.
  */
 
 import type {
@@ -10,8 +10,10 @@ import type {
   PrologueEdit,
   PrologueLayers,
   PrologueManifestRaw,
+  PrologueMode,
   PrologueShot,
   PrologueShotId,
+  PrologueVideoSpec,
 } from './types';
 
 export const MANIFEST_URL = '/real_v7/prologue_mix/manifest.json';
@@ -20,13 +22,16 @@ export const MAX_POS = 3.45;
 export const HEAD_FRAMES = 48;
 export const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-const EXPECTED_IDS: readonly PrologueShotId[] = [
-  'anime_peaks',
-  'anime_master',
-  'live_zixiao_3d',
-  'live_summit_3d',
-  'live_xuanyue_3d',
-];
+const EXPECTED_IDS_BY_MODE: Readonly<Record<PrologueMode, readonly PrologueShotId[]>> = {
+  'rift-film-3d': ['film_rift', 'live_xuanyue_3d'],
+  'anime-cinema-3d': [
+    'anime_peaks',
+    'anime_master',
+    'live_zixiao_3d',
+    'live_summit_3d',
+    'live_xuanyue_3d',
+  ],
+};
 
 const VALID_LIVE3D_MODES = new Set<string>(['zixiao', 'summit', 'xuanyue']);
 
@@ -50,6 +55,10 @@ function localPicture(url: unknown): url is string {
   return typeof url === 'string' && /^\/real_v7\/prologue_mix\/[a-z0-9-]+\.webp$/.test(url);
 }
 
+function localVideo(url: unknown): url is string {
+  return typeof url === 'string' && /^\/real_v7\/prologue_mix\/[a-z0-9-]+\.(?:mp4|webm)$/.test(url);
+}
+
 function isVec2(value: unknown): value is readonly [number, number] {
   return (
     Array.isArray(value) &&
@@ -64,6 +73,20 @@ function isVec2(value: unknown): value is readonly [number, number] {
 function isValidLive3dFlag(value: unknown): boolean {
   if (value === undefined || typeof value === 'boolean') return true;
   return typeof value === 'string' && VALID_LIVE3D_MODES.has(value);
+}
+
+function isValidVideoSpec(raw: unknown): raw is PrologueVideoSpec {
+  if (!isRecord(raw)) return false;
+  if (!localVideo(raw.src)) return false;
+  if (raw.webm !== undefined && !localVideo(raw.webm)) return false;
+  if (raw.poster !== undefined && !localPicture(raw.poster)) return false;
+  if (typeof raw.duration !== 'number' || !Number.isFinite(raw.duration) || raw.duration <= 0) {
+    return false;
+  }
+  if (typeof raw.aspect !== 'number' || !Number.isFinite(raw.aspect) || raw.aspect <= 0) {
+    return false;
+  }
+  return true;
 }
 
 function isValidLayers(raw: unknown): raw is PrologueLayers {
@@ -100,6 +123,7 @@ function isValidShot(
   raw: unknown,
   index: number,
   expectedId: PrologueShotId,
+  lastIndex: number,
   timelineFrames: number,
 ): raw is PrologueShot {
   if (!isRecord(raw)) return false;
@@ -107,6 +131,7 @@ function isValidShot(
     raw.id !== expectedId ||
     !localPicture(raw.src) ||
     !isValidLive3dFlag(raw.live3d) ||
+    (raw.video !== undefined && typeof raw.video !== 'boolean') ||
     typeof raw.credit !== 'string' ||
     raw.credit.length === 0 ||
     typeof raw.byline !== 'string' ||
@@ -124,7 +149,7 @@ function isValidShot(
     return false;
   }
   if (
-    index < 4 &&
+    index < lastIndex &&
     (!localPicture(raw.field) || !localPicture(raw.portrait) || !localPicture(raw.portraitField))
   ) {
     return false;
@@ -134,13 +159,16 @@ function isValidShot(
 
 /**
  * Validate and normalize an incoming prologue cinema manifest JSON payload.
+ * Supports `'rift-film-3d'` (14.8s Rift film -> live 3D Xuanyue landing) and legacy `'anime-cinema-3d'`.
  * Returns `null` if any structural, frame-continuity, or local asset invariant fails.
  */
 export function readEdit(data: unknown): PrologueEdit | null {
   if (!isRecord(data)) return null;
-  const { mode, fps, timelineFrames, chapters, shots, layers, handoffSeconds } = data;
+  const { mode, fps, timelineFrames, chapters, shots, layers, handoffSeconds, video } = data;
+  if (mode !== 'rift-film-3d' && mode !== 'anime-cinema-3d') return null;
+
+  const expectedIds = EXPECTED_IDS_BY_MODE[mode];
   if (
-    mode !== 'anime-cinema-3d' ||
     typeof fps !== 'number' ||
     !(fps > 0) ||
     typeof timelineFrames !== 'number' ||
@@ -149,7 +177,7 @@ export function readEdit(data: unknown): PrologueEdit | null {
     typeof handoffSeconds !== 'number' ||
     !(handoffSeconds > 0) ||
     !Array.isArray(shots) ||
-    shots.length !== 5 ||
+    shots.length !== expectedIds.length ||
     !Array.isArray(chapters) ||
     chapters.length !== 4 ||
     !isValidLayers(layers)
@@ -157,14 +185,18 @@ export function readEdit(data: unknown): PrologueEdit | null {
     return null;
   }
 
+  if (mode === 'rift-film-3d' && !isValidVideoSpec(video)) return null;
+  if (video !== undefined && !isValidVideoSpec(video)) return null;
+
   for (let i = 0; i < chapters.length; i++) {
     if (!isValidChapter(chapters[i], i, timelineFrames)) return null;
   }
 
-  for (let i = 0; i < EXPECTED_IDS.length; i++) {
-    const expectedId = EXPECTED_IDS[i];
+  const lastIndex = expectedIds.length - 1;
+  for (let i = 0; i < expectedIds.length; i++) {
+    const expectedId = expectedIds[i];
     const shot = shots[i];
-    if (!expectedId || !isValidShot(shot, i, expectedId, timelineFrames)) return null;
+    if (!expectedId || !isValidShot(shot, i, expectedId, lastIndex, timelineFrames)) return null;
     if (i > 0) {
       const prev = shots[i - 1];
       if (
@@ -181,7 +213,7 @@ export function readEdit(data: unknown): PrologueEdit | null {
   }
 
   const firstShot = shots[0];
-  const lastShot = shots[4];
+  const lastShot = shots[lastIndex];
   if (
     !isRecord(firstShot) ||
     !isRecord(lastShot) ||
@@ -198,7 +230,7 @@ export function readEdit(data: unknown): PrologueEdit | null {
   };
 }
 
-/** Resolve active outgoing/incoming shot indices, ink-wipe progress, and normalized shot u. */
+/** Resolve active outgoing/incoming shot indices, ink/mist wipe progress, and normalized shot u. */
 export function cutAt(
   edit: PrologueEdit,
   pos: number,
@@ -217,7 +249,7 @@ export function cutAt(
   for (let i = 0; i < edit.shots.length; i++) {
     const shot = edit.shots[i];
     if (!shot || frame < shot.startFrame) continue;
-    if (!shot.live3d && !hasPlate(i)) continue;
+    if (!shot.live3d && !shot.video && !hasPlate(i)) continue;
     const shotA = a >= 0 ? edit.shots[a] : undefined;
     if (a < 0 || !shotA || shotA.endFrame < frame) {
       a = i;
@@ -250,7 +282,7 @@ export function lens(
   vertical: boolean,
   reduced = false,
 ): CropRect {
-  if (shot.live3d) return [0, 0, 1, 1];
+  if (shot.live3d || shot.video) return [0, 0, 1, 1];
   const t = clamp01((frame - shot.startFrame) / (shot.endFrame + 1 - shot.startFrame));
   const [fx, fy] = vertical && shot.tallFocus ? shot.tallFocus : shot.focus;
   const glide = mix(easeOut(t), easeInOut(t), 0.55);
@@ -266,7 +298,7 @@ export function lens(
   return [(1 - w) * ax, (1 - h) * ay, w, h];
 }
 
-/** 2.39:1 anamorphic letterbox bar height (retracting smoothly during live 3D Xuanyue landing). */
+/** 2.35:1 anamorphic letterbox bar height (retracting smoothly during live 3D Xuanyue landing). */
 export function cinemaBarHeight(
   pos: number,
   aspect: number,

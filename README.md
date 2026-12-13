@@ -9,7 +9,7 @@
 
 ## 一、全站五幕与文化体验
 
-1. **序幕 · 一息入山（`src/packages/prologue`）**：五镜头动漫影院（2 镜头国风动漫原画 + Cut-3 紫霄崇台 / Cut-4 玄武金顶 / Cut-5 玄岳门 3 镜头实景 3D 航拍），共享主 WebGL2 上下文与单一 `AudioContext`，经「玄岳门洞水墨穿景（Aperture Crossing）」1:1 无缝落入第一幕。
+1. **序幕 · 破卷入山（`src/packages/prologue`）**：14.8 秒精剪 2.35:1「水墨太极 → 合扇破卷 → 仙鹤掠雪峰」电影序幕（H.264/VP9 双编码、移动端智能画幅保护），在云海处溶入武当晨雾并无缝衔接实时 3D 玄岳门落地（不剧透金顶），共享主 WebGL2 上下文与单一 `AudioContext` 1.5s 声景交叉淡化，1:1 落入第一幕。
 2. **第一幕 · 玄岳镜池 & 太子坡九曲红墙（`src/packages/water`, `src/packages/sanctuary`）**：四阶地单活 `Reflector` 平面镜水、第一镜池古画与武当实景光波水影（#33）、太子坡九曲黄河墙对开明窗与可 3 层错落拆解的「一柱十二梁」（`/models/twelve_beams_baked.glb`）。
 3. **第二幕 · 紫霄皇家崇台（`src/packages/sanctuary`）**：十四级太极云阶、可交互「太极拨云」山门、紫霄宫重檐歇山 3D 殿宇与三处细察热区、云龙丹陛与明代铜香炉。
 4. **第三幕 · 南岩绝壁与红白鼯鼠（`src/packages/sanctuary`）**：悬崖龙头香与双层青烟、四只红白鼯鼠九态（含隐憩）生态群落（着地四足 `/models/wudang_feishu_ground.glb` 与展翼滑翔 `/models/wudang_feishu.glb` 双模型无缝切换）、一/二/三天门二十四级穿云石阶。
@@ -35,7 +35,7 @@
 │       ├── audio/                    # [Layer 1 声景] 单 AudioContext 空间混音、五声 Foley 与山林生态
 │       ├── shichen/                  # [Layer 1/2 时辰笺] 111°E 真太阳时百刻制、命定典藏、双面画布与 mesh3d.ts
 │       ├── water/                    # [Layer 2 镜水] 4 阶地单活 Reflector、FFT 涟漪、#33 实景水影
-│       ├── prologue/                 # [Layer 2 序幕] 一息入山 5 镜头影院、Cut-3/4/5 实景 3D LiveCutPort、门洞穿景
+│       ├── prologue/                 # [Layer 2 序幕] 破卷入山 14.8s 影院、LiveCutPort 实时 3D 玄岳门落地与门洞穿景
 │       ├── sanctuary/                # [Layer 2 五幕圣境] 预烘 PBR、红墙十二梁、紫霄、南岩、金顶、recall.ts、postfx.ts
 │       └── epilogue/                 # [Layer 3 懒加载] 蓄气落印、34 景透视画廊、5 卷手札、5 件 3D 文创展馆
 ├── public/

@@ -1,8 +1,9 @@
 /**
- * Anime Cinema × Live 3D 5-Cut Single-Pass Compositor Shader.
- * Cuts 1–2: Original Chinese anime key art + 2.5D relief parallax + foreground ink pine & golden ginkgo Qi
- * Cuts 3–5: Dual-slot live real-time Three.js 3D fly-through cuts (Zixiao Hall -> Xuanwu Golden Summit -> Xuanyue Gate Landing)
- * Zero 2D photo sticker cutouts — smoothly dissolves 2.39:1 bars & cinema grade straight into live interactive 3D!
+ * Rift Film / Anime Cinema × Live 3D Single-Pass WebGL2 Compositor Shader.
+ * - `rift-film-3d`: 14.8s 2.35:1 ink-Taiji / folding-fan / paper-rift film (`THREE.VideoTexture`)
+ *   with responsive portrait ambient ink-mist framing, dissolving via luminous Act-1 dawn mist (`#ccdae4`)
+ *   straight into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 landing onto Act 0 `p=0.00`).
+ * - `anime-cinema-3d` (legacy): 2 layered anime key-art plates + 3 live 3D cuts (Zixiao / Summit / Xuanyue).
  */
 
 export const vertexShader = /* glsl */ `
@@ -22,6 +23,8 @@ export const fragmentShader = /* glsl */ `
   uniform vec4 uGesture; // centre xy, age in seconds, strength
   uniform float uTime, uAspect, uMix, uFrom, uTo, uUA, uUB, uExit, uBars;
   uniform float uHasLiveA, uHasLiveB;
+  uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue
+  uniform float uHasVideoA, uHasVideoB, uVideoAspect;
 
   float sat(float s) { return clamp(s, 0.0, 1.0); }
   float hash21(vec2 p) {
@@ -42,8 +45,8 @@ export const fragmentShader = /* glsl */ `
     vec2 d = (p - sun) * vec2(uAspect * 0.72, 1.0);
     float dist = length(d);
     float ang = atan(d.y, d.x);
-    float beams = pow(0.5 + 0.5 * sin(ang * 11.0 + uTime * 0.42 + cloud.g * 2.2), 3.0);
-    float beams2 = pow(0.5 + 0.5 * cos(ang * 17.0 - uTime * 0.28 + cloud.r * 1.8), 4.0);
+    float beams = pow(max(0.0, 0.5 + 0.5 * sin(ang * 11.0 + uTime * 0.42 + cloud.g * 2.2)), 3.0);
+    float beams2 = pow(max(0.0, 0.5 + 0.5 * cos(ang * 17.0 - uTime * 0.28 + cloud.r * 1.8)), 4.0);
     float falloff = (1.0 - smoothstep(0.05, 1.05, dist)) * smoothstep(0.0, 0.14, dist);
     return (beams * 0.65 + beams2 * 0.45) * falloff;
   }
@@ -70,8 +73,64 @@ export const fragmentShader = /* glsl */ `
     return sat(acc);
   }
 
-  // Grade a live 3D cut so it harmonizes effortlessly with the Chinese anime opening and lands 1:1 on exit
-  vec3 exposeLive3D(sampler2D liveTex, float shot, vec2 sun, vec2 p, vec3 cloud, float gradeAmt) {
+  // Sample the 2.35:1 Rift prologue film (or frame-0 poster) with portrait-safe ambient ink-mist framing
+  vec3 exposeVideo(sampler2D vidTex, vec2 p, vec3 cloud, float trail, float gradeAmt) {
+    float vAspect = max(1.0, uVideoAspect);
+    if (uAspect < 1.25) {
+      // Portrait / near-square screens: preserve ~98% of the 2.35:1 horizontal composition
+      // in a centered cinema band lifted gently above bottom subtitles, framed by silky ambient ink-mist.
+      float bandZoom = 1.02;
+      float bandH = clamp((uAspect / vAspect) * bandZoom, 0.20, 0.68);
+      float centerY = 0.44;
+      float y0 = centerY - bandH * 0.5;
+      float y1 = centerY + bandH * 0.5;
+      float inY = (p.y - y0) / max(0.001, bandH);
+      float inX = (p.x - 0.5) / bandZoom + 0.5;
+      vec2 sampleUv = clamp(vec2(inX, inY), 0.002, 0.998);
+      vec3 vidCol = texture2D(vidTex, sampleUv).rgb;
+
+      // Horizontally averaged ambient scene tint (eliminates 1D vertical edge streaks) + flowing cloud mist
+      float edgeY = inY < 0.5 ? 0.14 : 0.86;
+      vec3 avgTint = (
+        texture2D(vidTex, vec2(0.18, edgeY)).rgb +
+        texture2D(vidTex, vec2(0.38, edgeY)).rgb +
+        texture2D(vidTex, vec2(0.50, edgeY)).rgb +
+        texture2D(vidTex, vec2(0.62, edgeY)).rgb +
+        texture2D(vidTex, vec2(0.82, edgeY)).rgb
+      ) * 0.2;
+      float distFromBand = max(0.0, max(y0 - p.y, p.y - y1));
+      float glowFalloff = 1.0 - smoothstep(0.0, 0.32, distFromBand);
+      vec3 ambBase = mix(vec3(0.036, 0.068, 0.096), avgTint * 0.34, 0.48 * glowFalloff);
+      vec3 ambMist = mix(ambBase, vec3(0.10, 0.17, 0.23), smoothstep(0.22, 0.84, cloud.r) * 0.34);
+
+      float inside = smoothstep(-0.004, 0.004, inY) * (1.0 - smoothstep(0.996, 1.004, inY));
+      float rimTop = 1.0 - smoothstep(0.0, 0.0032, abs(p.y - y0));
+      float rimBot = 1.0 - smoothstep(0.0, 0.0032, abs(p.y - y1));
+      vec3 col = mix(ambMist, vidCol, inside);
+      col += vec3(0.95, 0.78, 0.48) * (rimTop + rimBot) * 0.28 * gradeAmt;
+      col += vec3(1.0, 0.84, 0.54) * trail * 0.14 * inside;
+      return col;
+    }
+
+    // Landscape / widescreen: map 2.35:1 video cleanly inside the active anamorphic cinema aperture
+    float innerH = max(0.2, 1.0 - 2.0 * uBars);
+    float innerAspect = uAspect / innerH;
+    vec2 ap = vec2(p.x, (p.y - uBars) / innerH);
+    vec2 vidUv;
+    if (innerAspect >= vAspect) {
+      float scaleY = vAspect / innerAspect;
+      vidUv = vec2(ap.x, (ap.y - 0.5) * scaleY + 0.5);
+    } else {
+      float scaleX = innerAspect / vAspect;
+      vidUv = vec2((ap.x - 0.5) * scaleX + 0.5, ap.y);
+    }
+    vec3 col = texture2D(vidTex, clamp(vidUv, 0.001, 0.999)).rgb;
+    col += vec3(1.0, 0.84, 0.54) * trail * 0.12;
+    return col;
+  }
+
+  // Grade a live 3D cut so it harmonizes effortlessly with the opening and lands 1:1 on exit
+  vec3 exposeLive3D(sampler2D liveTex, float liveMode, vec2 sun, vec2 p, vec3 cloud, float gradeAmt) {
     vec2 uv3 = vec2(p.x, 1.0 - p.y);
     vec2 rad = p - 0.5;
     float r2 = dot(rad, rad);
@@ -88,28 +147,32 @@ export const fragmentShader = /* glsl */ `
     float rays = godRays(p, sun, cloud);
     float halation = smoothstep(0.68, 1.0, lum);
 
-    if (shot < 2.5) {
-      // Cut 3 (Live 3D Zixiao Hall): morning turquoise shadow + golden eave sun shafts
+    if (liveMode < 1.5) {
+      // Live 3D Zixiao Hall: morning turquoise shadow + golden eave sun shafts
       graded += vec3(1.0, 0.78, 0.44) * rays * 0.24;
       graded += vec3(1.0, 0.74, 0.40) * halation * 0.13;
       graded += vec3(1.0, 0.86, 0.56) * animeEmbers(p, 0.90) * 0.52;
-    } else if (shot < 3.5) {
-      // Cut 4 (Live 3D Golden Hall & Xuanwu): warm sunrise climax glow + drifting golden embers!
+    } else if (liveMode < 2.5) {
+      // Live 3D Golden Hall & Xuanwu: warm sunrise climax glow + drifting golden embers
       graded = mix(graded * vec3(0.94, 0.94, 1.02), graded * vec3(1.10, 1.01, 0.88), smoothstep(0.28, 0.82, lum));
       graded += vec3(1.0, 0.74, 0.36) * rays * 0.26;
       graded += vec3(1.0, 0.80, 0.44) * halation * 0.16;
       graded += vec3(1.0, 0.86, 0.52) * animeEmbers(p, 1.45) * 0.68;
     } else {
-      // Cut 5 (Live 3D Xuanyue Landing): ultra-subtle mist glow fading cleanly to 1:1 raw live 3D!
-      graded = mix(col, graded + vec3(1.0, 0.86, 0.58) * rays * 0.10 + vec3(1.0, 0.88, 0.62) * animeEmbers(p, 0.55) * 0.25, 0.65);
+      // Live 3D Xuanyue Landing (mode 3): ultra-subtle mist glow fading cleanly to 1:1 raw live 3D!
+      graded = mix(col, graded + vec3(1.0, 0.86, 0.58) * rays * 0.10 + vec3(1.0, 0.88, 0.62) * animeEmbers(p, 0.55) * 0.22, 0.60);
     }
     return mix(col, graded, gradeAmt);
   }
 
-  vec3 expose(sampler2D photo, sampler2D field, sampler2D liveTex, float hasLive, vec4 crop,
-              float shot, float uProg, vec2 sun, vec2 p, vec3 cloud, float trail, float gradeAmt) {
-    if (shot > 1.5 && hasLive > 0.5) {
-      return exposeLive3D(liveTex, shot, sun, p, cloud, gradeAmt);
+  vec3 expose(sampler2D photo, sampler2D field, sampler2D liveTex, float hasLive, float liveMode,
+              float hasVideo, vec4 crop, float shot, float uProg, vec2 sun, vec2 p, vec3 cloud,
+              float trail, float gradeAmt) {
+    if (hasLive > 0.5) {
+      return exposeLive3D(liveTex, liveMode, sun, p, cloud, gradeAmt);
+    }
+    if (hasVideo > 0.5) {
+      return exposeVideo(photo, p, cloud, trail, gradeAmt);
     }
 
     vec2 uv = crop.xy + p * crop.zw;
@@ -127,7 +190,7 @@ export const fragmentShader = /* glsl */ `
     float rays = godRays(p, sun, cloud);
 
     if (shot < 0.5) {
-      // Cut 1: Wudang Anime Peaks + Foreground Calligraphic Ink Pine & Flying Cranes
+      // Legacy Cut 1: Wudang Anime Peaks + Foreground Calligraphic Ink Pine & Flying Cranes
       float sunDist = length((sampleUv - sun) * vec2(1.22, 1.0));
       float sunGlow = 1.0 - smoothstep(0.0, 0.64, sunDist);
       vec3 air = mix(vec3(0.54, 0.72, 0.78), vec3(1.0, 0.84, 0.58), sunGlow);
@@ -145,7 +208,7 @@ export const fragmentShader = /* glsl */ `
       vec3 pineCol = pine.rgb + vec3(0.55, 0.40, 0.20) * sunGlow * 0.35;
       col = mix(col, pineCol, pine.a * fgIn * 0.94);
     } else {
-      // Cut 2: Dynamic Anime Taiji Master + Backlit Golden Ginkgo Qi Ribbons
+      // Legacy Cut 2: Dynamic Anime Taiji Master + Backlit Golden Ginkgo Qi Ribbons
       float qiPulse = 0.55 + 0.45 * sin(uTime * 3.8 - p.x * 6.5 + cloud.r * 3.0);
       col += vec3(1.0, 0.78, 0.38) * depth.g * (0.16 * qiPulse + 0.14 * rays + 0.22 * trail);
       col += vec3(0.32, 0.82, 0.74) * depth.g * (1.0 - qiPulse) * 0.08;
@@ -166,10 +229,10 @@ export const fragmentShader = /* glsl */ `
     vec2 ratio = vec2(uAspect, 1.0);
     vec3 cloud = vapour((p - 0.5) * ratio + 0.5);
 
-    // Smoothly dissolve cinema grade, gesture wobble, vignette & grain during Cut 5 Xuanyue landing -> 1:1 live 3D!
+    // Smoothly dissolve cinema grade, gesture wobble, vignette & grain during Xuanyue landing -> 1:1 live 3D!
     float gradeAmt = 1.0 - smoothstep(0.10, 0.94, uExit);
 
-    // Interactive anime Qi / water ripple gesture
+    // Interactive Qi / water ripple gesture
     vec2 dv = (p - uGesture.xy) * ratio;
     float age = uGesture.z;
     float radius = length(dv);
@@ -180,54 +243,70 @@ export const fragmentShader = /* glsl */ `
     float wave = crest * sin(front * 124.0);
     p += dv / (0.001 + radius) * (0.0040 * wave + 0.011 * trail);
 
-    vec3 col = expose(uPhotoA, uFieldA, uLiveA, uHasLiveA, uCropA, uFrom, uUA, uSunA, p, cloud, trail, gradeAmt);
+    vec3 col = expose(
+      uPhotoA, uFieldA, uLiveA, uHasLiveA, uLiveModeA, uHasVideoA,
+      uCropA, uFrom, uUA, uSunA, p, cloud, trail, gradeAmt
+    );
 
-    // Calligraphic Ink-Splash Wipe & Golden Cloud-Descent transitions (supporting Live-3D to Live-3D!)
     if (uMix > 0.0) {
-      vec3 incoming = expose(uPhotoB, uFieldB, uLiveB, uHasLiveB, uCropB, uTo, uUB, uSunB, p, cloud, trail, gradeAmt);
+      vec3 incoming = expose(
+        uPhotoB, uFieldB, uLiveB, uHasLiveB, uLiveModeB, uHasVideoB,
+        uCropB, uTo, uUB, uSunB, p, cloud, trail, gradeAmt
+      );
       float inkNoise = (cloud.g - 0.5) * 0.56 + (cloud.r - 0.5) * 0.32 + (cloud.b - 0.5) * 0.16;
-      float fieldLine = 0.68 * (1.0 - p.x) + 0.32 * p.y; // Cut 1 -> 2 diagonal ink slash
-      float feather = 0.18;
-      if (uTo > 1.5 && uTo < 2.5) {
-        // Cut 2 (Anime Master) -> Cut 3 (Live 3D Zixiao): radial Qi burst tearing open straight into 3D!
-        fieldLine = length((p - vec2(0.64, 0.42)) * vec2(0.85, 1.05)) * 0.85;
-        feather = 0.20;
-      } else if (uTo > 2.5 && uTo < 3.5) {
-        // Cut 3 (Live 3D Zixiao) -> Cut 4 (Live 3D Xuanwu Golden Summit): upward golden sunrise surge!
-        fieldLine = 1.0 - p.y * 0.78 - abs(p.x - 0.5) * 0.28;
-        feather = 0.22;
-      } else if (uTo > 3.5) {
-        // Cut 4 (Live 3D Summit) -> Cut 5 (Live 3D Xuanyue Landing): silky cloud-plunge curtain from top down!
-        fieldLine = p.y * 0.74 + 0.12;
-        feather = 0.32;
-      }
-      float sweep = uMix * 1.38 - 0.19 - (fieldLine + inkNoise * 0.62) * 0.76;
-      float spread = smoothstep(-feather, feather, sweep);
-      float band = (1.0 - smoothstep(0.0, 0.24, abs(sweep))) * 4.0 * uMix * (1.0 - uMix);
-      float inkMask = smoothstep(0.28, 0.74, cloud.r + 0.25 * cloud.g) * band;
-      float goldRim = (1.0 - smoothstep(0.0, 0.08, abs(sweep - 0.05))) * 4.0 * uMix * (1.0 - uMix);
 
-      col = mix(col, incoming, spread);
-      if (uTo < 3.5) {
-        col = mix(col, vec3(0.04, 0.08, 0.12), inkMask * 0.66);
-        col += vec3(1.0, 0.78, 0.38) * goldRim * (uTo > 2.5 ? 0.62 : 0.42);
+      if (uHasVideoA > 0.5 && uLiveModeB > 2.5) {
+        // Silky Act-1 dawn-mist dissolve from Rift video cloud-bank push-in straight into Live 3D Xuanyue Gate!
+        float mistField = p.y * 0.52 + (1.0 - abs(p.x - 0.5) * 0.42) * 0.18;
+        float sweep = uMix * 1.48 - 0.24 - (mistField + inkNoise * 0.58) * 0.68;
+        float spread = smoothstep(-0.34, 0.34, sweep);
+        float mistBand = (1.0 - smoothstep(0.0, 0.34, abs(sweep))) * 4.0 * uMix * (1.0 - uMix);
+        col = mix(col, incoming, spread);
+        col = mix(col, vec3(0.80, 0.855, 0.894), mistBand * 0.72);
       } else {
-        // Luminous white-gold cloud plunge as camera drops from 1612m summit down to 180m Xuanyue mirror water
-        col = mix(col, vec3(0.90, 0.93, 0.95), band * 0.68);
+        float fieldLine = 0.68 * (1.0 - p.x) + 0.32 * p.y;
+        float feather = 0.18;
+        if (uLiveModeB > 0.5 && uLiveModeB < 1.5) {
+          fieldLine = length((p - vec2(0.64, 0.42)) * vec2(0.85, 1.05)) * 0.85;
+          feather = 0.20;
+        } else if (uLiveModeB > 1.5 && uLiveModeB < 2.5) {
+          fieldLine = 1.0 - p.y * 0.78 - abs(p.x - 0.5) * 0.28;
+          feather = 0.22;
+        } else if (uLiveModeB > 2.5) {
+          fieldLine = p.y * 0.74 + 0.12;
+          feather = 0.32;
+        }
+        float sweep = uMix * 1.38 - 0.19 - (fieldLine + inkNoise * 0.62) * 0.76;
+        float spread = smoothstep(-feather, feather, sweep);
+        float band = (1.0 - smoothstep(0.0, 0.24, abs(sweep))) * 4.0 * uMix * (1.0 - uMix);
+        float inkMask = smoothstep(0.28, 0.74, cloud.r + 0.25 * cloud.g) * band;
+        float goldRim = (1.0 - smoothstep(0.0, 0.08, abs(sweep - 0.05))) * 4.0 * uMix * (1.0 - uMix);
+
+        col = mix(col, incoming, spread);
+        if (uLiveModeB < 2.5) {
+          col = mix(col, vec3(0.04, 0.08, 0.12), inkMask * 0.66);
+          col += vec3(1.0, 0.78, 0.38) * goldRim * (uLiveModeB > 1.5 ? 0.62 : 0.42);
+        } else {
+          col = mix(col, vec3(0.88, 0.92, 0.95), band * 0.68);
+        }
       }
     }
 
     float sheen = max(0.0, wave) * 0.16 + trail * 0.11;
     col += vec3(1.0, 0.82, 0.46) * sheen;
-    float vignette = smoothstep(0.18, 0.64, dot(p - 0.5, p - 0.5));
-    col *= 1.0 - 0.17 * vignette * gradeAmt;
-    col += (hash21(gl_FragCoord.xy + floor(19.0 * uTime)) - 0.5) * 0.014 * gradeAmt;
 
-    // 2.39:1 Anamorphic Widescreen Cinema Letterbox Bars (smoothly retract off-screen during Xuanyue landing!)
-    if (uBars > 0.001) {
+    float videoWeight = mix(uHasVideoA, uHasVideoB, uMix);
+    float vignette = smoothstep(0.18, 0.64, dot(p - 0.5, p - 0.5));
+    col *= 1.0 - (0.17 - 0.09 * videoWeight) * vignette * gradeAmt;
+    col += (hash21(gl_FragCoord.xy + floor(19.0 * uTime)) - 0.5) * (0.014 * (1.0 - 0.65 * videoWeight)) * gradeAmt;
+
+    // 2.35:1 Anamorphic Widescreen Cinema Letterbox Bars (landscape only when portrait cinema band handles video)
+    float portraitVideoSuppress = (uAspect < 1.25 && videoWeight > 0.05) ? (1.0 - videoWeight) : 1.0;
+    float effBars = uBars * portraitVideoSuppress;
+    if (effBars > 0.001) {
       float edgeDist = min(vScreen.y, 1.0 - vScreen.y);
-      float barMask = 1.0 - smoothstep(uBars - 0.002, uBars + 0.002, edgeDist);
-      float glint = (1.0 - smoothstep(0.0, 0.003, abs(edgeDist - uBars))) * 0.26 * gradeAmt;
+      float barMask = 1.0 - smoothstep(effBars - 0.002, effBars + 0.002, edgeDist);
+      float glint = (1.0 - smoothstep(0.0, 0.003, abs(edgeDist - effBars))) * 0.26 * gradeAmt;
       col = mix(col, vec3(0.02, 0.03, 0.045), barMask);
       col += vec3(0.95, 0.78, 0.48) * glint;
     }

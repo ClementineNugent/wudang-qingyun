@@ -1,8 +1,8 @@
 /**
- * Shared WebGL2 Anime Cinema × Dual-Slot Live 3D Stage.
- * Cuts 1–2: Layered Chinese anime key art + alpha foreground ink pine & golden petals
- * Cuts 3–5: Real-time Three.js 3D cuts (Zixiao Hall -> Xuanwu Golden Summit -> Xuanyue Landing)
- * Zero 2D photo sticker cutout — hands off live 3D frame 1:1 to Act 0 (p=0.00)!
+ * Shared WebGL2 Rift Film / Anime Cinema × Dual-Slot Live 3D Stage.
+ * - `rift-film-3d`: 14.8s Rift cinema film (`THREE.VideoTexture`, portrait-safe framing) ->
+ *   dawn-mist dissolve directly into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 landing onto Act 0 `p=0.00`).
+ * - `anime-cinema-3d` (legacy): 2 layered anime key-art plates + 3 live 3D cuts.
  */
 
 import * as THREE from 'three';
@@ -16,11 +16,13 @@ import type {
   PlateCell,
   PrologueEdit,
 } from './types';
+import type { VideoFilmController } from './video-film';
 
 export interface FilmStageOptions {
   readonly renderer: THREE.WebGLRenderer | null;
   readonly media: PlateStore;
   readonly cinema3D?: Cinema3DCutRenderer | null;
+  readonly videoFilm?: VideoFilmController | null;
   readonly reduced: boolean;
   readonly software: boolean;
   readonly gateLayer: HTMLElement;
@@ -39,37 +41,42 @@ export interface FilmStage {
 
 interface FilmStageUniforms {
   [uniform: string]: THREE.IUniform<unknown>;
-  uPhotoA: THREE.IUniform<THREE.Texture>;
-  uPhotoB: THREE.IUniform<THREE.Texture>;
-  uFieldA: THREE.IUniform<THREE.Texture>;
-  uFieldB: THREE.IUniform<THREE.Texture>;
-  uLiveA: THREE.IUniform<THREE.Texture>;
-  uLiveB: THREE.IUniform<THREE.Texture>;
-  uFlow: THREE.IUniform<THREE.Texture>;
-  uFgPine: THREE.IUniform<THREE.Texture>;
-  uFgPetals: THREE.IUniform<THREE.Texture>;
-  uCropA: THREE.IUniform<THREE.Vector4>;
-  uCropB: THREE.IUniform<THREE.Vector4>;
-  uTime: THREE.IUniform<number>;
-  uAspect: THREE.IUniform<number>;
-  uMix: THREE.IUniform<number>;
-  uFrom: THREE.IUniform<number>;
-  uTo: THREE.IUniform<number>;
-  uUA: THREE.IUniform<number>;
-  uUB: THREE.IUniform<number>;
-  uExit: THREE.IUniform<number>;
-  uBars: THREE.IUniform<number>;
-  uHasLiveA: THREE.IUniform<number>;
-  uHasLiveB: THREE.IUniform<number>;
-  uCamera: THREE.IUniform<THREE.Vector2>;
-  uSunA: THREE.IUniform<THREE.Vector2>;
-  uSunB: THREE.IUniform<THREE.Vector2>;
-  uGesture: THREE.IUniform<THREE.Vector4>;
+  readonly uPhotoA: THREE.IUniform<THREE.Texture>;
+  readonly uPhotoB: THREE.IUniform<THREE.Texture>;
+  readonly uFieldA: THREE.IUniform<THREE.Texture>;
+  readonly uFieldB: THREE.IUniform<THREE.Texture>;
+  readonly uLiveA: THREE.IUniform<THREE.Texture>;
+  readonly uLiveB: THREE.IUniform<THREE.Texture>;
+  readonly uFlow: THREE.IUniform<THREE.Texture>;
+  readonly uFgPine: THREE.IUniform<THREE.Texture>;
+  readonly uFgPetals: THREE.IUniform<THREE.Texture>;
+  readonly uCropA: THREE.IUniform<THREE.Vector4>;
+  readonly uCropB: THREE.IUniform<THREE.Vector4>;
+  readonly uTime: THREE.IUniform<number>;
+  readonly uAspect: THREE.IUniform<number>;
+  readonly uMix: THREE.IUniform<number>;
+  readonly uFrom: THREE.IUniform<number>;
+  readonly uTo: THREE.IUniform<number>;
+  readonly uUA: THREE.IUniform<number>;
+  readonly uUB: THREE.IUniform<number>;
+  readonly uExit: THREE.IUniform<number>;
+  readonly uBars: THREE.IUniform<number>;
+  readonly uHasLiveA: THREE.IUniform<number>;
+  readonly uHasLiveB: THREE.IUniform<number>;
+  readonly uLiveModeA: THREE.IUniform<number>;
+  readonly uLiveModeB: THREE.IUniform<number>;
+  readonly uHasVideoA: THREE.IUniform<number>;
+  readonly uHasVideoB: THREE.IUniform<number>;
+  readonly uVideoAspect: THREE.IUniform<number>;
+  readonly uCamera: THREE.IUniform<THREE.Vector2>;
+  readonly uSunA: THREE.IUniform<THREE.Vector2>;
+  readonly uSunB: THREE.IUniform<THREE.Vector2>;
+  readonly uGesture: THREE.IUniform<THREE.Vector4>;
 }
 
 interface FilmStageGpu {
   readonly scene: THREE.Scene;
-  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  readonly mesh: THREE.Mesh;
   readonly material: THREE.ShaderMaterial;
   readonly uniforms: FilmStageUniforms;
   readonly neutral: THREE.DataTexture;
@@ -78,45 +85,55 @@ interface FilmStageGpu {
 }
 
 function resolveLiveCutMode(
-  live3d: CinemaLiveCutMode | boolean | undefined,
+  flag: CinemaLiveCutMode | boolean | undefined,
 ): CinemaLiveCutMode | null {
-  if (live3d === 'zixiao' || live3d === 'summit' || live3d === 'xuanyue') return live3d;
-  if (live3d === true) return 'zixiao';
+  if (flag === 'zixiao' || flag === 'summit' || flag === 'xuanyue') return flag;
+  if (flag === true) return 'zixiao';
   return null;
+}
+
+function liveCutModeCode(mode: CinemaLiveCutMode | null): number {
+  if (mode === 'zixiao') return 1;
+  if (mode === 'summit') return 2;
+  if (mode === 'xuanyue') return 3;
+  return 0;
 }
 
 export function createFilmStage({
   renderer,
   media,
   cinema3D = null,
+  videoFilm = null,
   reduced,
   software,
   gateLayer,
   onLoss,
 }: FilmStageOptions): FilmStage {
-  const base = gateLayer.querySelector<HTMLElement>('.gate-peaks');
+  const base = gateLayer.querySelector<HTMLElement>('.gate-print');
+  const poster = base?.querySelector<HTMLElement>('img') ?? null;
+  const arch = gateLayer.querySelector<HTMLElement>('.gate-arch-wrap');
   const birds = gateLayer.querySelector<HTMLElement>('.gate-geese');
   const mist = gateLayer.querySelector<HTMLElement>('.portal-flash-veil');
-  const arch = gateLayer.querySelector<HTMLElement>('.gate-arch-wrap');
-  const poster = gateLayer.querySelector<HTMLElement>('.gate-print');
   const canvas = renderer?.domElement ?? null;
   const savedDpr = renderer?.getPixelRatio() ?? 1;
-  const textures = new Map<HTMLImageElement, THREE.Texture>();
 
-  let gpu: FilmStageGpu | null = null;
+  const textures = new Map<HTMLImageElement, THREE.Texture>();
+  const pointer = new THREE.Vector2();
+  const pulse = new THREE.Vector4(0.5, 0.5, 9, 0);
+
+  let videoTexture: THREE.VideoTexture | null = null;
+  let useGL = Boolean(renderer && !reduced);
   let lost = false;
-  let useGL = Boolean(renderer) && !reduced;
-  let currentPrint: HTMLImageElement | null = null;
   let fallback = false;
+  let ratio = 16 / 9;
+  let maxPixels = software ? 420000 : 1280000;
   let slowFrames = 0;
-  let maxPixels = software ? 630000 : 2810000;
-  let ratio = 1;
-  let lastBird = '';
   let cx = 0;
   let cy = 0;
-
-  const pointer = new THREE.Vector2();
-  const pulse = new THREE.Vector4(0.5, 0.72, 3, 0);
+  let lastBird = '';
+  let currentPrint: HTMLImageElement | null = null;
+  let mountedVideoEl: HTMLVideoElement | null = null;
+  let gpu: FilmStageGpu | null = null;
 
   function resize(): void {
     const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -165,6 +182,11 @@ export function createFilmStage({
       uBars: { value: 0 },
       uHasLiveA: { value: 0 },
       uHasLiveB: { value: 0 },
+      uLiveModeA: { value: 0 },
+      uLiveModeB: { value: 0 },
+      uHasVideoA: { value: 0 },
+      uHasVideoB: { value: 0 },
+      uVideoAspect: { value: videoFilm?.getAspect() ?? 2.352941 },
       uCamera: { value: new THREE.Vector2() },
       uSunA: { value: new THREE.Vector2(0.82, 0.22) },
       uSunB: { value: new THREE.Vector2(0.67, 0.37) },
@@ -172,7 +194,7 @@ export function createFilmStage({
     };
 
     const material = new THREE.ShaderMaterial({
-      name: 'WudangAnimeCinema3DPrint',
+      name: 'WudangRiftCinema3DPrint',
       uniforms,
       vertexShader,
       fragmentShader,
@@ -221,6 +243,23 @@ export function createFilmStage({
     return tx;
   }
 
+  function ensureVideoTexture(): THREE.VideoTexture | null {
+    if (!videoFilm || !videoFilm.isReady()) return null;
+    const el = videoFilm.getVideoElement();
+    if (!el || el.readyState < 2 || el.videoWidth <= 0) return null;
+    if (!videoTexture) {
+      const tx = new THREE.VideoTexture(el);
+      tx.flipY = false;
+      tx.minFilter = THREE.LinearFilter;
+      tx.magFilter = THREE.LinearFilter;
+      tx.generateMipmaps = false;
+      tx.colorSpace = THREE.NoColorSpace;
+      videoTexture = tx;
+    }
+    videoTexture.needsUpdate = true;
+    return videoTexture;
+  }
+
   function bindShot(
     activeGpu: FilmStageGpu,
     suffix: 'A' | 'B',
@@ -239,6 +278,8 @@ export function createFilmStage({
     const sunUniform = suffix === 'A' ? u.uSunA : u.uSunB;
     const liveUniform = suffix === 'A' ? u.uLiveA : u.uLiveB;
     const hasLiveUniform = suffix === 'A' ? u.uHasLiveA : u.uHasLiveB;
+    const liveModeUniform = suffix === 'A' ? u.uLiveModeA : u.uLiveModeB;
+    const hasVideoUniform = suffix === 'A' ? u.uHasVideoA : u.uHasVideoB;
     const photoUniform = suffix === 'A' ? u.uPhotoA : u.uPhotoB;
     const fieldUniform = suffix === 'A' ? u.uFieldA : u.uFieldB;
     const cropUniform = suffix === 'A' ? u.uCropA : u.uCropB;
@@ -247,12 +288,14 @@ export function createFilmStage({
 
     const liveMode = resolveLiveCutMode(shot?.live3d);
     if (liveMode && cinema3D) {
-      // For Cut 5 (Xuanyue Landing), glide continuously across both tail frames and crossing 0..1 -> 1:1 p=0.00!
+      // For Xuanyue Landing, glide continuously across both tail frames and crossing 0..1 -> 1:1 p=0.00!
       const liveU = liveMode === 'xuanyue' ? Math.min(1, shotU * 0.42 + crossing * 0.58) : shotU;
       const liveTex = cinema3D.renderCut({ slot, mode: liveMode, u: liveU, t: time, dt });
       if (liveTex) {
         liveUniform.value = liveTex;
         hasLiveUniform.value = 1.0;
+        liveModeUniform.value = liveCutModeCode(liveMode);
+        hasVideoUniform.value = 0.0;
         photoUniform.value = activeGpu.neutral;
         fieldUniform.value = activeGpu.neutral;
         cropUniform.value.set(0, 0, 1, 1);
@@ -262,6 +305,32 @@ export function createFilmStage({
 
     liveUniform.value = activeGpu.neutral;
     hasLiveUniform.value = 0.0;
+    liveModeUniform.value = 0.0;
+
+    if (shot?.video) {
+      const vidTex = ensureVideoTexture();
+      if (vidTex) {
+        hasVideoUniform.value = 1.0;
+        u.uVideoAspect.value = videoFilm?.getAspect() ?? edit.video?.aspect ?? 2.352941;
+        photoUniform.value = vidTex;
+        fieldUniform.value = activeGpu.neutral;
+        cropUniform.value.set(0, 0, 1, 1);
+        return idx;
+      }
+      // Graceful poster-frame fallback while video buffers or if media decode is unavailable
+      const posterCell = media.get(idx);
+      if (posterCell?.img) {
+        hasVideoUniform.value = 1.0;
+        u.uVideoAspect.value =
+          posterCell.img.naturalWidth / Math.max(1, posterCell.img.naturalHeight);
+        photoUniform.value = texture(activeGpu, posterCell.img);
+        fieldUniform.value = activeGpu.neutral;
+        cropUniform.value.set(0, 0, 1, 1);
+        return idx;
+      }
+    }
+
+    hasVideoUniform.value = 0.0;
     const fallbackIdx = shot?.live3d ? 0 : idx;
     const cell = media.get(fallbackIdx);
     const fallbackShot = fallbackIdx >= 0 ? edit.shots[fallbackIdx] : undefined;
@@ -294,6 +363,8 @@ export function createFilmStage({
     } else {
       u.uLiveB.value = activeGpu.neutral;
       u.uHasLiveB.value = 0.0;
+      u.uLiveModeB.value = 0.0;
+      u.uHasVideoB.value = 0.0;
     }
 
     u.uFrom.value = fromId;
@@ -328,16 +399,45 @@ export function createFilmStage({
     } finally {
       debug.onShaderError = previous;
     }
-    if (failed) throw new Error('Anime cinema 3D shader unavailable');
+    if (failed) throw new Error('Prologue cinema 3D shader unavailable');
   }
 
   function print(cut: CutState, crossing: number): void {
     const edit = media.getEdit();
     if (!edit) return;
-    const idxA = cut.a >= 2 ? 0 : cut.a;
-    const idxB = cut.b >= 2 ? 0 : cut.b;
+    const shotA = cut.a >= 0 ? edit.shots[cut.a] : undefined;
+
+    // 2D fallback with native <video> when WebGL is unavailable and video is ready (non-reduced)
+    const videoEl =
+      !reduced && shotA?.video && videoFilm?.isReady() ? videoFilm.getVideoElement() : null;
+    if (base && videoEl) {
+      if (mountedVideoEl !== videoEl) {
+        for (const el of base.querySelectorAll('.gate-still')) el.remove();
+        videoEl.className = 'gate-video';
+        base.append(videoEl);
+        mountedVideoEl = videoEl;
+        currentPrint = null;
+      }
+      const videoFadeOut = cut.b >= 0 ? 1 - cut.blend : 1;
+      videoEl.style.opacity = String(videoFadeOut);
+      if (arch) arch.style.opacity = '0';
+      if (mist) {
+        mist.style.opacity = reduced ? '0' : String(Math.sin(Math.PI * crossing) * 0.72);
+      }
+      gateLayer.style.opacity = String(1 - ramp(0.06, 0.96, crossing));
+      return;
+    }
+
+    if (mountedVideoEl) {
+      mountedVideoEl.remove();
+      mountedVideoEl = null;
+    }
+
+    const idxA = shotA?.live3d ? 0 : cut.a;
+    const shotB = cut.b >= 0 ? edit.shots[cut.b] : undefined;
+    const idxB = shotB?.live3d ? 0 : cut.b;
     const a = media.get(idxA);
-    const b = idxB >= 0 ? media.get(idxB) : null;
+    const b = idxB >= 0 && idxB !== idxA ? media.get(idxB) : null;
 
     const positionPlate = (pic: PlateCell | null, index: number, alpha: number): void => {
       const shot = index >= 0 ? edit.shots[index] : undefined;
@@ -383,14 +483,18 @@ export function createFilmStage({
   }
 
   function contactPrint(): void {
-    gateLayer.classList.remove('has-film');
+    gateLayer.classList.remove('has-film', 'has-video');
     fallback = true;
     useGL = false;
   }
 
   function render(cut: CutState, pos: number, time: number, dt: number, crossing = 0): void {
+    const edit = media.getEdit();
+    const isVideoMode = edit?.mode === 'rift-film-3d';
+    gateLayer.classList.toggle('has-video', isVideoMode);
+
     if (birds) {
-      const bird = (1 - ramp(0.28, 0.56, pos)).toFixed(3);
+      const bird = isVideoMode ? '0' : (1 - ramp(0.28, 0.56, pos)).toFixed(3);
       if (bird !== lastBird) {
         birds.style.opacity = bird;
         lastBird = bird;
@@ -447,7 +551,7 @@ export function createFilmStage({
       canvas.removeEventListener('webglcontextlost', contextLost);
     }
     gateLayer.hidden = true;
-    gateLayer.classList.remove('projecting', 'has-film');
+    gateLayer.classList.remove('projecting', 'has-film', 'has-video');
     gateLayer.style.opacity = '';
     if (birds) birds.style.opacity = '';
     if (mist) mist.style.opacity = '0';
@@ -455,11 +559,17 @@ export function createFilmStage({
       arch.replaceChildren();
       arch.style.opacity = '';
     }
+    if (mountedVideoEl) {
+      mountedVideoEl.remove();
+      mountedVideoEl = null;
+    }
     if (base) {
-      for (const el of base.querySelectorAll('.gate-still')) {
+      for (const el of base.querySelectorAll('.gate-still, .gate-video')) {
         el.remove();
       }
     }
+    videoTexture?.dispose();
+    videoTexture = null;
     for (const tx of textures.values()) tx.dispose();
     textures.clear();
     gpu?.neutral.dispose();

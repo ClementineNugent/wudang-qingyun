@@ -115,43 +115,50 @@ describe('@wudang/prologue public contract', () => {
       });
     });
 
-    it('parses the 5-cut (2 anime + 3 live-3D) public/real_v7/prologue_mix/manifest.json cleanly', () => {
+    it('parses the rift-film-3d (14.8s Rift film -> live 3D Xuanyue landing) manifest cleanly', () => {
       const raw = loadRealManifestJson();
       const edit = readEdit(raw);
       expect(edit).not.toBeNull();
       if (!edit) return;
 
-      expect(edit.mode).toBe('anime-cinema-3d');
-      expect(edit.fps).toBe(24);
-      expect(edit.timelineFrames).toBe(480);
-      expect(edit.duration).toBe(20);
-      expect(edit.handoffSeconds).toBe(2.1);
+      expect(edit.mode).toBe('rift-film-3d');
+      expect(edit.fps).toBe(25);
+      expect(edit.timelineFrames).toBe(400);
+      expect(edit.duration).toBe(16);
+      expect(edit.handoffSeconds).toBe(2);
+      expect(edit.video).toEqual({
+        src: '/real_v7/prologue_mix/prologue-rift.mp4',
+        webm: '/real_v7/prologue_mix/prologue-rift.webm',
+        poster: '/real_v7/prologue_mix/rift-poster.webp',
+        duration: 14.8,
+        aspect: 2.352941,
+      });
       expect(edit.chapters).toHaveLength(4);
-      expect(edit.chapters.map((c) => c.id)).toEqual(['peaks', 'master', 'zixiao', 'summit']);
-      expect(edit.shots).toHaveLength(5);
-      expect(edit.shots.map((s) => s.id)).toEqual([
-        'anime_peaks',
-        'anime_master',
-        'live_zixiao_3d',
-        'live_summit_3d',
-        'live_xuanyue_3d',
-      ]);
-      expect(edit.shots[2]?.live3d).toBe('zixiao');
-      expect(edit.shots[3]?.live3d).toBe('summit');
-      expect(edit.shots[4]?.live3d).toBe('xuanyue');
-      expect(edit.shots[4]?.place).toBe('实时 3D · 180 m 玄岳第一山门');
-      expect(edit.shots[4]?.verse).toBe('归落玄岳叠水天镜，一念入山问道。');
+      expect(edit.chapters.map((c) => c.id)).toEqual(['scroll', 'fan', 'rift', 'gate']);
+      expect(edit.shots).toHaveLength(2);
+      expect(edit.shots.map((s) => s.id)).toEqual(['film_rift', 'live_xuanyue_3d']);
+      expect(edit.shots[0]?.video).toBe(true);
+      expect(edit.shots[1]?.live3d).toBe('xuanyue');
+      expect(edit.shots[1]?.place).toBe('实时 3D · 180 m 玄岳第一山门');
+      expect(edit.shots[1]?.verse).toBe('云散归落玄岳门，一念踏水入武当。');
       expect(edit.layers.breath.src).toBe('/real_v7/prologue_mix/breath.webp');
       expect(edit.layers.fgPine.src).toBe('/real_v7/prologue_mix/anime-fg-pine.webp');
       expect(edit.layers.fgPetals.src).toBe('/real_v7/prologue_mix/anime-fg-petals.webp');
       expect('gate' in edit.layers).toBe(false);
     });
 
-    it('rejects malformed manifests, non-local asset URLs, and invalid live3d modes', () => {
+    it('rejects malformed manifests, non-local video/asset URLs, and invalid live3d modes', () => {
       const raw = loadRealManifestJson() as Record<string, unknown>;
       expect(readEdit(null)).toBeNull();
       expect(readEdit({ ...raw, mode: 'other' })).toBeNull();
       expect(readEdit({ ...raw, chapters: [] })).toBeNull();
+      expect(readEdit({ ...raw, video: undefined })).toBeNull();
+
+      const badVideo = {
+        ...(raw.video as Record<string, unknown>),
+        src: 'https://evil.example/rift.mp4',
+      };
+      expect(readEdit({ ...raw, video: badVideo })).toBeNull();
 
       const badLayers = {
         ...(raw.layers as Record<string, unknown>),
@@ -160,7 +167,7 @@ describe('@wudang/prologue public contract', () => {
       expect(readEdit({ ...raw, layers: badLayers })).toBeNull();
 
       const shots = [...(raw.shots as Array<Record<string, unknown>>)];
-      shots[2] = { ...shots[2], live3d: 'invalid_mode' };
+      shots[1] = { ...shots[1], live3d: 'invalid_mode' };
       expect(readEdit({ ...raw, shots })).toBeNull();
     });
   });
@@ -168,74 +175,64 @@ describe('@wudang/prologue public contract', () => {
   describe('cutAt, lens, and cinemaBarHeight', () => {
     const edit = readEdit(loadRealManifestJson()) as PrologueEdit;
 
-    it('resolves cuts across all 5 shots including live-3D-to-live-3D transitions, reduced motion, and fallbacks', () => {
-      // Shot 0: anime_peaks
+    it('resolves cuts across Rift film, dawn-mist overlap, live 3D Xuanyue landing, and reduced motion', () => {
+      // Chapter 0 (scroll): film_rift
       const s0 = cutAt(edit, 0.0);
       expect(s0).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 0 });
 
-      // Cut 0 -> 1 overlap at pos = 0.8 (frame = 128, overlap 114..134)
-      const s01 = cutAt(edit, 0.8);
-      expect(s01.a).toBe(0);
-      expect(s01.b).toBe(1);
-      expect(s01.primary).toBe(1);
-      expect(s01.blend).toBeCloseTo(14 / 21, 5);
+      // Chapter 2 (rift): film_rift stays active even if static image plates report unloaded
+      const s2 = cutAt(edit, 1.8, () => false);
+      expect(s2).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 2 });
+
+      // Chapter 3 cranes before overlap (frame = 320 -> pos = 2.4)
+      const sCranes = cutAt(edit, 2.4, () => false);
+      expect(sCranes).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 3 });
+
+      // Dawn-mist dissolve overlap (frame = 352, overlap 335..369 -> 35 frames)
+      const overlapPos = (352 / 400) * 3;
+      const sOverlap = cutAt(edit, overlapPos, () => false);
+      expect(sOverlap.a).toBe(0);
+      expect(sOverlap.b).toBe(1);
+      expect(sOverlap.blend).toBeCloseTo(17 / 35, 5);
+      expect(sOverlap.primary).toBe(0);
+
+      // Past midpoint (frame = 356) primary hands over to live_xuanyue_3d
+      const sOverlapPast = cutAt(edit, (356 / 400) * 3, () => false);
+      expect(sOverlapPast.a).toBe(0);
+      expect(sOverlapPast.b).toBe(1);
+      expect(sOverlapPast.primary).toBe(1);
 
       // Reduced motion snaps transition blend to 0 or 1
-      const s01Reduced = cutAt(edit, 0.8, () => true, true);
-      expect(s01Reduced.blend).toBe(1);
-      expect(s01Reduced.primary).toBe(1);
+      const sOverlapReduced = cutAt(edit, (356 / 400) * 3, () => true, true);
+      expect(sOverlapReduced.blend).toBe(1);
+      expect(sOverlapReduced.primary).toBe(1);
 
-      // Fallback when Shot 1 plate isn't loaded yet: holds Shot 0 cleanly
-      const s01Unloaded = cutAt(edit, 0.8, (idx) => idx !== 1);
-      expect(s01Unloaded).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0 });
-
-      // Shots 2, 3, 4 (all live3d) stay active even if all 2D plates report unloaded
-      const s2LiveOnly = cutAt(edit, 1.6, () => false);
-      expect(s2LiveOnly).toMatchObject({ a: 2, b: -1, primary: 2, blend: 0, chapter: 2 });
-
-      // Cut 2 -> 3 live-3D-to-live-3D overlap (frame = 334, overlap 324..344)
-      const s23 = cutAt(edit, (334 / 480) * 3, () => false);
-      expect(s23.a).toBe(2);
-      expect(s23.b).toBe(3);
-      expect(s23.blend).toBeCloseTo(10 / 21, 5);
-
-      // Shot 3: live_summit_3d
-      const s3 = cutAt(edit, 2.4, () => false);
-      expect(s3).toMatchObject({ a: 3, b: -1, primary: 3, blend: 0, chapter: 3 });
-
-      // Cut 3 -> 4 live-3D-to-live-3D overlap (frame = 446, overlap 438..454)
-      const s34 = cutAt(edit, (446 / 480) * 3, () => false);
-      expect(s34.a).toBe(3);
-      expect(s34.b).toBe(4);
-      expect(s34.blend).toBeCloseTo(8 / 17, 5);
-
-      // Shot 4: live_xuanyue_3d at DISSOLVE_START
-      const s4 = cutAt(edit, DISSOLVE_START, () => false);
-      expect(s4).toMatchObject({ a: 4, b: -1, primary: 4, blend: 0, chapter: 3 });
+      // Shot 1: live_xuanyue_3d pure landing at DISSOLVE_START
+      const sEnd = cutAt(edit, DISSOLVE_START, () => false);
+      expect(sEnd).toMatchObject({ a: 1, b: -1, primary: 1, blend: 0, chapter: 3 });
     });
 
-    it('computes speed-ramped lens crops across landscape, portrait, all 3 live3d shots, and reduced motion', () => {
-      for (const liveIdx of [2, 3, 4]) {
-        expect(lens(edit.shots[liveIdx]!, 280, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
-      }
+    it('returns full-frame crop for video and live3d shots and computes speed-ramped crops for still plates', () => {
+      expect(lens(edit.shots[0]!, 100, 16 / 9, 2.35, false)).toEqual([0, 0, 1, 1]);
+      expect(lens(edit.shots[1]!, 380, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
 
-      const peaksShot = edit.shots[0]!;
-      const startCrop = lens(peaksShot, 0, 16 / 9, 16 / 9, false, false);
-      const endCrop = lens(peaksShot, 134, 16 / 9, 16 / 9, false, false);
+      const stillShot = {
+        ...edit.shots[0]!,
+        id: 'anime_peaks' as const,
+        video: false,
+        zoom: [1.03, 1.3] as const,
+      };
+      const startCrop = lens(stillShot, 0, 16 / 9, 16 / 9, false, false);
+      const endCrop = lens(stillShot, 369, 16 / 9, 16 / 9, false, false);
       expect(startCrop[2]).toBeCloseTo(1 / 1.03, 4);
       expect(endCrop[2]).toBeCloseTo(1 / 1.3, 4);
       expect(endCrop[2]).toBeLessThan(startCrop[2]);
 
-      const verticalCrop = lens(peaksShot, 67, 9 / 16, 9 / 16, true, false);
-      expect(verticalCrop.every(Number.isFinite)).toBe(true);
-      expect(verticalCrop[2]).toBeGreaterThan(0);
-      expect(verticalCrop[3]).toBeGreaterThan(0);
-
-      const reducedCrop = lens(peaksShot, 100, 16 / 9, 16 / 9, false, true);
+      const reducedCrop = lens(stillShot, 100, 16 / 9, 16 / 9, false, true);
       expect(reducedCrop[2]).toBeCloseTo(1 / 1.03, 5);
     });
 
-    it('computes 2.39:1 cinema letterbox height entering on Shot 1 and retracting across 0.15..0.92 on crossing', () => {
+    it('computes 2.35:1 cinema letterbox height entering smoothly and retracting across 0.15..0.92 on crossing', () => {
       expect(cinemaBarHeight(0, 16 / 9, 0, false)).toBe(0);
       const fullBar = cinemaBarHeight(1.0, 16 / 9, 0, false);
       expect(fullBar).toBeGreaterThan(0.055);
@@ -282,8 +279,8 @@ describe('@wudang/prologue public contract', () => {
       const afterPreload = director.getState();
       expect(afterPreload.headReady).toBe(true);
       expect(afterPreload.loadedFrames).toBe(HEAD_FRAMES);
-      expect(afterPreload.totalShots).toBe(5);
-      expect(afterPreload.loadedShots).toBe(3); // Shots 2, 3, 4 live3d are immediately available
+      expect(afterPreload.totalShots).toBe(2);
+      expect(afterPreload.loadedShots).toBe(2); // film_rift video + live_xuanyue_3d immediately available
 
       director.setSound(true);
       expect(director.getState().soundOn).toBe(true);
@@ -296,7 +293,6 @@ describe('@wudang/prologue public contract', () => {
       // Calling play() without DOM gateLayer exits gracefully via finish()
       await director.play({ withSound: true });
       expect(calls).toContain('unlockFromGesture');
-      expect(calls).toContain('startPrologue:true');
       expect(onReveal3D).toHaveBeenCalledTimes(1);
       expect(onComplete).toHaveBeenCalledTimes(1);
       expect(director.getState().active).toBe(false);
@@ -307,13 +303,12 @@ describe('@wudang/prologue public contract', () => {
       expect(afterDispose.headReady).toBe(false);
       expect(afterDispose.loadedFrames).toBe(0);
       expect(afterDispose.bitmapCacheSize).toBe(0);
-      expect(afterDispose.totalShots).toBe(5);
+      expect(afterDispose.totalShots).toBe(2);
     });
   });
 
   describe('createCinema3DCutRenderer & LiveCutPort', () => {
     it('samples all 3 live-3D camera curves (zixiao, summit, xuanyue) with exact Act 0 p=0.00 landing', () => {
-      // Cut 3: zixiao (default mode)
       const zStart = sampleCinema3DCutCurve(0);
       const zMid = sampleCinema3DCutCurve(0.5, 'zixiao');
       const zEnd = sampleCinema3DCutCurve(1, 'zixiao');
@@ -324,7 +319,7 @@ describe('@wudang/prologue public contract', () => {
       expect(zStart.fov).toBeCloseTo(56, 5);
       expect(zStart.look).toEqual([0.65, 7.9, -95.12]);
 
-      expect(zMid.pos[1]).toBeLessThan((4.95 + 9.85) / 2); // sin(pi/2)*0.45 crane dip
+      expect(zMid.pos[1]).toBeLessThan((4.95 + 9.85) / 2);
       expect(zMid.fov).toBeCloseTo(50, 5);
 
       expect(zEnd.pos[0]).toBeCloseTo(3.8, 5);
@@ -334,7 +329,6 @@ describe('@wudang/prologue public contract', () => {
       expect(zEnd.look).toEqual([-0.55, 10.9, -95.12]);
       expect(zEnd.sunElev).toBeGreaterThan(zStart.sunElev);
 
-      // Cut 4: summit (1612m Golden Hall + Xuanwu orbit)
       const sStart = sampleCinema3DCutCurve(0, 'summit');
       const sEnd = sampleCinema3DCutCurve(1, 'summit');
       expect(sStart.pos).toEqual([-5.2, 18.8, -196.5]);
@@ -346,7 +340,7 @@ describe('@wudang/prologue public contract', () => {
       expect(sEnd.look).toEqual([-0.4, 23.2, -239.0]);
       expect(sEnd.fov).toBeCloseTo(45, 5);
 
-      // Cut 5: xuanyue (1:1 landing onto Act 0 p=0.00!)
+      // Xuanyue 1:1 landing onto Act 0 p=0.00!
       const xStart = sampleCinema3DCutCurve(0, 'xuanyue');
       const xEnd = sampleCinema3DCutCurve(1, 'xuanyue');
       expect(xStart.pos).toEqual([0.0, 2.42, 11.4]);
@@ -357,7 +351,6 @@ describe('@wudang/prologue public contract', () => {
       expect(xEnd.look).toEqual([0.0, 1.72, -26.0]);
       expect(xEnd.fov).toBeCloseTo(44.5, 5);
 
-      // Clamps out-of-range u across modes
       expect(sampleCinema3DCutCurve(-0.5, 'zixiao')).toEqual(zStart);
       expect(sampleCinema3DCutCurve(1.8, 'zixiao')).toEqual(zEnd);
       expect(sampleCinema3DCutCurve(2.0, 'xuanyue')).toEqual(xEnd);
@@ -413,9 +406,8 @@ describe('@wudang/prologue public contract', () => {
       cutRenderer.warm();
       expect(ensureReady).toHaveBeenCalledTimes(1);
 
-      // Dual-slot live-3D-to-live-3D render (Cut 3 in slot 0, Cut 4 in slot 1)
       const texA = cutRenderer.renderCut({ slot: 0, mode: 'zixiao', u: 0.9, t: 10.2, dt: 0.016 });
-      const texB = cutRenderer.renderCut({ slot: 1, mode: 'summit', u: 0.1, t: 10.2, dt: 0.016 });
+      const texB = cutRenderer.renderCut({ slot: 1, mode: 'xuanyue', u: 0.1, t: 10.2, dt: 0.016 });
       expect(texA).not.toBeNull();
       expect(texB).not.toBeNull();
       expect(texA).not.toBe(texB);
@@ -428,12 +420,11 @@ describe('@wudang/prologue public contract', () => {
       );
       expect(prepareFrame).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ mode: 'summit', u: 0.1 }),
+        expect.objectContaining({ mode: 'xuanyue', u: 0.1 }),
       );
       expect(restoreFrame).toHaveBeenNthCalledWith(1, 'zixiao');
-      expect(restoreFrame).toHaveBeenNthCalledWith(2, 'summit');
+      expect(restoreFrame).toHaveBeenNthCalledWith(2, 'xuanyue');
 
-      // Camera and renderer state fully restored
       expect(camera.position.toArray()).toEqual([1, 2, 3]);
       expect(camera.quaternion.x).toBeCloseTo(savedQuat.x, 6);
       expect(camera.quaternion.y).toBeCloseTo(savedQuat.y, 6);
@@ -444,7 +435,6 @@ describe('@wudang/prologue public contract', () => {
       expect(activeTarget).toBe(prevTarget);
       expect(scissorTest).toBe(true);
 
-      // Even if render throws on Cut 5, finally still restores camera, renderer, and calls restoreFrame('xuanyue')
       (mockRenderer.render as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
         throw new Error('render fault');
       });
@@ -463,7 +453,6 @@ describe('@wudang/prologue public contract', () => {
       cutRenderer.dispose();
       cutRenderer.dispose();
 
-      // Software WebGL disables 4x MSAA to prevent SwiftShader stalls
       renderedTargets.length = 0;
       const softCutRenderer = createCinema3DCutRenderer({
         renderer: mockRenderer,

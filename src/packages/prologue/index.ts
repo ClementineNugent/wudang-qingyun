@@ -43,8 +43,10 @@ export type {
   PrologueLayerRef,
   PrologueLayers,
   PrologueManifestRaw,
+  PrologueMode,
   ProloguePlayOptions,
   PrologueShot,
   PrologueShotId,
+  PrologueVideoSpec,
   Vec2Tuple,
 } from './lib/types';
