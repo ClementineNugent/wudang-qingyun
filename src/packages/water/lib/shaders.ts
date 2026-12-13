@@ -1,0 +1,543 @@
+import * as THREE from 'three';
+import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP } from './ancient-water-mirror';
+import type { MirrorWaterUniforms } from './types';
+
+export interface MirrorWaterShaderConfig {
+  readonly name: string;
+  readonly uniforms: MirrorWaterUniforms & Record<string, THREE.IUniform<unknown>>;
+  readonly vertexShader: string;
+  readonly fragmentShader: string;
+}
+
+export interface MirrorWaterShaderOptions {
+  readonly yPos: number;
+  readonly fogAct1: THREE.Color;
+  readonly isMobile: boolean;
+  readonly prefersReduced: boolean;
+  readonly hasSummitAbyss: boolean;
+  readonly enableAncientMap: boolean;
+  readonly ripples: THREE.Vector4[];
+  readonly revealWaves: THREE.Vector4[] | null;
+}
+
+/**
+ * Build the Reflector shader definition for a Sky-Mirror Terrace pool.
+ * Supports optional Terrace 1 Ancient Water Mirror (#33) and Terrace 4 Star-Abyss (#32).
+ */
+export function buildMirrorWaterShaderConfig({
+  yPos,
+  fogAct1,
+  isMobile,
+  prefersReduced,
+  hasSummitAbyss,
+  enableAncientMap,
+  ripples,
+  revealWaves,
+}: MirrorWaterShaderOptions): MirrorWaterShaderConfig {
+  const ancientUniformDecl = enableAncientMap
+    ? /* glsl */ `
+      uniform sampler2D uAncientMap;
+      uniform float uAncientReady;
+      uniform float uAncientReduced;
+      uniform vec4 uAncientCrop;
+      uniform vec4 uRevealWaves[6];
+      uniform float uLastRevealTime;
+  `
+    : '';
+
+  const ancientFragmentBlock = enableAncientMap
+    ? /* glsl */ `
+        // Terrace 1 Real Wudang Reflection Portal (Issue #33): true optical reflection-ray swap into real Wudang Mountain inside ripples (0 cost when idle!)
+        float realPortalGlow = 0.0;
+        if (uAncientReady > 0.5 && t >= uLastRevealTime && (t - uLastRevealTime) < 6.85) {
+          float revealAmt = 0.0;
+          for (int j = 0; j < 6; j++) {
+            vec4 rv = uRevealWaves[j];
+            float rAge = t - rv.z;
+            float isClick = smoothstep(0.84, 0.90, rv.w);
+            float dur = mix(4.80, 6.80, isClick);
+            float holdEnd = mix(2.25, 3.60, isClick);
+            if (rAge > 0.05 && rAge < dur && rv.w > 0.005) {
+              vec2 dVec = p - rv.xy;
+              float rd = length(vec2(dVec.x, dVec.y * 0.72));
+              float rise = smoothstep(0.05, 0.42, rAge);
+              float fall = 1.0 - smoothstep(holdEnd, dur - 0.02, rAge);
+              float timeEnv = rise * fall;
+              float localMask = 0.0;
+              if (uAncientReduced > 0.5) {
+                localMask = (1.0 - smoothstep(1.00, 3.80, rd)) * timeEnv * rv.w;
+              } else {
+                float crestR = rAge * 3.45;
+                float wB = max(0.14, crestR - 0.08);
+                float wA = max(0.0, wB - 0.68);
+                float wakeOuter = 1.0 - smoothstep(wA, wB, rd);
+                float maxPatchR = mix(3.75, 4.55, smoothstep(0.80, 0.92, rv.w));
+                float rInner = maxPatchR * 0.42;
+                float softEdge = 1.0 - smoothstep(rInner, maxPatchR, rd + n1.x * 0.28);
+                localMask = wakeOuter * softEdge * timeEnv * rv.w;
+                float dRim = (rd - wB) / 0.24;
+                float rimBand = exp(-(dRim * dRim)) * softEdge * (1.0 - smoothstep(0.55, 1.85, rAge)) * rv.w;
+                realPortalGlow = max(realPortalGlow, rimBand);
+              }
+              revealAmt = max(revealAmt, localMask);
+            }
+          }
+          // True optical reflection ray R = reflect(-V, N_up): zero grazing floor stretch, stays locked to virtual horizon anywhere on Terrace 1!
+          vec3 incRay = normalize(vWorldPos - cameraPosition);
+          vec3 reflRay = vec3(incRay.x, abs(incRay.y), incRay.z);
+          float azim = atan(reflRay.x, max(-reflRay.z, 0.001));
+          float elev = atan(reflRay.y, max(length(reflRay.xz), 0.001));
+          vec2 localUv = vec2(
+            clamp(0.50 + azim / 0.68, 0.01, 0.99),
+            clamp((elev - 0.048) / 0.235, 0.01, 0.99)
+          );
+          vec2 mapBaseUv = uAncientCrop.xy + localUv * uAncientCrop.zw;
+          vec2 mapDx = dFdx(mapBaseUv);
+          vec2 mapDy = dFdy(mapBaseUv);
+          // Same wave & ripple normal refraction as the live 3D mirror reflection!
+          vec2 waveWarp = distort * mix(vec2(1.08, 1.65), vec2(0.28, 0.36), uAncientReduced) * uAncientCrop.zw;
+          if (revealAmt > 0.004) {
+            vec2 cMin = uAncientCrop.xy + uAncientCrop.zw * 0.004;
+            vec2 cMax = uAncientCrop.xy + uAncientCrop.zw * 0.996;
+            vec2 mUv = mapBaseUv + waveWarp;
+            vec2 blurStep = vec2(0.0014, 0.0024) * uAncientCrop.zw;
+            vec3 r0 = texture2DGradEXT(uAncientMap, clamp(mUv, cMin, cMax), mapDx, mapDy).rgb;
+            vec3 r1 = texture2DGradEXT(uAncientMap, clamp(mUv + blurStep, cMin, cMax), mapDx, mapDy).rgb;
+            vec3 r2 = texture2DGradEXT(uAncientMap, clamp(mUv - blurStep, cMin, cMax), mapDx, mapDy).rgb;
+            vec3 realRefl = (r0 * 0.58 + r1 * 0.21 + r2 * 0.21) * vec3(1.02, 1.03, 1.06) * 1.14;
+            realRefl = mix(realRefl, sqrt(max(realRefl, vec3(0.0))) * 0.86, 0.16);
+            // Blend directly into optical refl BEFORE Fresnel & water tint -> crystal-clear real Wudang mirrored in water!
+            refl = mix(refl, realRefl, clamp(revealAmt, 0.0, 0.92));
+          }
+        }
+  `
+    : '';
+
+  const baseUniforms: MirrorWaterUniforms = {
+    color: { value: null },
+    tDiffuse: { value: null },
+    textureMatrix: { value: null },
+    uNormalMap: { value: null },
+    uTime: { value: 0 },
+    uMotion: { value: prefersReduced ? 0.0 : 1.0 },
+    uRipples: { value: ripples },
+    uCursorWorld: { value: new THREE.Vector3(999, yPos, 999) },
+    uFogColor: { value: fogAct1.clone() },
+    uFogDensity: { value: 0.0108 },
+    uWaterTint: { value: new THREE.Color(0x5c798c) },
+    uMorningMix: { value: 0.0 },
+    uVogelTaps: { value: isMobile ? 5.0 : 8.0 },
+    uLastRippleTime: { value: -99.0 },
+  };
+
+  const uniforms: MirrorWaterUniforms & Record<string, THREE.IUniform<unknown>> = enableAncientMap
+    ? {
+        ...baseUniforms,
+        uAncientMap: { value: null },
+        uAncientReady: { value: 0.0 },
+        uAncientReduced: { value: prefersReduced ? 1.0 : 0.0 },
+        uAncientCrop: {
+          value: new THREE.Vector4(
+            RAW_PAINTING_CROP.uMin,
+            RAW_PAINTING_CROP.vMin,
+            RAW_PAINTING_CROP.uSpan,
+            RAW_PAINTING_CROP.vSpan,
+          ),
+        },
+        uRevealWaves: {
+          value:
+            revealWaves ??
+            Array.from({ length: ANCIENT_REVEAL_SLOTS }, () => new THREE.Vector4(0, 0, -99, 0)),
+        },
+        uLastRevealTime: { value: -99.0 },
+      }
+    : { ...baseUniforms };
+
+  return {
+    name: enableAncientMap ? 'V7SteppedMirrorWaterAncient' : 'V7SteppedMirrorWater',
+    uniforms,
+    vertexShader: /* glsl */ `
+      uniform mat4 textureMatrix;
+      varying vec4 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vUv = textureMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 color;
+      uniform sampler2D tDiffuse;
+      uniform sampler2D uNormalMap;
+      uniform float uTime;
+      uniform float uMotion;
+      uniform vec4 uRipples[12];
+      uniform vec3 uCursorWorld;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform vec3 uWaterTint;
+      uniform float uMorningMix;
+      uniform float uVogelTaps;
+      uniform float uLastRippleTime;
+      ${
+        hasSummitAbyss
+          ? `
+      uniform sampler2D uInk;
+      // phase (-1 off), width, layer (-1 ripple only, 1 joint), detail (-1 still, 1 squirrel)
+      uniform vec4 uMemory;
+      uniform vec2 uLanding;
+      `
+          : ''
+      }
+      ${ancientUniformDecl}
+      varying vec4 vUv;
+      varying vec3 vWorldPos;
+
+      vec2 vogelDir(int k) {
+        if (k == 0) return vec2(0.70711, 0.00000);
+        if (k == 1) return vec2(-0.90309, 0.82730);
+        if (k == 2) return vec2(0.13823, -1.57508);
+        if (k == 3) return vec2(1.13829, 1.48469);
+        if (k == 4) return vec2(-2.08889, -0.36950);
+        if (k == 5) return vec2(1.97878, -1.25874);
+        if (k == 6) return vec2(-0.66186, 2.46210);
+        return vec2(-1.26225, -2.43038);
+      }
+
+      void main() {
+        float t = uTime;
+        vec2 p = vWorldPos.xz;
+        float camDist = length(cameraPosition - vWorldPos);
+        float detailFade = 1.0 - smoothstep(5.0, 28.0, camDist);
+
+        // Dual-scroll periodic FFT water normal map (freezes ambient drift under prefers-reduced-motion while keeping click ripples/reveals live!)
+        float wt = t * uMotion;
+        vec2 n1 = texture2D(uNormalMap, p * 0.14 + vec2(wt * 0.011, wt * 0.016)).rg * 2.0 - 1.0;
+        vec2 n2 = texture2D(uNormalMap, p * 0.25 - vec2(wt * 0.009, wt * 0.013)).rg * 2.0 - 1.0;
+        vec2 nMix = n1 * 0.65 + n2 * (0.35 * detailFade);
+        vec2 distort = nMix * 0.0085;
+
+        // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
+        float glint = 0.0;
+        float inkTrough = 0.0;
+        if (t >= uLastRippleTime && t - uLastRippleTime < 3.7) {
+          for (int i = 0; i < 12; i++) {
+            vec4 rp = uRipples[i];
+            float age = t - rp.z;
+            if (age > 0.0 && age < 3.6 && rp.w > 0.01) {
+              vec2 dv = p - rp.xy;
+              float d = length(dv);
+              float rad = age * 2.75;
+              float dr = (d - rad) * 1.85;
+              float env = exp(-(dr * dr));
+              float fade = exp(-age * 0.78) * rp.w;
+              float waveSin = sin((d - rad) * 13.5);
+              distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
+              float drg = (d - rad) * 2.8;
+              glint += exp(-(drg * drg)) * fade * 0.24;
+              float drt = (d - (rad - 0.18)) * 3.2;
+              inkTrough += exp(-(drt * drt)) * fade * 0.14;
+            }
+          }
+        }
+        distort = clamp(distort, vec2(-0.055), vec2(0.055));
+        glint = clamp(glint, 0.0, 0.48);
+
+        // Adaptive Golden-Angle Vogel Disk softened reflection (precomputed LUT — zero per-pixel cos/sin/sqrt!)
+        vec4 baseUv = vUv;
+        float wSafe = max(baseUv.w, 0.001);
+        baseUv.xy += distort * wSafe;
+        vec3 refl = vec3(0.0);
+        float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
+        float tapCount = clamp(uVogelTaps, 4.0, 8.0);
+        float tapScale = blurR * inversesqrt(tapCount);
+        for (int k = 0; k < 8; k++) {
+          if (float(k) >= tapCount) break;
+          vec4 suv = baseUv;
+          suv.xy += vogelDir(k) * tapScale;
+          vec3 tap = texture2DProj(tDiffuse, suv).rgb;
+          // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning Vogel taps into black blobs!
+          if (!(tap.r >= 0.0 && tap.r < 32.0 && tap.g >= 0.0 && tap.g < 32.0 && tap.b >= 0.0 && tap.b < 32.0)) {
+            tap = uWaterTint;
+          }
+          refl += tap;
+        }
+        refl /= tapCount;
+
+        ${ancientFragmentBlock}
+        // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndv = clamp(V.y, 0.0, 1.0);
+        float oneMinus = max(1.0 - ndv, 0.0001);
+        float fres = oneMinus * oneMinus * oneMinus;
+        vec3 waterCol = mix(uWaterTint, refl * color * 0.99, 0.71 + 0.22 * fres);
+        // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
+        float cd = length(p - uCursorWorld.xz);
+        float csMask = exp(-(cd * cd) * 0.95) * detailFade;
+        float csLine = smoothstep(0.18, 0.45, length(n1 - n2));
+        waterCol = mix(waterCol, waterCol * vec3(0.76, 0.84, 0.90), clamp(inkTrough, 0.0, 0.32));
+        waterCol += vec3(1.0, 0.91, 0.66) * (glint * 0.95 + csMask * csLine * 0.16);
+        ${enableAncientMap ? 'waterCol += vec3(0.78, 0.90, 0.96) * realPortalGlow * 0.12;' : ''}
+
+        ${
+          hasSummitAbyss
+            ? `
+        if (uMemory.x >= 0.0) {
+          vec2 local = p - uLanding;
+          float phase = uMemory.x;
+          float sweepR = uMemory.y;
+          float abyssEnv = uMemory.z;
+          float mot = uMemory.w;
+          float dist = length(local);
+          float poolR = length(p - vec2(0.0, -206.2));
+          float poolMask = 1.0 - smoothstep(18.5, 22.0, poolR);
+          float insideWave = 1.0 - smoothstep(sweepR - 1.6, sweepR + 0.6, dist);
+
+          // Expanding frost-cyan & subtle antique-gold double shockwave sweeping all 44m to the stone rim
+          float edgeD = dist - sweepR;
+          float mainRing = exp(-pow(edgeD / 0.55, 2.0));
+          float echoRing = exp(-pow((edgeD + 1.9) / 0.75, 2.0)) * 0.42;
+          float centerFlash = exp(-dist * dist * 0.32) * (1.0 - smoothstep(0.0, 0.72, phase));
+          float waveFade = (1.0 - smoothstep(0.55, 1.85, phase)) * poolMask;
+          vec3 frostCol = vec3(0.76, 0.94, 1.0);
+          vec3 paleGold = vec3(0.95, 0.85, 0.60);
+          waterCol += mix(frostCol, paleGold, 0.34 + 0.35 * centerFlash) * (mainRing * 0.85 + echoRing + centerFlash * 1.15) * waveFade;
+
+          // Full-44m View-Ray Parallax Underwater Star-Abyss (depth 1.6m & 4.0m beneath real reflection!)
+          if (abyssEnv > 0.005 && insideWave > 0.005) {
+            float abyssMask = insideWave * abyssEnv * poolMask;
+            float rt = t * mot;
+            vec2 viewPar = -V.xz / max(V.y, 0.28);
+
+            // Layer 1 (depth 1.8m): Full-pool rotating celestial astrolabe & Song mountain ridges from uInk
+            vec2 p1 = (p - vec2(0.0, -206.2)) + viewPar * 1.85 + distort * 1.6;
+            float ang = rt * 0.028;
+            float ca = cos(ang), sa = sin(ang);
+            vec2 rotP1 = vec2(ca * p1.x - sa * p1.y, sa * p1.x + ca * p1.y);
+            vec2 astUv = rotP1 / 42.0 + 0.5;
+            vec4 astTex = (astUv.x > 0.01 && astUv.x < 0.99 && astUv.y > 0.01 && astUv.y < 0.99)
+              ? texture2D(uInk, astUv) : vec4(0.0);
+
+            // Layer 2 (depth 4.2m): Razor-crisp Makoto Shinkai pinprick starlight across all 44m
+            vec2 starCell = (p + viewPar * 4.2 + distort * 0.7) * 0.66;
+            vec2 sid = floor(starCell);
+            vec2 sf = fract(starCell) - 0.5;
+            float sh = fract(sin(dot(sid, vec2(127.1, 311.7))) * 43758.5453);
+            vec2 sOff = vec2(fract(sh * 17.3) - 0.5, fract(sh * 31.7) - 0.5) * 0.62;
+            vec2 sDelta = sf - sOff;
+            float sd = length(sDelta);
+            float starOn = step(0.74, sh);
+            float twinkle = 0.55 + 0.45 * sin(rt * (2.6 + sh * 3.4) + sh * 42.0);
+            float nearCalm = smoothstep(3.0, 8.5, camDist);
+            float glintCross = exp(-abs(sDelta.x) * 42.0) * exp(-abs(sDelta.y) * 14.0) + exp(-abs(sDelta.y) * 42.0) * exp(-abs(sDelta.x) * 14.0);
+            float starPt = (exp(-sd * sd * 560.0) + glintCross * 0.28) * starOn * twinkle * (0.35 + 0.65 * nearCalm);
+
+            // Surface frost-cyan caustic web brightening near the expanding wave crest
+            float caustic = smoothstep(0.22, 0.56, length(n1 - n2)) * (0.28 + 0.72 * mainRing);
+
+            // Deep celadon-indigo star-abyss fusion preserving live Golden Hall & Dual Water-Veil reflections
+            vec3 abyssBase = mix(vec3(0.06, 0.16, 0.24), vec3(0.14, 0.30, 0.40), smoothstep(0.0, 18.0, dist));
+            waterCol = mix(waterCol, abyssBase + waterCol * 0.58, abyssMask * 0.42);
+            waterCol += mix(frostCol, paleGold, astTex.r * 0.45) * astTex.a * abyssMask * 0.74;
+            waterCol += mix(frostCol, paleGold, step(0.88, sh)) * starPt * abyssMask * 1.25;
+            waterCol += frostCol * caustic * abyssMask * 0.28;
+          }
+        }
+        `
+            : ''
+        }
+        // Exponential Song-painting morning mist fog
+        float fd = uFogDensity * camDist;
+        float fogF = 1.0 - exp(-(fd * fd));
+        vec3 finalCol = mix(waterCol, uFogColor, clamp(fogF, 0.0, 1.0));
+        gl_FragColor = vec4(finalCol, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  };
+}
+
+export const WATER_CLICK_RING_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vW;
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vW = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+export const WATER_CLICK_RING_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uTaiji;
+  uniform float uAge;
+  uniform float uTime;
+  uniform float uAlphaScale;
+  uniform vec4 uPoolBounds;
+  uniform vec3 uPoolCircle;
+  varying vec2 vUv;
+  varying vec3 vW;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+
+  void main() {
+    if (uAge >= 1.0 || uAge < 0.0) discard;
+    // Strictly clip water-click ripple inside active terrace mirror pool (NEVER slices into walls/steps/plinths!)
+    float poolMask = 1.0;
+    if (uPoolCircle.z > 0.5) {
+      float drC = length(vW.xz - uPoolCircle.xy);
+      poolMask = 1.0 - smoothstep(uPoolCircle.z - 0.55, uPoolCircle.z - 0.05, drC);
+    } else {
+      float mx0 = smoothstep(uPoolBounds.x, uPoolBounds.x + 0.35, vW.x);
+      float mx1 = 1.0 - smoothstep(uPoolBounds.y - 0.35, uPoolBounds.y, vW.x);
+      float mz0 = smoothstep(uPoolBounds.z, uPoolBounds.z + 0.35, vW.z);
+      float mz1 = 1.0 - smoothstep(uPoolBounds.w - 0.35, uPoolBounds.w, vW.z);
+      poolMask = mx0 * mx1 * mz0 * mz1;
+    }
+    if (poolMask < 0.01) discard;
+    vec2 c = vUv - 0.5;
+    float r = length(c) * 2.0;
+    if (r > 1.0) discard;
+    float ang = r > 1e-4 ? atan(c.y, c.x) : 0.0;
+
+    float ease = 1.0 - pow(max(1.0 - uAge, 0.0001), 2.35);
+    float lifeFade = (1.0 - smoothstep(0.45, 1.0, uAge)) * smoothstep(0.0, 0.03, uAge);
+    float nBreak = 0.74 + 0.26 * vnoise(vec2(ang * 4.0 + uTime * 0.4, r * 10.0));
+
+    // 1. Fleeting whisper-light Taiji-Bagua watermark (brief poetic glimpse, never loud!)
+    float sealScale = mix(0.24, 0.52, ease);
+    float rot = uAge * 1.1;
+    mat2 R = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
+    vec2 suv = (R * c) / max(sealScale, 0.001) + 0.5;
+    float sealIn = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
+    float sealA = texture2D(uTaiji, clamp(suv, 0.0, 1.0)).a * sealIn * (1.0 - smoothstep(0.10, 0.48, uAge)) * smoothstep(0.0, 0.03, uAge);
+
+    // 2. Three ultra-refined Song-ivory & pine-ink hairline ripple rings
+    float r1 = 0.06 + ease * 0.88;
+    float r2 = 0.02 + max(0.0, ease - 0.11) * 0.78;
+    float r3 = 0.00 + max(0.0, ease - 0.22) * 0.68;
+
+    float dr1 = (r - r1) / 0.017;
+    float dr1i = (r - (r1 - 0.025)) / 0.020;
+    float dr2 = (r - r2) / 0.015;
+    float dr2i = (r - (r2 - 0.022)) / 0.018;
+    float dr3 = (r - r3) / 0.013;
+    float ring1Hi  = exp(-(dr1 * dr1)) * 0.78;
+    float ring1Ink = exp(-(dr1i * dr1i)) * 0.52;
+    float ring2Hi  = exp(-(dr2 * dr2)) * 0.56 * step(0.09, ease);
+    float ring2Ink = exp(-(dr2i * dr2i)) * 0.36 * step(0.09, ease);
+    float ring3Hi  = exp(-(dr3 * dr3)) * 0.34 * step(0.20, ease);
+
+    float coreDrop = exp(-r * r * 52.0) * (1.0 - smoothstep(0.0, 0.24, uAge)) * 0.55;
+
+    float hiAmt  = (ring1Hi + ring2Hi + ring3Hi) * nBreak * lifeFade + sealA * 0.42 + coreDrop;
+    float inkAmt = (ring1Ink + ring2Ink) * nBreak * lifeFade + sealA * 0.26;
+    float edgeGuard = 1.0 - smoothstep(0.84, 1.0, r);
+    float totalA = clamp((hiAmt + inkAmt) * edgeGuard * poolMask * 0.64, 0.0, 0.48) * uAlphaScale;
+    if (totalA < 0.004) discard;
+
+    // Restrained Song-painting palette: pale champagne-ivory water glint + muted celadon-ink trough
+    vec3 hiCol  = vec3(0.92, 0.87, 0.74);
+    vec3 inkCol = vec3(0.06, 0.14, 0.21);
+    vec3 col = mix(inkCol, hiCol, clamp(hiAmt / max(hiAmt + inkAmt, 0.001), 0.0, 1.0));
+    gl_FragColor = vec4(col, totalA);
+  }
+`;
+
+export const WATER_SPIRE_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+export const WATER_SPIRE_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uAge;
+  uniform float uTime;
+  varying vec2 vUv;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+
+  void main() {
+    if (uAge >= 0.45 || uAge < 0.0) discard;
+    float u = uAge / 0.45;
+    float x = (vUv.x - 0.5) * 2.0;
+    float y = vUv.y;
+    float oneMinusU = max(1.0 - u, 0.0);
+    float ease = 1.0 - oneMinusU * oneMinusU;
+    float life = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.32, 1.0, u));
+
+    // Tiny sculpted water-drop crown & delicate mist puff right at waterline
+    float ax = (abs(x) - (0.12 + ease * 0.36)) / 0.12;
+    float ay = (y - (0.28 + ease * 0.22)) / 0.28;
+    float arch = exp(-(ax * ax)) * exp(-(ay * ay));
+    float stem = exp(-x * x * 48.0) * (1.0 - smoothstep(0.10, 0.72 * ease + 0.15, y));
+    float n = 0.65 + 0.35 * vnoise(vec2(x * 7.0, y * 6.0 - u * 5.0));
+
+    float a = (arch * 0.55 + stem * 0.62) * n * life * smoothstep(0.0, 0.08, y);
+    if (a < 0.006) discard;
+    vec3 col = mix(vec3(0.80, 0.89, 0.94), vec3(0.96, 0.93, 0.84), clamp(stem, 0.0, 1.0));
+    gl_FragColor = vec4(col, clamp(a * 0.38, 0.0, 0.38));
+  }
+`;
+
+export const WATER_SPLASH_VERTEX_SHADER = /* glsl */ `
+  attribute vec3 aVel;
+  attribute float aStart;
+  attribute float aSeed;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  varying float vLife;
+  varying float vSeed;
+  void main() {
+    float age = uTime - aStart;
+    float dur = 0.95 + aSeed * 0.45;
+    if (age <= 0.0 || age >= dur) {
+      vLife = 0.0;
+      gl_PointSize = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    float u = age / dur;
+    vLife = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.40, 1.0, u));
+    vSeed = aSeed;
+    float grav = mix(2.8, 0.9, step(0.76, aSeed));
+    vec3 p = position + aVel * age + vec3(0.0, -0.5 * grav * age * age, 0.0);
+    p.y = max(position.y, p.y);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    float sz = (36.0 + aSeed * 42.0) * uPixelRatio * (1.0 - u * 0.45) / max(-mv.z, 1.2);
+    gl_PointSize = clamp(sz, 2.4, 10.5);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+export const WATER_SPLASH_FRAGMENT_SHADER = /* glsl */ `
+  varying float vLife;
+  varying float vSeed;
+  void main() {
+    if (vLife <= 0.004) discard;
+    vec2 d = gl_PointCoord - 0.5;
+    float r = length(d) * 2.0;
+    if (r > 1.0) discard;
+    float core = 1.0 - smoothstep(0.08, 0.65, r);
+    // Translucent spring-water dewdrop with subtle champagne-gold glint on the lightest sparks
+    vec3 col = mix(vec3(0.86, 0.93, 0.97), vec3(1.05, 0.90, 0.56), smoothstep(0.65, 0.92, vSeed));
+    gl_FragColor = vec4(col, core * vLife * 0.72);
+  }
+`;
