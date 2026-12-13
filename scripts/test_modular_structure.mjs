@@ -531,14 +531,14 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(mockU.uAncientReady.value, 1, 'Loaded ancient map must activate uAncientReady on Terrace 1');
     assert.equal(amCtrl.emitReveal(0, -10, 2.0, 'walk'), false, 'Walking ripples must NEVER trigger ancient reveal');
     assert.equal(amCtrl.emitReveal(0, -10, 2.0, 'click'), true, 'Valid click inside Terrace 1 must emit reveal');
-    assert.equal(mockU.uRevealWaves.value[0].w, 0.78, 'Click maxMix must default to 0.78');
+    assert.equal(mockU.uRevealWaves.value[0].w, 0.92, 'Click maxMix must default to 0.92');
     // Same-spot rapid click coalesces into slot 0 instead of evicting distant reveals
     assert.equal(amCtrl.emitReveal(0.1, -10.1, 2.15, 'click'), true);
     assert.equal(mockU.uRevealWaves.value[1].w, 0, 'Same-spot rapid click (<0.85m, <0.38s) must coalesce into existing slot');
-    // Hover cadence zero-pop floor (>= 0.70s fast move, >= 0.72s slow move across 6 slots for 4.20s expire)
+    // Hover cadence zero-pop floor (>= 0.74s fast move, >= 0.76s slow move across 6 slots for 4.40s expire)
     assert.equal(amCtrl.triggerHoverReveal(1.0, -12.0, 2.2), true, 'First desktop hover reveal must emit');
-    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.75), false, 'Hover at 0.55s (<0.70s floor) must be throttled to prevent 6-slot pop');
-    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.94), true, 'Hover at 0.74s must emit cleanly');
+    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.80), false, 'Hover at 0.60s (<0.74s floor) must be throttled to prevent 6-slot pop');
+    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.98), true, 'Hover at 0.78s must emit cleanly');
     amCtrl.setMode('tap-only');
     assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'hover'), false, 'Low-end tap-only mode must disable hover reveal');
     assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'click'), true, 'Low-end tap-only mode must preserve active tap reveal');
@@ -609,10 +609,10 @@ async function testOpeningFactoriesRuntime() {
     demoCtrl.scheduleFirstEntryDemo();
     for (let ti = beforeDemoTimers; ti < scheduledTimeouts.length; ti++) if (!scheduledTimeouts[ti].cleared) scheduledTimeouts[ti].fn();
     assert.equal(demoRippleCount, 1, 'First-entry demo must fire exactly once on live Terrace 1');
-    assert.equal(demoU.uRevealWaves.value[0].w, 0.56, 'First-entry demo maxMix must equal 0.56');
+    assert.equal(demoU.uRevealWaves.value[0].w, 0.82, 'First-entry demo maxMix must equal 0.82');
     assert.equal(demoCtrl.isDemoConsumed(), true, 'First-entry demo must stay consumed after running once');
     demoCtrl.dispose();
-    // Regression (Round 3 P2): Offscreen painting-panel crop math (1920x945 -> sx=1062, sy=189, sw=718, sh=680, uAncientCrop=(0,0,1,1)) + mobile saver in-flight discard retry refund
+    // Regression (Round 3 P2): Offscreen real-Wudang sky-to-cloudsea crop math (2400x895 -> sx=672, sy=18, sw=1680, sh=680 -> 1280x518, uAncientCrop=(0,0,1,1)) + mobile saver in-flight discard retry refund
     const cropCalls = [];
     const prevCreateEl = globalThis.document.createElement;
     globalThis.document.createElement = (tag) => {
@@ -625,8 +625,8 @@ async function testOpeningFactoriesRuntime() {
       return el;
     };
     try {
-      const cropU = { uAncientMap: { value: null }, uAncientReady: { value: 0 }, uAncientReduced: { value: 0 }, uAncientCrop: { value: new THREE.Vector4(0.553, 0.08, 0.374, 0.72) }, uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLastRevealTime: { value: -99 } };
-      const fakeImg = { naturalWidth: 1920, naturalHeight: 945 };
+      const cropU = { uAncientMap: { value: null }, uAncientReady: { value: 0 }, uAncientReduced: { value: 0 }, uAncientCrop: { value: new THREE.Vector4(0.28, 0.22, 0.70, 0.76) }, uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLastRevealTime: { value: -99 } };
+      const fakeImg = { naturalWidth: 2400, naturalHeight: 895 };
       const rawTex = Object.assign(new THREE.Texture(), { image: fakeImg });
       const cropCtrl = createAncientWaterMirrorController({
         mirrorTerrace1: { refl: { material: { uniforms: cropU } } },
@@ -635,8 +635,8 @@ async function testOpeningFactoriesRuntime() {
         textureLoaderFactory: () => ({ load: (_u, ok) => ok(rawTex) })
       });
       cropCtrl.ensureLoaded();
-      assert.equal(cropCalls.length, 1, 'Desktop load with 1920x945 image must invoke offscreen canvas crop');
-      assert.deepEqual(cropCalls[0].slice(1), [1062, 189, 718, 680, 0, 0, 718, 680], 'Offscreen crop rect must isolate clean right-panel painting without borders/seals');
+      assert.equal(cropCalls.length, 1, 'Desktop load with 2400x895 real Wudang photo must invoke offscreen canvas crop');
+      assert.deepEqual(cropCalls[0].slice(1), [672, 18, 1680, 680, 0, 0, 1280, 518], 'Offscreen crop rect must isolate clean Tianzhu Peak + Taihe Palace + cloud sea');
       assert.deepEqual(cropU.uAncientCrop.value.toArray(), [0, 0, 1, 1], 'Cropped CanvasTexture must switch uAncientCrop to full-UV (0,0,1,1)');
       cropCtrl.dispose();
     } finally {

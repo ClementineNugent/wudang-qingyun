@@ -1,38 +1,39 @@
 import * as THREE from 'three';
 
 /**
- * Issue #33 — 古今水镜 (Terrace 1: 玄岳门 → 太子坡)
+ * Issue #33 — 虚实天镜 · 镜照真武当 (Terrace 1: 玄岳门 → 太子坡)
  *
- * Reveals fixed world-anchored Ming dynasty Song Xu《武当山图》ink ridges inside
- * Terrace 1 mirror-water ripples only — zero extra Reflector passes, zero idle
- * texture sampling, zero impact on Terraces 2/3/4, non-blocking on-demand load
- * with offscreen painting-panel crop (saves ~69% VRAM & eliminates mip gutter bleed),
- * priority-safe slot allocation, window-level touch/pointer leak prevention, and
- * automatic quality/reduced-motion/visibility graceful degradation.
+ * Inside Terrace 1 mirror-water ripples, seamlessly transitions the 3D stylized
+ * reflection into an optically true reflected real photograph of Wudang Mountain
+ * (天柱峰 · 太和宫云海实景) via reflection-ray coordinates R = reflect(-V, N) —
+ * zero grazing-angle floor smearing, zero muddy paper grain, zero extra Reflector
+ * passes, zero idle texture sampling, zero impact on Terraces 2/3/4, non-blocking
+ * on-demand load with clean offscreen crop, priority-safe slot allocation,
+ * window-level pointer/touch guards, and automatic quality/reduced-motion degradation.
  *
  * Asset provenance (preserved):
- *   明 · 宋旭《武当山图》（PD 公有领域）
- *   /opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp
+ *   武当山天柱金顶与太和宫云海实景
+ *   /real_v7/official/wudang_xianshan_panorama.webp
  */
-export const ANCIENT_MAP_URL = '/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp';
+export const ANCIENT_MAP_URL = '/real_v7/official/wudang_xianshan_panorama.webp';
 export const ANCIENT_REVEAL_SLOTS = 6;
-export const ANCIENT_REVEAL_EXPIRE_SEC = 4.20;
-export const ANCIENT_CLICK_MIX = 0.78;
-export const ANCIENT_HOVER_MIX = 0.42;
-export const ANCIENT_DEMO_MIX = 0.56;
-export const HOVER_REVEAL_MIN_INTERVAL_SEC = 0.72;
-export const HOVER_REVEAL_FAST_FLOOR_SEC = 0.70;
+export const ANCIENT_REVEAL_EXPIRE_SEC = 4.40;
+export const ANCIENT_CLICK_MIX = 0.92;
+export const ANCIENT_HOVER_MIX = 0.68;
+export const ANCIENT_DEMO_MIX = 0.82;
+export const HOVER_REVEAL_MIN_INTERVAL_SEC = 0.76;
+export const HOVER_REVEAL_FAST_FLOOR_SEC = 0.74;
 export const HOVER_REVEAL_MIN_MOVE_DIST = 0.85;
 export const CLICK_AUDIO_COOLDOWN_SEC = 0.15;
 const LOAD_RETRY_MAX = 2;
 const LOAD_RETRY_COOLDOWN_MS = 10000;
 
-// Clean right-panel painting crop (u in [0.553, 0.927], v_gl in [0.080, 0.800] -> zero calligraphy/seal/white border!)
+// Clean sky-to-cloudsea crop (u in [0.28, 0.98], v_gl in [0.22, 0.98] -> frames Tianzhu Peak, crimson Taihe Palace & white cloud sea cleanly!)
 export const RAW_PAINTING_CROP = Object.freeze({
-  uMin: 0.553,
-  vMin: 0.080,
-  uSpan: 0.374,
-  vSpan: 0.720
+  uMin: 0.28,
+  vMin: 0.22,
+  uSpan: 0.70,
+  vSpan: 0.76
 });
 
 export const TERRACE1_WATER_BOUNDS = Object.freeze({
@@ -75,7 +76,8 @@ function cropPaintingTextureIfPossible(tex, isMobile) {
     const sx = Math.round(img.naturalWidth * RAW_PAINTING_CROP.uMin);
     // Canvas y=0 is top; WebGL v_gl=1 is top -> sy corresponds to 1 - (vMin + vSpan)
     const sy = Math.round(img.naturalHeight * (1.0 - (RAW_PAINTING_CROP.vMin + RAW_PAINTING_CROP.vSpan)));
-    const scale = isMobile ? Math.min(1.0, 512 / Math.max(sw, sh)) : 1.0;
+    const maxDim = isMobile ? 640 : 1280;
+    const scale = Math.min(1.0, maxDim / Math.max(sw, sh));
     const dw = Math.max(64, Math.round(sw * scale));
     const dh = Math.max(64, Math.round(sh * scale));
     const cv = document.createElement('canvas');
@@ -337,10 +339,10 @@ export function createAncientWaterMirrorController({
       demoPendingOnLoadUntil = Date.now() + 2800;
       return false;
     }
-    const dropX = 0.15;
-    const dropZ = -3.2;
+    const dropX = 0.0;
+    const dropZ = -2.6;
     const nowSec = state.simTime || 0;
-    triggerRipple(mirrorTerrace1, dropX, dropZ, 0.85, nowSec);
+    triggerRipple(mirrorTerrace1, dropX, dropZ, 0.90, nowSec);
     return emitReveal(dropX, dropZ, nowSec, 'demo');
   }
 

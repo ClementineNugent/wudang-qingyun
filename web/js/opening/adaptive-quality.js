@@ -8,7 +8,7 @@
  *   recover back up with hysteresis so transient spikes never degrade visual craft.
  */
 
-import { resolveAncientMirrorModeForTier } from './ancient-water-mirror.js?v=2';
+import { resolveAncientMirrorModeForTier } from './ancient-water-mirror.js?v=3';
 
 const TIER_ORDER = ['saver', 'balanced', 'high'];
 
