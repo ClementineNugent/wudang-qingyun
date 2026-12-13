@@ -473,7 +473,7 @@ export function createOpeningHudAndInspect({
       if (!isObjectWorldVisible(h.object)) continue;
       const k = h.object.userData && h.object.userData.kind;
       if (k === 'golden_hall' && camera.position.z > -184.0) continue;
-      if (k === 'xuanwu' && camera.position.z > -184.0) continue;
+      if (k === 'xuanwu' && (camera.position.z > -184.0 || (cloudIp?.getXuanwuVisibility?.() ?? 1) < 0.32)) continue;
       if (k === 'zixiao_hotspot' && (camera.position.z > -60.5 || camera.position.z < -94.5)) continue;
       if (k === 'zixiao_censer' && (camera.position.z > -68.5 || camera.position.z < -94.5)) continue;
       return h;
@@ -737,9 +737,10 @@ export function createOpeningHudAndInspect({
         maxDist = 34.0;
         minDist = 5.0;
       } else if (item.kind === 'xuanwu') {
-        if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible || camera.position.z > -166.0) { hideTag(item); continue; }
+        const xwVis = cloudIp?.getXuanwuVisibility?.() ?? (cloudIp?.xuanwuMesh?.visible ? 1.0 : 0.0);
+        if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible || xwVis < 0.34 || camera.position.z > -166.0) { hideTag(item); continue; }
         projVec.set(7.4, TERRACE4_Y + 12.2, cloudIp?.XUANWU_POS?.z ?? -246.5);
-        maxDist = 62.0;
+        maxDist = 64.0;
       } else if (item.kind === 'zixiao_censer') {
         if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -72.2 || camera.position.z < -83.2) { hideTag(item); continue; }
         const cp = zixiaoDiorama.censerPos;
@@ -794,8 +795,11 @@ export function createOpeningHudAndInspect({
       const act2Gate = item.kind === 'zixiao_hotspot'
         ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -66.5, -60.5)) * (1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08))
         : (isAct2Tag ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -74.0, -72.2)) * (1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08)) : 1.0);
+      const xuanwuVisGate = item.kind === 'xuanwu'
+        ? THREE.MathUtils.smoothstep(cloudIp?.getXuanwuVisibility?.() ?? 1.0, 0.36, 0.68)
+        : 1.0;
       const act4Gate = isAct4Tag
-        ? (1.0 - THREE.MathUtils.smoothstep(state.act4CurtainVis || 0, 0.0, 0.08))
+        ? (1.0 - THREE.MathUtils.smoothstep(state.act4CurtainVis || 0, 0.0, 0.08)) * xuanwuVisGate
         : 1.0;
       const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * topFade * act2Gate * act4Gate * 0.94;
       item.visible = true;

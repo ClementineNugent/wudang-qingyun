@@ -52,11 +52,13 @@ export function computeSummitDawnState(p, { reducedMotion = false, lowTier = fal
   // Stage 3 (82%–86%): Upper crown curtain parts first -> gilded ridge & east eave corner first
   const curtainUpperOpen = smoothstep(pc, 0.812, 0.858);
   const ridgeGlintMix = smoothstep(pc, 0.818, 0.866);
+  // Distant misty Xuanwu cloud-silhouette stirs half a beat AFTER copper ridge glint (from ~58m out, zero binary snap)
+  const xuanwuSilhouetteMix = smoothstep(pc, 0.822, 0.868);
 
-  // Stage 4 (86%–90%): Lower flank cloud banks part -> warm light descends to bronze body & mirror water -> Xuanwu emerges
+  // Stage 4 (86%–90%): Lower flank cloud banks part -> warm light descends to bronze body & mirror water -> Xuanwu condenses
   const curtainLowerOpen = smoothstep(pc, 0.852, 0.894);
   const hallBodyMix = smoothstep(pc, 0.856, 0.902);
-  const xuanwuMix = smoothstep(pc, 0.858, 0.908);
+  const xuanwuMix = smoothstep(pc, 0.832, 0.902);
 
   // Stage 5 (90%–92%): Quiet settled summit viewing frame (100% settled by 92% for #32 handoff)
   const quietSummitMix = smoothstep(pc, 0.896, DAWN_MARKS.DAWN_COMPLETE_P);
@@ -95,6 +97,7 @@ export function computeSummitDawnState(p, { reducedMotion = false, lowTier = fal
     curtainLowerOpen,
     ridgeGlintMix,
     hallBodyMix,
+    xuanwuSilhouetteMix,
     xuanwuMix,
     quietSummitMix,
     dawnProgress,
