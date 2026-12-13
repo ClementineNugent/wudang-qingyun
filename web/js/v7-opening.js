@@ -3,7 +3,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=29';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=30';
+import { createCinema3DCutRenderer } from './interlude/cinema-3d-cut.js?v=1';
 import { buildActs3And4 } from './v7-acts34.js?v=47';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
@@ -17,7 +18,7 @@ import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=33';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=39';
 import { createSummitRecall } from './opening/summit-recall.js?v=1';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=27';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=28';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=7';
@@ -844,7 +845,9 @@ async function bootOpeningExperience() {
     getAssetsReady: () => assetsReady,
     setPass1Preloaded: (v) => { pass1Preloaded = v; },
     setPreloaderInterlude: (inst) => { interlude = inst; },
-    createWudangInterlude, initV7Epilogue: initLazyV7Epilogue, state,
+    createWudangInterlude,
+    cinema3D: createCinema3DCutRenderer({ renderer, scene, camera, mirrorWater, zixiaoDiorama, envSystem, ensureEnvironmentIbl, state }),
+    initV7Epilogue: initLazyV7Epilogue, state,
     getTimerElapsed: () => timer.getElapsed()
   });
   ({ epilogue, syncEpilogueScrollState } = scrollCtrl);

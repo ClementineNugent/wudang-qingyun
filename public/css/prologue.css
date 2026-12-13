@@ -99,9 +99,25 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   background: linear-gradient(132deg, #132d3c 20%, #968674 44%, #254956 57%, #11212d 82%);
   transition: opacity .58s ease;
 }
-.gate-print img, .gate-still { object-fit: cover; object-position: 68% 42%; }
-.gate-print { transform: scale(1.03); transform-origin: 68% 42%; }
-.gate-layer.has-film .gate-peaks { opacity: 0; }
+.gate-print img, .gate-still { object-fit: cover; object-position: 46% 48%; }
+.gate-print { transform: scale(1.03); transform-origin: 46% 48%; }
+.gate-fg-pine {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0.92;
+  animation: pr-pine-sway 14s ease-in-out infinite alternate;
+  transition: opacity 0.55s ease;
+}
+.gate-layer.has-film .gate-peaks,
+.gate-layer.has-film .gate-fg-pine { opacity: 0; }
+@keyframes pr-pine-sway {
+  from { transform: translate3d(-0.6%, 0.4%, 0) scale(1.01); }
+  to { transform: translate3d(0.8%, -0.5%, 0) scale(1.035); }
+}
 .gate-cloud-band, .gate-arch-wrap { pointer-events: none; }
 .gate-cloud-band::before, .gate-cloud-band::after {
   content: "";
@@ -489,11 +505,21 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   transform: translateX(4px);
 }
 
-/* Mid-lower editorial verse block (keeps archway center clear) */
+/* Auto-quiet cinema chrome: keeps 2.39:1 film frame completely immersive until hovered/touched */
+.wdi-top,
+.wdi-bottom {
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wdi-root.is-quiet .wdi-top { opacity: 0.34; }
+.wdi-root.is-quiet .wdi-bottom { opacity: 0.22; transform: translateY(6px); }
+.wdi-root.is-quiet .wdi-top:hover,
+.wdi-root.is-quiet .wdi-bottom:hover { opacity: 1; transform: none; }
+
+/* Mid-lower editorial cinema verse (sits cleanly above the 2.39:1 bottom black letterbox bar) */
 .wdi-story-block {
   margin-top: auto;
-  margin-bottom: clamp(22px, 4.4vh, 52px);
-  max-width: min(660px, 82vw);
+  margin-bottom: clamp(46px, 9.2vh, 98px);
+  max-width: min(720px, 84vw);
   will-change: opacity, transform;
 }
 .wdi-story {

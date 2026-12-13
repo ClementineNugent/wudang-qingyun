@@ -1,7 +1,7 @@
-/** Two passes, two workers. Pass 1 decodes only the poster + two small maps.
- * HTMLImageElement is also the retained-mode fallback; no second RGBA bitmap
- * or frame directory. Aborting a run cancels *both* the queue and its handles. */
-import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=4';
+/** Two-pass streaming plate store for Anime Cinema × Live 3D Prologue.
+ * Pass 1 decodes Cut 1 anime peaks + depth field + cloud flow + foreground ink pine.
+ * Pass 2 streams Cut 2 master, Cut 4 summit, Cut 5 mirror lake, golden petals, and gate. */
+import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=5';
 
 export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   let edit = null;
@@ -19,6 +19,7 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
 
   function urls(i, vertical = tall) {
     const s = edit.shots[i];
+    if (!s) return [null, null];
     return vertical && s.portrait ? [s.portrait, s.portraitField] : [s.src, s.field];
   }
 
@@ -49,7 +50,7 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
       image.decoding = 'async';
       image.fetchPriority = priority;
       image.onload = async () => {
-        try { await image.decode?.(); } catch { /* a decoded img is still usable in some WebViews */ }
+        try { await image.decode?.(); } catch { /* decoded image remains usable */ }
         finish(image.naturalWidth > 0, true);
       };
       image.onerror = onErr;
@@ -86,9 +87,9 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
     pending = (async () => {
       const result = edit || await fetchEdit(signal);
       if (signal.aborted) return;
-      if (!result) { pending = null; ready = true; return; } // allow retry on explicit play()
+      if (!result) { pending = null; ready = true; return; }
       edit = result;
-      const head = [...urls(0), edit.layers.breath.src];
+      const head = [...urls(0), edit.layers.breath.src, edit.layers.fgPine.src].filter(Boolean);
       await Promise.all(head.map(async (src) => {
         await load(src, signal, 'high');
         if (!signal.aborted) headCount++;
@@ -109,21 +110,32 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   function stream(first = 1) {
     streaming = true;
     if (!edit || !controller || controller.signal.aborted) return;
-    const main = [0, 1, 2, 3].map((i) => urls(i));
-    const arch = edit.layers.gate.src;
-    const order = [main[first][0], first === 3 ? arch : null, main[0][0], main[1][0], main[2][0],
-      main[3][0], arch, main[first][1], ...main.map((a) => a[1])];
+    const all = edit.shots.map((_, i) => urls(i));
+    const clampedFirst = Math.max(0, Math.min(all.length - 1, first));
+    const { gate, fgPine, fgPetals } = edit.layers;
+    const order = [
+      all[clampedFirst][0],
+      fgPetals?.src,
+      all[1][0], all[1][1],
+      all[3][0], all[3][1],
+      all[4][0], all[4][1],
+      gate?.src,
+      fgPine?.src,
+      all[0][0], all[0][1],
+      ...all.map((a) => a[1])
+    ];
     queue = [...new Set(order)].filter((s) => s && !images.has(s) && !failed.has(s) && !inFlight.has(s));
     while (running < 2 && queue.length) worker(controller.signal);
   }
 
   function get(i) {
-    if (!edit || i < 0) return null;
+    if (!edit || i < 0 || i >= edit.shots.length) return null;
+    if (edit.shots[i].live3d) return { img: null, map: null, tall: false, live3d: true };
     let pair = urls(i);
     if (!images.has(pair[0])) pair = urls(i, !tall);
     const img = images.get(pair[0]);
     if (!img) return null;
-    return { img, map: images.get(pair[1]), tall: pair[0] === edit.shots[i].portrait };
+    return { img, map: images.get(pair[1]), tall: pair[0] === edit.shots[i].portrait, live3d: false };
   }
 
   function resize(index = 0) {
@@ -147,14 +159,19 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
 
   function getState() {
     return {
-      loadedFrames: ready ? HEAD_FRAMES : headCount * HEAD_FRAMES / 3, headReady: ready,
-      bitmapCacheSize: images.size, totalShots: edit?.shots.length || 0,
+      loadedFrames: ready ? HEAD_FRAMES : headCount * HEAD_FRAMES / 4,
+      headReady: ready,
+      bitmapCacheSize: images.size,
+      totalShots: edit?.shots.length || 0,
       loadedShots: edit ? edit.shots.filter((s, i) => get(i)).length : 0,
-      loading: inFlight.size, failed: failed.size
+      loading: inFlight.size,
+      failed: failed.size
     };
   }
+
   return {
-    preload, stream, get, resize, release, getState, getEdit: () => edit,
+    preload, stream, get, resize, release, getState,
+    getEdit: () => edit,
     layer: (key) => edit ? images.get(edit.layers[key]?.src) : null
   };
 }

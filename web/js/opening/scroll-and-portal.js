@@ -38,6 +38,7 @@ export function createScrollAndPortalController({
   setPass1Preloaded,
   setPreloaderInterlude,
   createWudangInterlude,
+  cinema3D = null,
   initV7Epilogue,
   state,
   getTimerElapsed
@@ -563,6 +564,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     renderer,
+    cinema3D,
     gateLayer,
     prefersReduced,
     onReveal3D: () => {
