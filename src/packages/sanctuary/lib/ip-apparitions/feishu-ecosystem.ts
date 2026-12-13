@@ -9,15 +9,28 @@ import {
 } from './ip-shaders';
 
 /**
- * Act 3 Nanyan Dynamic Flying Squirrel Ecosystem (南岩小飞鼠 · 红白鼯鼠 · 灵鼯掠云)
- * 4-slot 5-state ecological state machine:
- *   CLIFF_PERCH -> LEAP_LAUNCH -> THERMAL_GLIDE -> CLOUD_DIVE -> HIDDEN_REST
- *   + HERO_INSPECT_GREET (center-framed close-up pine-bough perch & wide-winged buoyant hover)
+ * Act 3 Nanyan Living Flying Squirrel Ecosystem (南岩小飞鼠 · 红白鼯鼠 · 栖松漫步与灵鼯掠云)
+ * 4-slot lively 8-state ecological state machine (+ brief HIDDEN_REST between far canyon sorties):
+ *   PERCH_IDLE (head-tilt & camera gaze) <-> REST_NAP (curled-tail nap + proximity wake)
+ *   <-> GROUND_WALK (stop-sniff-scurry along sculpted pine bough & 20.8m cliff slate parapet)
+ *   <-> SHORT_HOP (agile pine <-> parapet-post wing-assisted hop)
+ *   <-> LEAP_LAUNCH -> THERMAL_GLIDE -> CLOUD_DIVE -> PERCH_LAND (full flare landing, zero teleport!)
+ *   + HERO_INSPECT_GREET (10.6s close-up pine-bough head-tilt greeting, scurry, hover & cozy landing)
  * All body/wing/tail/robe/charm/eye meshes share one unified GPU articulation field.
  */
 
 export type FeishuSlotState =
-  'CLIFF_PERCH' | 'LEAP_LAUNCH' | 'THERMAL_GLIDE' | 'CLOUD_DIVE' | 'HIDDEN_REST';
+  | 'PERCH_IDLE'
+  | 'REST_NAP'
+  | 'GROUND_WALK'
+  | 'SHORT_HOP'
+  | 'LEAP_LAUNCH'
+  | 'THERMAL_GLIDE'
+  | 'CLOUD_DIVE'
+  | 'PERCH_LAND'
+  | 'HIDDEN_REST';
+
+export type FeishuZone = 'pine' | 'parapet_s' | 'post_s' | 'parapet_n' | 'post_n';
 
 export type FeishuFoleyHandler = (
   type: 'feishu_chirp' | 'feishu_whoosh',
@@ -53,11 +66,35 @@ export interface FeishuGliderTrail {
 interface FeishuRouteTemplate {
   readonly speedBase: number;
   readonly crossPool: boolean;
+  readonly returnLoop?: boolean;
   readonly points: readonly (readonly [number, number, number])[];
+}
+
+interface FeishuPoseTarget {
+  perch?: number;
+  rest?: number;
+  walk?: number;
+  shake?: number;
+  crouch?: number;
+  flap?: number;
+  bank?: number;
+  lift?: number;
+  speed?: number;
+  pitchOff?: number;
+  yaw?: number;
+  pitch?: number;
+  roll?: number;
+  blink?: number;
+  rPerch?: number;
+  rRest?: number;
+  rWalk?: number;
+  rHead?: number;
+  rBlink?: number;
 }
 
 export interface FeishuFlockEntry {
   readonly idx: number;
+  readonly isResident: boolean;
   curve: THREE.CatmullRomCurve3;
   tpl: FeishuRouteTemplate;
   routeIdx: number;
@@ -73,20 +110,49 @@ export interface FeishuFlockEntry {
   speed: number;
   u: number;
   state: FeishuSlotState;
+  zone: FeishuZone;
+  zoneU: number;
+  walkTargetU: number;
+  walkPauseT: number;
+  walkSpeed: number;
+  napElapsed: number;
+  wakeShakeT: number;
+  idleCycles: number;
+  readonly hopFrom: THREE.Vector3;
+  readonly hopTo: THREE.Vector3;
+  hopDestZone: FeishuZone;
+  hopDestU: number;
+  hopT: number;
+  hopDur: number;
+  hopArcH: number;
+  landCurve: THREE.CatmullRomCurve3 | null;
+  landT: number;
+  landDur: number;
+  landZone: FeishuZone;
+  landU: number;
   timer: number;
   launchT: number;
+  readonly launchStart: THREE.Vector3;
+  tiltDir: number;
+  readonly tiltSeed: number;
   curBank: number;
   curLift: number;
   curSpeedBias: number;
   curPitchOffset: number;
   curPerch: number;
+  curRest: number;
+  curWalkPhase: number;
+  curWalkAmp: number;
+  curShake: number;
   curFlap: number;
   curCrouch: number;
   curHeadYaw: number;
   curHeadPitch: number;
+  curHeadRoll: number;
   curBlink: number;
   readonly curPos: THREE.Vector3;
   readonly nextPos: THREE.Vector3;
+  readonly smoothLookDir: THREE.Vector3;
   readonly sepOffset: THREE.Vector3;
   initialized: boolean;
   nearPassSfxPlayed: boolean;
@@ -126,9 +192,27 @@ export function buildNanyanFeishuEcosystem({
   feishuRoot.name = 'NanyanFeishuFlock';
   root.add(feishuRoot);
 
-  // World-space perch right atop the Blender-sculpted NanyanFeishuPinePerch saddle in act3-nanyan.ts!
+  // Sculpted pine bough saddle & cliffside slate parapet surface-top landmarks (verified collision-free in act3-nanyan.ts!)
   const FEISHU_PERCH_POS = new THREE.Vector3(-7.65, TERRACE3_Y + 2.02, -135.75);
   const FEISHU_PERCH_LOOK = new THREE.Vector3(-4.2, TERRACE3_Y + 2.08, -131.6);
+  const PINE_BOUGH_CURVE = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-7.36, TERRACE3_Y + 1.94, -135.79),
+    new THREE.Vector3(-7.65, TERRACE3_Y + 1.99, -135.75),
+    new THREE.Vector3(-7.96, TERRACE3_Y + 2.03, -135.7),
+  ]);
+  const PARAPET_S_POST_TOP = new THREE.Vector3(-5.5, TERRACE3_Y + 1.04, -133.0);
+  const PARAPET_N_POST_TOP = new THREE.Vector3(-5.5, TERRACE3_Y + 1.04, -155.0);
+  const PARAPET_S_Z: readonly [number, number] = [-134.1, -140.7]; // Clear of -133.0 & -142.0 posts, right beside Act 3 viewer!
+  const PARAPET_N_Z: readonly [number, number] = [-148.5, -153.8]; // Clear of -147.2 & -155.0 posts (north resident lane)
+  const PARAPET_TOP_Y = TERRACE3_Y + 0.74;
+  const GROUNDED_STATES = new Set<FeishuSlotState>([
+    'PERCH_IDLE',
+    'REST_NAP',
+    'GROUND_WALK',
+    'SHORT_HOP',
+    'LEAP_LAUNCH',
+    'PERCH_LAND',
+  ]);
 
   function createFeishuDetailMats(sharedU: FeishuSharedAnimUniforms): FeishuDetailMaterials {
     // Keep transparent: true permanently with dynamic depthWrite so mid-flight fades NEVER trigger WebGL shader re-init!
@@ -158,7 +242,7 @@ export function buildNanyanFeishuEcosystem({
       sharedU,
       3.5,
     );
-    // detailKind = 3.25 so Nose_And_Whiskers tracks head yaw/pitch while Daoist_Robe & Charm (3.0) stay locked to torso!
+    // detailKind = 3.25 so Nose_And_Whiskers tracks head yaw/pitch/roll while Daoist_Robe & Charm (3.0) stay locked to torso!
     const nose = patchFeishuDetailMaterial(
       new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -268,21 +352,20 @@ export function buildNanyanFeishuEcosystem({
     return { mesh, geo, mat };
   }
 
-  // 6 Collision-Proof Aerodynamic Flight Routes across Nanyan Chasm & Open Mirror Pool Bays
+  // 6 Collision-Proof Aerodynamic Routes (Routes 0 & 5 loop cleanly back for smooth flare landing!)
   const FEISHU_ROUTE_TEMPLATES: readonly FeishuRouteTemplate[] = [
-    // 0: Hero launch from Cliff Pine Perch -> chasm thermal arc -> cloud dive
     {
-      speedBase: 0.092,
+      speedBase: 0.095,
       crossPool: false,
+      returnLoop: true,
       points: [
         [-8.3, TERRACE3_Y + 2.75, -135.2],
-        [-11.4, TERRACE3_Y + 3.85, -129.8],
-        [-15.2, TERRACE3_Y + 4.3, -122.5],
-        [-21.0, TERRACE3_Y + 3.15, -115.5],
-        [-27.5, TERRACE3_Y + 1.8, -109.0],
+        [-12.6, TERRACE3_Y + 4.05, -128.4],
+        [-17.6, TERRACE3_Y + 4.45, -134.8],
+        [-15.4, TERRACE3_Y + 3.55, -143.6],
+        [-10.6, TERRACE3_Y + 2.85, -139.2],
       ],
     },
-    // 1: Graceful S-curve canyon soar South -> North (strictly outside Dragon Shrine!)
     {
       speedBase: 0.088,
       crossPool: false,
@@ -294,7 +377,6 @@ export function buildNanyanFeishuEcosystem({
         [-27.8, TERRACE3_Y + 3.4, -167.5],
       ],
     },
-    // 2: Low chasm skim & joyful upward thermal pull-up
     {
       speedBase: 0.1,
       crossPool: false,
@@ -306,7 +388,6 @@ export function buildNanyanFeishuEcosystem({
         [-25.5, TERRACE3_Y + 1.9, -112.0],
       ],
     },
-    // 3: Signature Cross-Pool Mirror Skim (elevated clearance >= +4.35m so glider soars poetically over pool, never upside-down in camera lens!)
     {
       speedBase: 0.106,
       crossPool: true,
@@ -318,7 +399,6 @@ export function buildNanyanFeishuEcosystem({
         [-22.0, TERRACE3_Y + 3.2, -116.8],
       ],
     },
-    // 4: High upper-ridge updraft figure-soar
     {
       speedBase: 0.084,
       crossPool: false,
@@ -330,16 +410,16 @@ export function buildNanyanFeishuEcosystem({
         [-28.5, TERRACE3_Y + 4.9, -168.0],
       ],
     },
-    // 5: North Open-Bay Mirror Arc (strictly north of Dragon Shrine z=-150..-157, clears lanterns & 一天门!)
     {
       speedBase: 0.098,
-      crossPool: true,
+      crossPool: false,
+      returnLoop: true,
       points: [
-        [-22.0, TERRACE3_Y + 6.8, -156.8],
-        [-9.6, TERRACE3_Y + 5.1, -154.0],
-        [0.8, TERRACE3_Y + 4.55, -151.6],
-        [-9.8, TERRACE3_Y + 5.15, -149.2],
-        [-24.0, TERRACE3_Y + 3.6, -138.5],
+        [-8.2, TERRACE3_Y + 2.4, -154.6],
+        [-13.8, TERRACE3_Y + 4.4, -158.0],
+        [-16.5, TERRACE3_Y + 4.9, -151.0],
+        [-11.5, TERRACE3_Y + 3.8, -148.8],
+        [-9.2, TERRACE3_Y + 2.55, -152.2],
       ],
     },
   ];
@@ -355,7 +435,6 @@ export function buildNanyanFeishuEcosystem({
       if (isCrossPool && v.y >= TERRACE3_Y + 5.2) v.y = Math.max(v.y, TERRACE3_Y + 5.6);
       else v.x = Math.min(v.x, THREE.MathUtils.lerp(v.x, -9.4, zIn));
     }
-    // Companion post-clearance: stay cleanly chasm-side (x <= -7.5) whenever below +4.35m!
     if (v.y < TERRACE3_Y + 4.35 && v.x > -7.5) {
       if (isCrossPool) v.y = TERRACE3_Y + 4.38;
       else v.x = -7.5;
@@ -374,12 +453,12 @@ export function buildNanyanFeishuEcosystem({
           FEISHU_ROUTE_TEMPLATES.length
       ]!;
     const pts = tpl.points.map(([x, y, z], i) => {
-      const s = routeIdx === 0 && i === 0 ? 0.15 : 1.0;
-      const jxy = tpl.crossPool ? 0.65 : 1.45;
+      const s = tpl.returnLoop && (i === 0 || i === tpl.points.length - 1) ? 0.14 : 1.0;
+      const jxy = tpl.crossPool ? 0.65 : 1.35;
       return enforceNanyanClearance(
         new THREE.Vector3(
           x + (Math.random() - 0.5) * jxy * s,
-          y + (Math.random() - 0.5) * 0.72 * s,
+          y + (Math.random() - 0.5) * 0.68 * s,
           z + (Math.random() - 0.5) * jxy * s,
         ),
         tpl.crossPool,
@@ -398,19 +477,20 @@ export function buildNanyanFeishuEcosystem({
     let rIdx = forceRoute;
     if (rIdx === null) {
       const busy = new Set(
-        feishuFlock.filter((o) => o !== entry && o.state !== 'HIDDEN_REST').map((o) => o.routeIdx),
+        feishuFlock
+          .filter((o) => o !== entry && o.state === 'THERMAL_GLIDE')
+          .map((o) => o.routeIdx),
       );
-      const pool = (Math.random() < 0.36 ? [3, 5] : [1, 2, 4]).filter((r) => !busy.has(r));
-      const fallback = [1, 2, 3, 4, 5].filter((r) => !busy.has(r));
-      const choices = pool.length ? pool : fallback.length ? fallback : [1, 2, 4];
+      const pool = (Math.random() < 0.36 ? [3] : [1, 2, 4]).filter((r) => !busy.has(r));
+      const choices = pool.length ? pool : [1, 2, 3, 4];
       rIdx = choices[Math.floor(Math.random() * choices.length)] ?? 1;
     }
     const { curve, tpl } = buildPerturbedCurve(rIdx);
     entry.curve = curve;
     entry.tpl = tpl;
     entry.routeIdx = rIdx;
-    entry.scale = entry.idx === 0 ? 1.12 : 0.86 + Math.random() * 0.24;
-    entry.speed = tpl.speedBase * (0.92 + Math.random() * 0.18);
+    entry.scale = entry.idx === 0 ? 1.12 : 0.88 + Math.random() * 0.16;
+    entry.speed = tpl.speedBase * (0.92 + Math.random() * 0.16);
     entry.u = startU;
     entry.state = 'THERMAL_GLIDE';
     entry.initialized = false;
@@ -419,8 +499,136 @@ export function buildNanyanFeishuEcosystem({
     entry.sepOffset.set(0, 0, 0);
   }
 
+  function sampleZoneSurface(zone: FeishuZone, u: number, out: THREE.Vector3): THREE.Vector3 {
+    const uc = THREE.MathUtils.clamp(u, 0, 1);
+    if (zone === 'pine') return PINE_BOUGH_CURVE.getPoint(uc, out);
+    if (zone === 'parapet_s') {
+      return out.set(-5.5, PARAPET_TOP_Y, THREE.MathUtils.lerp(PARAPET_S_Z[0], PARAPET_S_Z[1], uc));
+    }
+    if (zone === 'post_s') return out.copy(PARAPET_S_POST_TOP);
+    if (zone === 'parapet_n') {
+      return out.set(-5.5, PARAPET_TOP_Y, THREE.MathUtils.lerp(PARAPET_N_Z[0], PARAPET_N_Z[1], uc));
+    }
+    return out.copy(PARAPET_N_POST_TOP);
+  }
+
+  function sampleZonePoint(
+    zone: FeishuZone,
+    u: number,
+    out: THREE.Vector3,
+    f: FeishuFlockEntry | null = null,
+  ): THREE.Vector3 {
+    sampleZoneSurface(zone, u, out);
+    if (f) {
+      const wSum = f.curPerch + f.curRest + f.curWalkAmp;
+      const h =
+        wSum > 0.01
+          ? (0.028 * f.curPerch + 0.165 * f.curRest + 0.145 * f.curWalkAmp) / Math.max(1.0, wSum)
+          : 0.03;
+      out.y += h * f.scale;
+    } else {
+      out.y += 0.04;
+    }
+    return out;
+  }
+
+  function defaultZoneLook(
+    zone: FeishuZone,
+    curPos: THREE.Vector3,
+    out: THREE.Vector3,
+  ): THREE.Vector3 {
+    if (zone === 'pine') return out.copy(FEISHU_PERCH_LOOK);
+    return out.set(curPos.x + 3.4, curPos.y + 0.08, curPos.z + (zone === 'parapet_n' ? 2.2 : 1.4));
+  }
+
+  // Organic multi-rhythm blink with occasional playful double-blink ("眨眨眼")
+  function computeOrganicBlink(t: number, seed: number): number {
+    const cycLen = 2.85 + Math.sin(seed * 2.7 + Math.floor(t * 0.25)) * 0.95;
+    const p = (((t + seed * 1.93) % cycLen) + cycLen) % cycLen;
+    if (p < 0.08) return p / 0.08;
+    if (p < 0.165) return 1.0 - (p - 0.08) / 0.085;
+    if (Math.sin(t * 0.65 + seed * 3.1) > 0.35 && p > 0.24 && p < 0.4) {
+      const d = p - 0.24;
+      return d < 0.075 ? d / 0.075 : 1.0 - (d - 0.075) / 0.085;
+    }
+    return 0.0;
+  }
+
+  // Unified pose damper eliminating repetitive per-state boilerplate (zero per-frame heap alloc!)
+  function dampPose(f: FeishuFlockEntry, dt: number, t: number, p: FeishuPoseTarget): void {
+    const d = THREE.MathUtils.damp;
+    f.curPerch = d(f.curPerch, p.perch ?? 0, p.rPerch ?? 6.5, dt);
+    f.curRest = d(f.curRest, p.rest ?? 0, p.rRest ?? 5.5, dt);
+    f.curWalkAmp = d(f.curWalkAmp, p.walk ?? 0, p.rWalk ?? 9.0, dt);
+    f.curShake = d(f.curShake, p.shake ?? 0, 12.0, dt);
+    f.curCrouch = d(f.curCrouch, p.crouch ?? 0, 8.5, dt);
+    f.curFlap = d(f.curFlap, p.flap ?? 0, 9.5, dt);
+    f.curBank = d(f.curBank, p.bank ?? 0, 5.8, dt);
+    f.curLift = d(f.curLift, p.lift ?? 0, 6.0, dt);
+    f.curSpeedBias = d(f.curSpeedBias, p.speed ?? 0, 5.5, dt);
+    f.curPitchOffset = d(f.curPitchOffset, p.pitchOff ?? 0, 6.0, dt);
+    f.curHeadYaw = d(f.curHeadYaw, p.yaw ?? 0, p.rHead ?? 6.0, dt);
+    f.curHeadPitch = d(f.curHeadPitch, p.pitch ?? 0, p.rHead ?? 6.0, dt);
+    f.curHeadRoll = d(f.curHeadRoll, p.roll ?? 0, p.rHead ?? 5.5, dt);
+    f.curBlink = d(
+      f.curBlink,
+      p.blink ?? computeOrganicBlink(t, f.idx * 1.3 + 0.3),
+      p.rBlink ?? 18.0,
+      dt,
+    );
+  }
+
+  const _toCam = new THREE.Vector3();
+  const _fwdXZ = new THREE.Vector3();
+  const _gaze = { yaw: 0, pitch: 0, roll: 0 };
+
+  // Camera-aware gaze + curious head-tilt ("歪头杀") when viewer is within 20m
+  function computeGazeAndTilt(
+    f: FeishuFlockEntry,
+    t: number,
+    camera: THREE.Camera,
+    tiltStrength = 1.0,
+  ): { readonly yaw: number; readonly pitch: number; readonly roll: number } {
+    _fwdXZ.subVectors(f.nextPos, f.curPos);
+    _fwdXZ.y = 0;
+    if (_fwdXZ.lengthSq() < 1e-5) _fwdXZ.set(0.6, 0, 0.8);
+    _fwdXZ.normalize();
+
+    _toCam.subVectors(camera.position, f.curPos);
+    const camWeight = 1.0 - THREE.MathUtils.smoothstep(_toCam.length(), 7.5, 20.0);
+    const idleYaw = Math.sin(t * 1.12 + f.idx * 2.1) * 0.28 + Math.sin(t * 0.46 + f.idx) * 0.14;
+    const idlePitch = Math.sin(t * 0.78 + f.idx) * 0.1 + 0.04;
+    const idleRoll = Math.sin(t * 0.62 + f.idx * 1.7) * 0.14 * tiltStrength;
+
+    if (camWeight < 0.01) {
+      _gaze.yaw = idleYaw;
+      _gaze.pitch = idlePitch;
+      _gaze.roll = idleRoll;
+      return _gaze;
+    }
+    const dotF = _toCam.x * _fwdXZ.x + _toCam.z * _fwdXZ.z;
+    const dotL = _toCam.x * _fwdXZ.z - _toCam.z * _fwdXZ.x;
+    const horiz = Math.hypot(_toCam.x, _toCam.z);
+    const camYaw = THREE.MathUtils.clamp(Math.atan2(dotL, Math.max(0.35, dotF)) * 0.76, -0.5, 0.5);
+    const camPitch = THREE.MathUtils.clamp(
+      Math.atan2(_toCam.y, Math.max(1.2, horiz)) * 0.55,
+      -0.2,
+      0.26,
+    );
+    const tiltPulse = THREE.MathUtils.smoothstep(
+      Math.sin(t * 0.82 + f.tiltSeed) * 0.5 + 0.5,
+      0.22,
+      0.82,
+    );
+    const camRoll = f.tiltDir * (0.14 + 0.16 * tiltPulse) * tiltStrength;
+    _gaze.yaw = THREE.MathUtils.lerp(idleYaw, camYaw, camWeight);
+    _gaze.pitch = THREE.MathUtils.lerp(idlePitch, camPitch, camWeight);
+    _gaze.roll = THREE.MathUtils.lerp(idleRoll, camRoll, camWeight);
+    return _gaze;
+  }
+
   const FEISHU_POOL_SIZE = 4;
-  const initRoutes = [0, 3, 1, 4] as const;
+  const initRoutes = [0, 3, 1, 5] as const;
   const initStartUs = [0.0, 0.42, 0.12, 0.0] as const;
 
   const feishuFlock: FeishuFlockEntry[] = Array.from({ length: FEISHU_POOL_SIZE }, (_, idx) => {
@@ -448,14 +656,25 @@ export function buildNanyanFeishuEcosystem({
     feishuRoot.add(grp);
 
     const trail = createGliderTrail();
+    const isResident = idx === 0 || idx === 3;
     const initRoute = initRoutes[idx % initRoutes.length] ?? 0;
     const { curve, tpl } = buildPerturbedCurve(initRoute);
     const startU = initStartUs[idx] ?? 0.0;
-    const startPt = idx === 0 ? FEISHU_PERCH_POS.clone() : curve.getPoint(startU);
+    const startZone: FeishuZone = idx === 3 ? 'parapet_n' : 'pine';
+    const startPt =
+      idx === 0
+        ? FEISHU_PERCH_POS.clone()
+        : idx === 3
+          ? sampleZonePoint('parapet_n', 0.35, new THREE.Vector3())
+          : curve.getPoint(startU);
+    const startLook = isResident
+      ? defaultZoneLook(startZone, startPt, new THREE.Vector3())
+      : startPt.clone();
     const history = Array.from({ length: TRAIL_SEGS + 1 }, () => startPt.clone());
 
     const entry: FeishuFlockEntry = {
       idx,
+      isResident,
       curve,
       tpl,
       routeIdx: initRoute,
@@ -467,24 +686,54 @@ export function buildNanyanFeishuEcosystem({
       hit,
       trail,
       history,
-      scale: idx === 0 ? 1.12 : 0.88 + idx * 0.05,
+      scale: idx === 0 ? 1.12 : idx === 3 ? 0.96 : 0.9 + idx * 0.04,
       speed: tpl.speedBase,
       u: startU,
-      state: idx === 0 ? 'CLIFF_PERCH' : idx < 3 ? 'THERMAL_GLIDE' : 'HIDDEN_REST',
-      timer: idx === 0 ? 5.2 : idx === 3 ? 2.2 : 0.0,
+      // Hero starts curious on pine; companion #3 starts napping cozily on north parapet!
+      state: idx === 0 ? 'PERCH_IDLE' : idx === 3 ? 'REST_NAP' : 'THERMAL_GLIDE',
+      zone: startZone,
+      zoneU: idx === 0 ? 0.5 : 0.35,
+      walkTargetU: 0.5,
+      walkPauseT: 0,
+      walkSpeed: 0.55,
+      napElapsed: 0,
+      wakeShakeT: 0,
+      idleCycles: 0,
+      hopFrom: startPt.clone(),
+      hopTo: startPt.clone(),
+      hopDestZone: startZone,
+      hopDestU: 0.5,
+      hopT: 0,
+      hopDur: 1.05,
+      hopArcH: 0.65,
+      landCurve: null,
+      landT: 0,
+      landDur: 1.55,
+      landZone: startZone,
+      landU: 0.5,
+      timer: idx === 0 ? 3.8 : idx === 3 ? 6.5 : 0.0,
       launchT: 0,
+      launchStart: startPt.clone(),
+      tiltDir: idx === 0 ? 1 : -1,
+      tiltSeed: idx * 2.3 + 0.7,
       curBank: 0,
       curLift: 0,
       curSpeedBias: 0,
       curPitchOffset: 0,
       curPerch: idx === 0 ? 1.0 : 0.0,
+      curRest: idx === 3 ? 1.0 : 0.0,
+      curWalkPhase: 0,
+      curWalkAmp: 0,
+      curShake: 0,
       curFlap: 0,
       curCrouch: 0,
       curHeadYaw: 0,
       curHeadPitch: 0,
+      curHeadRoll: 0,
       curBlink: 0,
       curPos: startPt.clone(),
-      nextPos: idx === 0 ? FEISHU_PERCH_LOOK.clone() : startPt.clone(),
+      nextPos: startLook,
+      smoothLookDir: new THREE.Vector3().subVectors(startLook, startPt).normalize(),
       sepOffset: new THREE.Vector3(),
       initialized: false,
       nearPassSfxPlayed: false,
@@ -592,24 +841,138 @@ export function buildNanyanFeishuEcosystem({
   const _fTanPrev = new THREE.Vector3();
   const _fSide = new THREE.Vector3();
   const _fUp = new THREE.Vector3(0, 1, 0);
+  const _tmpPt = new THREE.Vector3();
+  const _wantDir = new THREE.Vector3();
 
-  function computeBlink(t: number, seed: number): number {
-    const cyc = (t + seed * 1.73) % 3.4;
-    if (cyc < 0.08) return cyc / 0.08;
-    if (cyc < 0.17) return 1.0 - (cyc - 0.08) / 0.09;
-    return 0.0;
+  function startShortHop(
+    f: FeishuFlockEntry,
+    destZone: FeishuZone,
+    destU: number,
+    dur = 1.1,
+    arcH = 0.72,
+  ): void {
+    f.state = 'SHORT_HOP';
+    f.hopFrom.copy(f.curPos);
+    sampleZoneSurface(destZone, destU, f.hopTo);
+    f.hopTo.y += 0.035 * f.scale;
+    f.hopDestZone = destZone;
+    f.hopDestU = destU;
+    f.hopT = 0.0;
+    f.hopDur = dur;
+    f.hopArcH = arcH;
+    f.chirpPlayed = false;
+    f.initialized = false;
+  }
+
+  function startGroundWalk(f: FeishuFlockEntry, targetU: number): void {
+    f.state = 'GROUND_WALK';
+    f.walkTargetU = THREE.MathUtils.clamp(targetU, 0.04, 0.96);
+    f.walkPauseT = 0.0;
+    f.walkSpeed = f.zone === 'pine' ? 0.42 : 0.24;
+    f.tiltDir = Math.random() < 0.5 ? 1 : -1;
+  }
+
+  function startLeapLaunch(f: FeishuFlockEntry, routeIdx: number): void {
+    f.idleCycles = 0;
+    f.state = 'LEAP_LAUNCH';
+    f.launchT = 0.0;
+    f.launchStart.copy(f.curPos);
+    f.chirpPlayed = false;
+    const { curve, tpl } = buildPerturbedCurve(routeIdx);
+    f.curve = curve;
+    f.tpl = tpl;
+    f.routeIdx = routeIdx;
+  }
+
+  function startPerchLand(f: FeishuFlockEntry): void {
+    const destZone: FeishuZone = f.idx === 0 ? (Math.random() < 0.6 ? 'pine' : 'post_s') : 'post_n';
+    const landEnd = sampleZoneSurface(destZone, 0.5, new THREE.Vector3());
+    landEnd.y += 0.03 * f.scale;
+    const p0 = f.curPos.clone();
+    const mid1 = p0.clone().lerp(landEnd, 0.45);
+    mid1.y = Math.max(p0.y, landEnd.y) + 0.95;
+    mid1.x = Math.min(mid1.x, destZone === 'pine' ? -9.2 : -7.6);
+    const mid2 = p0.clone().lerp(landEnd, 0.8);
+    mid2.y = landEnd.y + 0.58;
+    f.landCurve = new THREE.CatmullRomCurve3([p0, mid1, mid2, landEnd]);
+    f.landZone = destZone;
+    f.landU = 0.5;
+    f.landT = 0.0;
+    f.landDur = 1.55;
+    f.state = 'PERCH_LAND';
+    f.initialized = false;
+  }
+
+  function chooseNextResidentAction(f: FeishuFlockEntry): void {
+    f.idleCycles += 1;
+    f.tiltDir = Math.random() < 0.5 ? 1 : -1;
+    const r = Math.random();
+    if (f.idx === 0) {
+      if (f.zone === 'pine') {
+        if (f.idleCycles >= 2 && r < 0.42) startLeapLaunch(f, 0);
+        else if (r < 0.34) {
+          f.state = 'REST_NAP';
+          f.timer = 5.5 + Math.random() * 2.6;
+          f.napElapsed = 0;
+        } else if (r < 0.66) startGroundWalk(f, f.zoneU > 0.5 ? 0.14 : 0.86);
+        else startShortHop(f, 'post_s', 0.5, 1.18, 0.88);
+      } else if (f.zone === 'post_s') {
+        if (f.idleCycles >= 2 && r < 0.36) startLeapLaunch(f, 0);
+        else if (r < 0.58) startShortHop(f, 'parapet_s', 0.1, 0.72, 0.42);
+        else if (r < 0.78) startShortHop(f, 'pine', 0.5, 1.25, 1.05);
+        else {
+          f.state = 'REST_NAP';
+          f.timer = 4.8 + Math.random() * 2.2;
+          f.napElapsed = 0;
+        }
+      } else {
+        if (r < 0.3) {
+          f.state = 'REST_NAP';
+          f.timer = 5.2 + Math.random() * 2.4;
+          f.napElapsed = 0;
+        } else if (r < 0.62) {
+          startGroundWalk(
+            f,
+            f.zoneU < 0.45 ? 0.68 + Math.random() * 0.24 : 0.08 + Math.random() * 0.22,
+          );
+        } else startShortHop(f, 'post_s', 0.5, 0.82, 0.52);
+      }
+    } else {
+      if (f.zone === 'post_n') {
+        if (f.idleCycles >= 2 && r < 0.42) startLeapLaunch(f, 5);
+        else if (r < 0.68) startShortHop(f, 'parapet_n', 0.88, 0.72, 0.4);
+        else {
+          f.state = 'REST_NAP';
+          f.timer = 5.8 + Math.random() * 2.8;
+          f.napElapsed = 0;
+        }
+      } else {
+        if (r < 0.36) {
+          f.state = 'REST_NAP';
+          f.timer = 5.8 + Math.random() * 2.8;
+          f.napElapsed = 0;
+        } else if (r < 0.7) startGroundWalk(f, f.zoneU < 0.5 ? 0.84 : 0.14);
+        else startShortHop(f, 'post_n', 0.5, 0.78, 0.45);
+      }
+    }
   }
 
   function triggerFeishuGlide(): void {
     ensureFeishuLoaded();
     markUnlocked('feishu_nanyan');
     feishuSwoopBoost = 0.55;
-    inspectClock = 0.25;
+    inspectClock = 0.2;
     inspectChirpFired = false;
-    // Wake companion gliders on scenic far-chasm lanes
+    const hero = feishuFlock[0];
+    if (hero && (hero.state === 'REST_NAP' || hero.state === 'GROUND_WALK')) {
+      hero.state = 'PERCH_IDLE';
+      hero.timer = 2.6;
+      hero.wakeShakeT = 0.55;
+      hero.tiltDir *= -1;
+    }
     const slot1 = feishuFlock[1];
     if (slot1 && slot1.state === 'HIDDEN_REST') {
-      assignFeishuFlight(slot1, { forceRoute: Math.random() < 0.6 ? 3 : 5, startU: 0.1 });
+      assignFeishuFlight(slot1, { forceRoute: Math.random() < 0.6 ? 3 : 2, startU: 0.1 });
     }
     const slot2 = feishuFlock[2];
     if (slot2 && slot2.state === 'HIDDEN_REST') {
@@ -617,41 +980,52 @@ export function buildNanyanFeishuEcosystem({
     }
   }
 
+  // Enriched 10.6s Hero Inspect: head-tilt greeting -> tiny pine scurry -> leap -> hover -> flare land & cozy settle!
   function updateHeroInspectGreet(
     f: FeishuFlockEntry,
     t: number,
     dt: number,
     camera: THREE.Camera,
   ): void {
-    inspectClock = (inspectClock + dt) % 9.0;
+    inspectClock = (inspectClock + dt) % 10.6;
     const c = inspectClock;
     f.op = feishuAppear;
-    let targetPerch = 0.96;
-    let targetCrouch = 0.0;
-    let targetFlap = 0.0;
-    let targetBank = 0.0;
-    let targetLift = 0.0;
-    let targetSpeed = 0.0;
-    const targetHeadYaw = Math.sin(t * 1.45) * 0.24;
-    let targetHeadPitch = 0.02 + Math.sin(t * 0.85) * 0.08;
-    let targetPitchOff = 0.0;
+    const pose: FeishuPoseTarget = {
+      perch: 0.96,
+      yaw: Math.sin(t * 1.45) * 0.22,
+      pitch: 0.03 + Math.sin(t * 0.9) * 0.07,
+    };
 
-    if (c < 1.1) {
-      // Phase A (0–1.10s): Perched upright on sculpted Song pine bough, warmly greeting viewer!
+    if (c < 1.85) {
       f.showTrail = false;
       f.initialized = false;
       f.curPos.copy(FEISHU_PERCH_POS);
-      f.curPos.y += Math.sin(t * 2.2) * 0.014;
+      f.curPos.y += Math.sin(t * 2.2) * 0.012;
       f.nextPos.copy(FEISHU_PERCH_LOOK);
+      const env = Math.sin(Math.min(1, c / 1.85) * Math.PI);
+      pose.roll = 0.26 * env;
+      pose.yaw = 0.14 * env;
       inspectChirpFired = false;
-    } else if (c < 1.55) {
-      // Phase B (1.10–1.55s): Adorable crouch anticipation + chirp right before leaping!
-      const u = (c - 1.1) / 0.45;
+    } else if (c < 2.85) {
+      const u = (c - 1.85) / 1.0;
       f.showTrail = false;
-      targetPerch = THREE.MathUtils.lerp(0.96, 0.2, u);
-      targetCrouch = Math.sin(u * Math.PI);
-      targetHeadPitch = -0.14 * targetCrouch;
-      targetFlap = Math.max(0, (u - 0.4) / 0.6) * 0.78;
+      f.curPos.set(
+        FEISHU_PERCH_POS.x + Math.sin(u * Math.PI) * 0.16,
+        FEISHU_PERCH_POS.y + Math.abs(Math.sin(u * Math.PI * 3.0)) * 0.035,
+        FEISHU_PERCH_POS.z,
+      );
+      f.nextPos.copy(FEISHU_PERCH_LOOK);
+      pose.perch = 0.22;
+      pose.walk = Math.sin(u * Math.PI);
+      pose.roll = -0.14 * pose.walk;
+      f.curWalkPhase += dt * 15.0;
+    } else if (c < 3.35) {
+      const u = (c - 2.85) / 0.5;
+      f.showTrail = false;
+      pose.perch = THREE.MathUtils.lerp(0.9, 0.18, u);
+      pose.crouch = Math.sin(u * Math.PI);
+      pose.pitch = -0.15 * pose.crouch;
+      pose.flap = Math.max(0, (u - 0.4) / 0.6) * 0.78;
       f.curPos.copy(FEISHU_PERCH_POS);
       f.curPos.y += Math.max(0, u - 0.5) * 0.36;
       f.nextPos.copy(FEISHU_PERCH_LOOK);
@@ -659,53 +1033,52 @@ export function buildNanyanFeishuEcosystem({
         inspectChirpFired = true;
         onPlayFoley('feishu_chirp', { pan: -0.22, intensity: 0.72 });
       }
-    } else if (c < 7.6) {
-      // Phase C (1.55–7.60s): Wide-winged close-up thermal hover & banking figure-8 strictly centered in open sky (zero HUD/nav clip!)
-      const u = (c - 1.55) / 6.05;
+    } else if (c < 8.4) {
+      const u = (c - 3.35) / 5.05;
       const a = u * Math.PI * 2.0;
       const env =
         Math.sin(Math.min(1, u * 4.5) * Math.PI * 0.5) *
         Math.sin(Math.min(1, (1 - u) * 4.5) * Math.PI * 0.5);
-      const ox = Math.sin(a) * 0.3 * env;
-      const oy = 0.24 + Math.sin(a * 2.0) * 0.11 * env + Math.sin(t * 3.1) * 0.035;
-      const oz = -Math.sin(a) * 0.22 * env + (1.0 - Math.cos(a)) * 0.14 * env;
-      f.curPos.set(FEISHU_PERCH_POS.x + ox, FEISHU_PERCH_POS.y + oy, FEISHU_PERCH_POS.z + oz);
+      f.curPos.set(
+        FEISHU_PERCH_POS.x + Math.sin(a) * 0.3 * env,
+        FEISHU_PERCH_POS.y + 0.24 + Math.sin(a * 2.0) * 0.11 * env + Math.sin(t * 3.1) * 0.035,
+        FEISHU_PERCH_POS.z - Math.sin(a) * 0.22 * env + (1.0 - Math.cos(a)) * 0.14 * env,
+      );
       f.nextPos.set(
         camera.position.x + Math.cos(a) * 1.15,
         f.curPos.y + Math.cos(a * 2.0) * 0.18 + 0.02,
         camera.position.z - Math.cos(a) * 0.85,
       );
       f.showTrail = env > 0.22;
-      targetPerch = 0.0;
-      targetFlap = Math.sin(t * 7.2) * 0.65 + 0.16;
-      targetBank = THREE.MathUtils.clamp(-Math.cos(a) * 0.36, -0.4, 0.4);
-      targetLift = 0.42 + Math.cos(a * 2.0) * 0.34;
-      targetSpeed = 0.2;
-      targetHeadPitch = 0.02;
-      targetPitchOff = 0.12 + Math.cos(a * 2.0) * 0.06;
-    } else {
-      // Phase D (7.60–9.00s): Buoyant flare-up soft landing back onto the pine bough!
-      const u = (c - 7.6) / 1.4;
+      pose.perch = 0;
+      pose.flap = Math.sin(t * 7.2) * 0.65 + 0.16;
+      pose.bank = THREE.MathUtils.clamp(-Math.cos(a) * 0.36, -0.4, 0.4);
+      pose.lift = 0.42 + Math.cos(a * 2.0) * 0.34;
+      pose.speed = 0.2;
+      pose.yaw = Math.sin(a) * 0.24;
+      pose.pitch = 0.02;
+      pose.pitchOff = 0.12 + Math.cos(a * 2.0) * 0.06;
+    } else if (c < 9.55) {
+      const u = (c - 8.4) / 1.15;
       const s = u * u * (3 - 2 * u);
       f.showTrail = false;
       f.curPos.set(FEISHU_PERCH_POS.x, FEISHU_PERCH_POS.y + (1.0 - s) * 0.26, FEISHU_PERCH_POS.z);
       f.nextPos.copy(FEISHU_PERCH_LOOK);
-      targetPerch = s * 0.96;
-      targetLift = (1.0 - s) * 0.85;
-      targetFlap = (1.0 - s) * Math.sin(u * Math.PI * 3.0) * 0.55;
-      targetPitchOff = (1.0 - s) * 0.22;
+      pose.perch = s * 0.92;
+      pose.lift = (1.0 - s) * 0.85;
+      pose.flap = (1.0 - s) * Math.sin(u * Math.PI * 3.0) * 0.55;
+      pose.pitchOff = (1.0 - s) * 0.22;
+      pose.shake = u > 0.68 ? Math.sin(((u - 0.68) / 0.32) * Math.PI) * 0.85 : 0;
+    } else {
+      const rEnv = Math.sin(((c - 9.55) / 1.05) * Math.PI);
+      f.showTrail = false;
+      f.curPos.copy(FEISHU_PERCH_POS);
+      f.nextPos.copy(FEISHU_PERCH_LOOK);
+      pose.perch = 1.0 - rEnv * 0.88;
+      pose.rest = rEnv * 0.82;
+      pose.blink = Math.max(computeOrganicBlink(t, 0.3), rEnv * 0.85);
     }
-
-    f.curPerch = THREE.MathUtils.damp(f.curPerch, targetPerch, 6.5, dt);
-    f.curCrouch = THREE.MathUtils.damp(f.curCrouch, targetCrouch, 8.0, dt);
-    f.curFlap = THREE.MathUtils.damp(f.curFlap, targetFlap, 9.0, dt);
-    f.curBank = THREE.MathUtils.damp(f.curBank, targetBank, 6.0, dt);
-    f.curLift = THREE.MathUtils.damp(f.curLift, targetLift, 6.0, dt);
-    f.curSpeedBias = THREE.MathUtils.damp(f.curSpeedBias, targetSpeed, 6.0, dt);
-    f.curPitchOffset = THREE.MathUtils.damp(f.curPitchOffset, targetPitchOff, 6.0, dt);
-    f.curHeadYaw = THREE.MathUtils.damp(f.curHeadYaw, targetHeadYaw, 6.5, dt);
-    f.curHeadPitch = THREE.MathUtils.damp(f.curHeadPitch, targetHeadPitch, 6.5, dt);
-    f.curBlink = computeBlink(t, 0.3);
+    dampPose(f, dt, t, pose);
   }
 
   function updateFeishu(
@@ -722,21 +1095,22 @@ export function buildNanyanFeishuEcosystem({
 
     const hero = feishuFlock[0];
     if (isInspecting && !wasInspecting) {
-      inspectClock = 0.45;
+      inspectClock = 0.15;
       inspectChirpFired = false;
     } else if (!isInspecting && wasInspecting && hero) {
-      // Return hero smoothly to pine perch upon exiting inspect
-      hero.state = 'CLIFF_PERCH';
-      hero.timer = 4.6;
+      hero.state = 'PERCH_IDLE';
+      hero.zone = 'pine';
+      hero.zoneU = 0.5;
+      hero.timer = 4.2;
       hero.initialized = false;
     }
     wasInspecting = isInspecting;
 
     const approach = THREE.MathUtils.smoothstep(-camera.position.z, 76.0, 112.0);
     const depart = 1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 162.0, 180.0);
-    const targetAppear = isInspecting ? 1.0 : approach * depart;
-    // Snap solid opaque immediately upon entering Hero Inspect (ZERO half-transparent ghost/X-ray frames!)
-    feishuAppear = isInspecting ? 1.0 : THREE.MathUtils.damp(feishuAppear, targetAppear, 3.0, dt);
+    feishuAppear = isInspecting
+      ? 1.0
+      : THREE.MathUtils.damp(feishuAppear, approach * depart, 3.0, dt);
 
     const vis = feishuAppear > 0.015;
     feishuRoot.visible = vis;
@@ -752,55 +1126,160 @@ export function buildNanyanFeishuEcosystem({
     const speedMul =
       (1.0 + feishuSwoopBoost * 0.42) * THREE.MathUtils.lerp(1.0, 0.78, feishuInspectMix);
 
-    // Pass 1: advance 5-state ecological state machine for each glider
     activeGliders.length = 0;
     feishuFlock.forEach((f, idx) => {
       f.op = 0.0;
       f.showTrail = false;
-
       if (isInspecting && idx === 0) {
         updateHeroInspectGreet(f, t, dt, camera);
         return;
       }
 
-      if (f.state === 'CLIFF_PERCH') {
+      if (f.wakeShakeT > 0) f.wakeShakeT = Math.max(0, f.wakeShakeT - dt);
+      const shakeVal = f.wakeShakeT > 0 ? Math.sin((f.wakeShakeT / 0.55) * Math.PI) : 0.0;
+
+      // 1) PERCH_IDLE: alert upright perch + camera gaze + curious head-tilt ("歪头杀")
+      if (f.state === 'PERCH_IDLE') {
         f.timer -= dt;
         f.op = feishuAppear;
-        f.curPos.copy(FEISHU_PERCH_POS);
-        f.curPos.y += Math.sin(t * 2.1) * 0.014;
-        f.nextPos.copy(FEISHU_PERCH_LOOK);
-        f.curPerch = THREE.MathUtils.damp(f.curPerch, 1.0, 5.5, dt);
-        f.curCrouch = THREE.MathUtils.damp(f.curCrouch, 0.0, 6.0, dt);
-        f.curFlap = THREE.MathUtils.damp(f.curFlap, 0.0, 6.0, dt);
-        f.curBank = THREE.MathUtils.damp(f.curBank, 0.0, 5.0, dt);
-        f.curLift = THREE.MathUtils.damp(f.curLift, 0.0, 5.0, dt);
-        f.curSpeedBias = THREE.MathUtils.damp(f.curSpeedBias, 0.0, 5.0, dt);
-        f.curPitchOffset = THREE.MathUtils.damp(f.curPitchOffset, 0.0, 5.0, dt);
-        f.curHeadYaw = THREE.MathUtils.damp(
-          f.curHeadYaw,
-          Math.sin(t * 1.15) * 0.34 + Math.sin(t * 0.48) * 0.14,
-          5.0,
-          dt,
-        );
-        f.curHeadPitch = THREE.MathUtils.damp(
-          f.curHeadPitch,
-          Math.sin(t * 0.76) * 0.12 + 0.05,
-          5.0,
-          dt,
-        );
-        f.curBlink = computeBlink(t, idx * 1.3);
-        if (f.timer <= 0) {
-          f.state = 'LEAP_LAUNCH';
-          f.launchT = 0.0;
-          f.chirpPlayed = false;
-          const { curve, tpl } = buildPerturbedCurve(0);
-          f.curve = curve;
-          f.tpl = tpl;
-          f.routeIdx = 0;
+        sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+        f.curPos.y += Math.sin(t * 2.1 + idx) * 0.012;
+        defaultZoneLook(f.zone, f.curPos, f.nextPos);
+        const g = computeGazeAndTilt(f, t, camera, 1.0);
+        dampPose(f, dt, t, {
+          perch: 1.0,
+          shake: shakeVal,
+          yaw: g.yaw,
+          pitch: g.pitch,
+          roll: g.roll,
+        });
+        if (f.timer <= 0) chooseNextResidentAction(f);
+        return;
+      }
+
+      // 2) REST_NAP: cozy curled-tail nap on pine bough or slate parapet + proximity wake-up!
+      if (f.state === 'REST_NAP') {
+        f.timer -= dt;
+        f.napElapsed += dt;
+        f.op = feishuAppear;
+        sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+        defaultZoneLook(f.zone, f.curPos, f.nextPos);
+        dampPose(f, dt, t, {
+          rest: 1.0,
+          rPerch: 4.2,
+          rRest: 3.8,
+          rHead: 3.0,
+          rBlink: 6.0,
+          yaw: 0.14 * f.tiltDir,
+          pitch: -0.06,
+          roll: 0.1 * f.tiltDir,
+          blink: 0.9 + Math.sin(t * 1.15 + idx) * 0.04,
+        });
+        if (f.timer <= 0 || (f.napElapsed > 2.2 && f.curPos.distanceTo(camera.position) < 8.6)) {
+          f.state = 'PERCH_IDLE';
+          f.timer = 3.2 + Math.random() * 1.8;
+          f.wakeShakeT = 0.5;
+          f.tiltDir *= -1;
         }
         return;
       }
 
+      // 3) GROUND_WALK: stop-sniff-scurry along sculpted pine bough & 6.6m cliffside slate parapet!
+      if (f.state === 'GROUND_WALK') {
+        f.op = feishuAppear;
+        if (f.walkPauseT > 0) {
+          f.walkPauseT -= dt;
+          sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+          sampleZonePoint(
+            f.zone,
+            THREE.MathUtils.clamp(f.zoneU + (f.walkTargetU >= f.zoneU ? 0.06 : -0.06), 0, 1),
+            f.nextPos,
+            f,
+          );
+          const g = computeGazeAndTilt(f, t, camera, 1.1);
+          dampPose(f, dt, t, { perch: 0.58, yaw: g.yaw, pitch: g.pitch + 0.06, roll: g.roll });
+          return;
+        }
+        const dir = f.walkTargetU >= f.zoneU ? 1 : -1;
+        const prevPos = sampleZonePoint(f.zone, f.zoneU, _tmpPt, f);
+        f.zoneU += dir * Math.min(Math.abs(f.walkTargetU - f.zoneU), f.walkSpeed * dt);
+        sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+        f.curWalkPhase += f.curPos.distanceTo(prevPos) * 13.5; // Foot-locked stride cadence!
+        f.curPos.y += Math.abs(Math.sin(f.curWalkPhase * 0.5)) * 0.036;
+        sampleZonePoint(f.zone, THREE.MathUtils.clamp(f.zoneU + dir * 0.06, 0, 1), f.nextPos, f);
+        dampPose(f, dt, t, {
+          perch: 0.14,
+          walk: 1.0,
+          yaw: Math.sin(f.curWalkPhase * 0.5) * 0.1,
+          pitch: 0.06,
+          roll: Math.sin(f.curWalkPhase * 0.5) * 0.06,
+        });
+        if (Math.abs(f.walkTargetU - f.zoneU) > 0.22 && Math.random() < dt * 0.58) {
+          f.walkPauseT = 0.75 + Math.random() * 0.65;
+          f.tiltDir *= -1;
+          return;
+        }
+        if (Math.abs(f.walkTargetU - f.zoneU) < 0.015) {
+          f.state = 'PERCH_IDLE';
+          f.timer = 2.8 + Math.random() * 2.2;
+        }
+        return;
+      }
+
+      // 4) SHORT_HOP: agile wing-assisted hop between pine bough, gilded post & parapet rail
+      if (f.state === 'SHORT_HOP') {
+        f.hopT += dt;
+        const u = Math.min(1.0, f.hopT / f.hopDur);
+        f.op = feishuAppear;
+        if (u < 0.22) {
+          const cu = u / 0.22;
+          f.curPos.copy(f.hopFrom);
+          f.nextPos.copy(f.hopTo);
+          dampPose(f, dt, t, {
+            perch: 0.45,
+            crouch: Math.sin(cu * Math.PI * 0.5),
+            pitch: -0.18 * cu,
+          });
+        } else {
+          const au = (u - 0.22) / 0.78;
+          const ease = au * au * (3 - 2 * au);
+          f.curPos.lerpVectors(f.hopFrom, f.hopTo, ease);
+          f.curPos.y += Math.sin(au * Math.PI) * f.hopArcH;
+          f.nextPos.lerpVectors(f.hopFrom, f.hopTo, Math.min(1.0, ease + 0.14));
+          f.nextPos.y += Math.sin(Math.min(1.0, au + 0.1) * Math.PI) * f.hopArcH;
+          f.showTrail = f.hopArcH > 0.6 && au > 0.15 && au < 0.85;
+          const flare = THREE.MathUtils.smoothstep(au, 0.68, 1.0);
+          dampPose(f, dt, t, {
+            perch: flare * 0.92,
+            flap: Math.sin(au * Math.PI * 2.5) * 0.78,
+            lift: 0.45 + flare * 0.45,
+            pitchOff: flare * 0.2,
+          });
+          if (!f.chirpPlayed && f.hopArcH > 0.6 && typeof onPlayFoley === 'function') {
+            f.chirpPlayed = true;
+            if (f.curPos.distanceTo(camera.position) < 22.0) {
+              onPlayFoley('feishu_chirp', {
+                pan: THREE.MathUtils.clamp((f.curPos.x - camera.position.x) * 0.08, -0.6, 0.6),
+                intensity: 0.48,
+              });
+            }
+          }
+        }
+        if (u >= 1.0) {
+          f.zone = f.hopDestZone;
+          f.zoneU = f.hopDestU;
+          if (f.zone === 'parapet_s' || f.zone === 'parapet_n') {
+            startGroundWalk(f, f.zoneU < 0.5 ? 0.82 : 0.16);
+          } else {
+            f.state = 'PERCH_IDLE';
+            f.timer = 3.0 + Math.random() * 2.0;
+            f.wakeShakeT = 0.4;
+          }
+        }
+        return;
+      }
+
+      // 5) LEAP_LAUNCH: crouch anticipation + launch onto scenic canyon route
       if (f.state === 'LEAP_LAUNCH') {
         f.launchT += dt;
         const u = Math.min(1.0, f.launchT / 1.08);
@@ -809,38 +1288,28 @@ export function buildNanyanFeishuEcosystem({
         const launchNext = f.curve.getPoint(0.08, _launchNext);
         if (u < 0.46) {
           const cu = u / 0.46;
-          f.curPos.copy(FEISHU_PERCH_POS);
+          f.curPos.copy(f.launchStart);
           f.nextPos.copy(launchEnd);
-          f.curPerch = THREE.MathUtils.damp(
-            f.curPerch,
-            THREE.MathUtils.lerp(1.0, 0.42, cu),
-            8.0,
-            dt,
-          );
-          f.curCrouch = THREE.MathUtils.damp(f.curCrouch, Math.sin(cu * Math.PI * 0.5), 9.0, dt);
-          f.curHeadPitch = THREE.MathUtils.damp(f.curHeadPitch, -0.22 * cu, 7.0, dt);
-          f.curFlap = THREE.MathUtils.damp(f.curFlap, 0.0, 7.0, dt);
+          dampPose(f, dt, t, {
+            perch: THREE.MathUtils.lerp(1.0, 0.42, cu),
+            crouch: Math.sin(cu * Math.PI * 0.5),
+            pitch: -0.22 * cu,
+          });
         } else {
           const su = (u - 0.46) / 0.54;
           const ease = 1.0 - Math.pow(1.0 - su, 2.2);
-          f.curPos.lerpVectors(FEISHU_PERCH_POS, launchEnd, ease);
+          f.curPos.lerpVectors(f.launchStart, launchEnd, ease);
           f.curPos.y += Math.sin(su * Math.PI) * 0.45;
           f.nextPos.copy(launchNext);
           f.showTrail = su > 0.35;
-          f.curPerch = THREE.MathUtils.damp(f.curPerch, 0.0, 9.0, dt);
-          f.curCrouch = THREE.MathUtils.damp(f.curCrouch, 0.0, 9.0, dt);
-          f.curFlap = THREE.MathUtils.damp(
-            f.curFlap,
-            Math.sin(su * Math.PI * 3.2) * 0.92,
-            12.0,
-            dt,
-          );
-          f.curLift = THREE.MathUtils.damp(f.curLift, 0.65, 7.0, dt);
-          f.curHeadPitch = THREE.MathUtils.damp(f.curHeadPitch, 0.1, 7.0, dt);
+          dampPose(f, dt, t, {
+            flap: Math.sin(su * Math.PI * 3.2) * 0.92,
+            lift: 0.65,
+            pitch: 0.1,
+          });
           if (!f.chirpPlayed && typeof onPlayFoley === 'function') {
             f.chirpPlayed = true;
-            const dCam = f.curPos.distanceTo(camera.position);
-            if (dCam < 28.0) {
+            if (f.curPos.distanceTo(camera.position) < 28.0) {
               onPlayFoley('feishu_chirp', {
                 pan: THREE.MathUtils.clamp((f.curPos.x - camera.position.x) * 0.08, -0.6, 0.6),
                 intensity: 0.68,
@@ -848,7 +1317,6 @@ export function buildNanyanFeishuEcosystem({
             }
           }
         }
-        f.curBlink = computeBlink(t, idx * 1.3);
         if (u >= 1.0) {
           f.state = 'THERMAL_GLIDE';
           f.u = 0.02;
@@ -858,46 +1326,74 @@ export function buildNanyanFeishuEcosystem({
         return;
       }
 
-      if (f.state === 'HIDDEN_REST') {
-        f.timer -= dt;
-        if (f.timer <= 0) {
-          if (idx === 0) {
-            f.state = 'CLIFF_PERCH';
-            f.timer = 4.6 + Math.random() * 2.2;
-            f.curPerch = 0.85;
-            f.initialized = false;
-          } else {
-            assignFeishuFlight(f, { forceRoute: null, startU: 0.0 });
-          }
+      // 6) PERCH_LAND: smooth buoyant flare-up landing back onto pine bough or parapet post (zero teleport!)
+      if (f.state === 'PERCH_LAND' && f.landCurve) {
+        f.landT += dt;
+        const u = Math.min(1.0, f.landT / f.landDur);
+        const s = 1.0 - Math.pow(1.0 - u, 2.35);
+        f.op = feishuAppear;
+        f.showTrail = u < 0.62;
+        f.landCurve.getPoint(s, f.curPos);
+        if (u < 0.85) f.landCurve.getPoint(Math.min(1.0, s + 0.06), f.nextPos);
+        else defaultZoneLook(f.landZone, f.curPos, f.nextPos);
+        const flare = THREE.MathUtils.smoothstep(u, 0.35, 0.92);
+        const touch = THREE.MathUtils.smoothstep(u, 0.72, 1.0);
+        dampPose(f, dt, t, {
+          perch: touch * 0.98,
+          flap: (1.0 - touch) * Math.sin(u * Math.PI * 4.0) * 0.82,
+          lift: flare * (1.0 - touch * 0.85) * 0.95,
+          bank: (1.0 - u) * 0.18,
+          pitchOff: flare * (1.0 - touch) * 0.28,
+          pitch: 0.04,
+        });
+        if (u >= 1.0) {
+          f.zone = f.landZone;
+          f.zoneU = f.landU;
+          f.state = 'PERCH_IDLE';
+          f.timer = 3.8 + Math.random() * 2.4;
+          f.wakeShakeT = 0.48;
+          f.initialized = false;
         }
         return;
       }
 
-      // THERMAL_GLIDE & CLOUD_DIVE along 3D Catmull-Rom aerodynamics spline
+      // 7) HIDDEN_REST (used only briefly by far canyon sky gliders #1 & #2 between flights)
+      if (f.state === 'HIDDEN_REST') {
+        f.timer -= dt;
+        if (f.timer <= 0) assignFeishuFlight(f, { forceRoute: null, startU: 0.0 });
+        return;
+      }
+
+      // 8) THERMAL_GLIDE & CLOUD_DIVE along 3D Catmull-Rom aerodynamics spline
       const uNow = THREE.MathUtils.clamp(f.u, 0.015, 0.985);
       f.curve.getPoint(uNow, _fPos);
       f.curve.getPoint(Math.max(0.0, uNow - 0.022), _fPrev);
       f.curve.getPoint(Math.min(1.0, uNow + 0.022), _fNext);
-
       _fTanPrev.subVectors(_fPos, _fPrev).normalize();
       _fTan.subVectors(_fNext, _fPos).normalize();
 
       if (f.u > 0.78 && f.state === 'THERMAL_GLIDE') f.state = 'CLOUD_DIVE';
-      const isDiving = f.state === 'CLOUD_DIVE';
+      const isDiving = f.state === 'CLOUD_DIVE' && !f.tpl.returnLoop;
       const slope = THREE.MathUtils.clamp(_fTan.y, -0.45, 0.45);
-      const energyMul = THREE.MathUtils.clamp((isDiving ? 1.18 : 1.0) - slope * 0.78, 0.76, 1.38);
-      f.u += dt * f.speed * speedMul * energyMul;
+      f.u +=
+        dt *
+        f.speed *
+        speedMul *
+        THREE.MathUtils.clamp((isDiving ? 1.18 : 1.0) - slope * 0.78, 0.76, 1.38);
 
+      if (f.tpl.returnLoop && f.u >= 0.96) {
+        startPerchLand(f);
+        return;
+      }
       if (f.u >= 1.0) {
         f.initialized = false;
         f.state = 'HIDDEN_REST';
-        f.timer = idx === 0 ? 1.4 + Math.random() * 1.0 : 1.5 + Math.random() * 2.2;
+        f.timer = 1.4 + Math.random() * 2.0;
         return;
       }
 
-      const edgeIn =
-        idx === 0 && f.routeIdx === 0 ? 1.0 : THREE.MathUtils.smoothstep(f.u, 0.0, 0.14);
-      const edgeOut = 1.0 - THREE.MathUtils.smoothstep(f.u, 0.84, 1.0);
+      const edgeIn = f.tpl.returnLoop ? 1.0 : THREE.MathUtils.smoothstep(f.u, 0.0, 0.14);
+      const edgeOut = f.tpl.returnLoop ? 1.0 : 1.0 - THREE.MathUtils.smoothstep(f.u, 0.84, 1.0);
       f.op = feishuAppear * edgeIn * edgeOut;
       f.showTrail = true;
 
@@ -915,49 +1411,29 @@ export function buildNanyanFeishuEcosystem({
         -0.62,
         0.62,
       );
-      // Intermittent wingbeats on climb / thermal lift, tucked steady sweep on cloud dive
       const beatBurst = Math.pow(Math.max(0.0, Math.sin(t * 0.85 + idx * 1.9)), 4.0);
-      const targetFlap = isDiving
-        ? -0.22
-        : beatBurst * Math.sin(t * 9.5 + idx) * 0.62 + Math.max(0, slope) * 0.35;
-
-      f.curPerch = THREE.MathUtils.damp(f.curPerch, 0.0, 7.0, dt);
-      f.curCrouch = THREE.MathUtils.damp(f.curCrouch, 0.0, 7.0, dt);
-      f.curFlap = THREE.MathUtils.damp(f.curFlap, targetFlap, 8.5, dt);
-      f.curBank = THREE.MathUtils.damp(f.curBank, targetBank, 5.5, dt);
-      f.curLift = THREE.MathUtils.damp(
-        f.curLift,
-        THREE.MathUtils.clamp(slope * 2.2, -0.5, 1.0),
-        5.0,
-        dt,
-      );
-      f.curSpeedBias = THREE.MathUtils.damp(
-        f.curSpeedBias,
-        THREE.MathUtils.clamp((isDiving ? 0.55 : 0.0) - slope * 1.8, -0.4, 0.72),
-        5.0,
-        dt,
-      );
-      f.curPitchOffset = THREE.MathUtils.damp(
-        f.curPitchOffset,
-        THREE.MathUtils.clamp(slope * 0.32 + Math.sin(t * 2.4 + idx) * 0.055, -0.22, 0.26),
-        5.5,
-        dt,
-      );
-      f.curHeadYaw = THREE.MathUtils.damp(
-        f.curHeadYaw,
-        THREE.MathUtils.clamp(-targetBank * 0.42 + Math.sin(t * 1.6 + idx) * 0.1, -0.32, 0.32),
-        6.0,
-        dt,
-      );
-      f.curHeadPitch = THREE.MathUtils.damp(f.curHeadPitch, isDiving ? -0.14 : 0.06, 6.0, dt);
-      f.curBlink = computeBlink(t, idx * 1.7);
+      dampPose(f, dt, t, {
+        flap: isDiving
+          ? -0.22
+          : beatBurst * Math.sin(t * 9.5 + idx) * 0.62 + Math.max(0, slope) * 0.35,
+        bank: targetBank,
+        lift: THREE.MathUtils.clamp(slope * 2.2, -0.5, 1.0),
+        speed: THREE.MathUtils.clamp((isDiving ? 0.55 : 0.0) - slope * 1.8, -0.4, 0.72),
+        pitchOff: THREE.MathUtils.clamp(
+          slope * 0.32 + Math.sin(t * 2.4 + idx) * 0.055,
+          -0.22,
+          0.26,
+        ),
+        yaw: THREE.MathUtils.clamp(-targetBank * 0.42 + Math.sin(t * 1.6 + idx) * 0.1, -0.32, 0.32),
+        pitch: isDiving ? -0.14 : 0.06,
+      });
 
       f.curPos.copy(_fPos);
       f.nextPos.copy(_fNext);
       activeGliders.push(f);
     });
 
-    // Pass 2: soft pairwise separation so no two airborne gliders ever intersect
+    // Pass 2: soft pairwise separation so airborne gliders never intersect
     const MIN_SEP = 3.8;
     for (let i = 0; i < activeGliders.length; i++) {
       for (let j = i + 1; j < activeGliders.length; j++) {
@@ -983,7 +1459,7 @@ export function buildNanyanFeishuEcosystem({
       }
     }
 
-    // Pass 3: apply final transforms, unified shared shader uniforms & banked cloud-wake trails
+    // Pass 3: apply transforms, smooth turn damping, unified shader uniforms & cloud-wake trails
     feishuFlock.forEach((f, idx) => {
       const gliderOp = f.op || 0.0;
       const gVis = gliderOp > 0.015;
@@ -991,32 +1467,47 @@ export function buildNanyanFeishuEcosystem({
       f.trail.mesh.visible = gVis && f.showTrail;
       if (!gVis) return;
 
-      const isHeroPinned =
-        idx === 0 && (isInspecting || f.state === 'CLIFF_PERCH' || f.state === 'LEAP_LAUNCH');
+      const isPinned = (idx === 0 && isInspecting) || GROUNDED_STATES.has(f.state);
       f.sepOffset.multiplyScalar(Math.exp(-dt * 2.5));
-      if (isHeroPinned) {
+      if (isPinned) {
         _fPos.copy(f.curPos);
         _fNext.copy(f.nextPos);
       } else {
         _fPos.copy(f.curPos).add(f.sepOffset);
         enforceNanyanClearance(_fPos, f.tpl.crossPool);
-        // Keep companion gliders cleanly out of Hero Inspect close-up frame (no micro-clone photobombing fingertips!)
         if (feishuInspectMix > 0.08 && _fPos.x > -17.5) {
           _fPos.x = THREE.MathUtils.lerp(_fPos.x, -18.8, feishuInspectMix);
         }
         _fNext.copy(f.nextPos).add(f.sepOffset);
       }
 
+      // Smoothly damp facing direction so transitions between walk -> idle -> hop -> land never snap!
+      _wantDir.subVectors(_fNext, _fPos);
+      if (_wantDir.lengthSq() > 1e-6) {
+        _wantDir.normalize();
+        if (f.smoothLookDir.lengthSq() < 1e-6) {
+          f.smoothLookDir.copy(_wantDir);
+        } else {
+          f.smoothLookDir.lerp(
+            _wantDir,
+            1.0 - Math.exp(-(isPinned ? 7.5 : 14.0) * Math.min(dt, 0.1)),
+          );
+          if (f.smoothLookDir.lengthSq() < 1e-6) f.smoothLookDir.copy(_wantDir);
+          else f.smoothLookDir.normalize();
+        }
+        _fNext.copy(_fPos).add(f.smoothLookDir);
+      }
+
       f.grp.position.copy(_fPos);
       f.grp.lookAt(_fNext);
       f.grp.rotateZ(f.curBank);
       f.modelSlot.rotation.x = -f.curPitchOffset;
-      f.modelSlot.rotation.y = isHeroPinned
+      f.modelSlot.rotation.y = isPinned
         ? 0.0
         : THREE.MathUtils.clamp(-f.curBank * 0.18, -0.18, 0.18);
 
       if (
-        !isHeroPinned &&
+        !isPinned &&
         !f.nearPassSfxPlayed &&
         f.u > 0.25 &&
         f.u < 0.72 &&
@@ -1047,9 +1538,14 @@ export function buildNanyanFeishuEcosystem({
       au.uCrouch.value = f.curCrouch;
       au.uHeadYaw.value = f.curHeadYaw;
       au.uHeadPitch.value = f.curHeadPitch;
+      au.uHeadRoll.value = f.curHeadRoll;
       au.uBlink.value = f.curBlink;
       au.uLift.value = f.curLift;
       au.uSpeed.value = f.curSpeedBias;
+      au.uRest.value = f.curRest;
+      au.uWalkPhase.value = f.curWalkPhase;
+      au.uWalkAmp.value = f.curWalkAmp;
+      au.uShake.value = f.curShake;
 
       for (const fm of f.furMats) {
         fm.uniforms.uInspectMix!.value = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.45;

@@ -19,7 +19,7 @@ export interface InterludeHUDCallbacks {
 
 export interface InterludeHUD {
   readonly root: HTMLElement;
-  update(cut: CutState, pos: number, gateVisible: boolean, reduced: boolean): void;
+  update(cut: CutState, pos: number, reduced: boolean): void;
   showSound(on: boolean): void;
   showPause(value: boolean): void;
   crossing(): void;
@@ -185,28 +185,25 @@ export function createInterludeRootDOM(
     onPause();
   });
 
-  function update(cut: CutState, pos: number, gateVisible: boolean, reduced: boolean): void {
+  function update(cut: CutState, pos: number, reduced: boolean): void {
     const i = cut.chapter;
     const chapter = edit.chapters[i];
     const shot = cut.primary >= 0 ? edit.shots[cut.primary] : undefined;
     if (chapter && (cut.primary !== lastShot || i !== lastChapter)) {
       lastChapter = i;
       lastShot = cut.primary;
-      kicker.textContent = chapter.place;
-      verse.textContent = chapter.verse;
-      status.textContent = `${chapter.title}。${chapter.verse} ${shot?.caption ?? ''} ${shot?.credit ?? ''}`;
+      const nextPlace = shot?.place || chapter.place;
+      const nextVerse = shot?.verse || chapter.verse;
+      kicker.textContent = nextPlace;
+      verse.textContent = nextVerse;
+      status.textContent = `${chapter.title}。${nextVerse} ${shot?.caption ?? ''} ${shot?.credit ?? ''}`;
       for (let j = 0; j < bars.length; j++) {
         bars[j]?.item.setAttribute('aria-current', String(i === j));
       }
       root.dataset.chapter = chapter.id;
     }
 
-    const gateByline = edit.layers.gate.byline ?? '';
-    const line = shot
-      ? gateVisible && cut.primary === 4 && gateByline
-        ? `${shot.byline} · ${gateByline}`
-        : shot.byline
-      : '';
+    const line = shot ? shot.byline : '';
     if (line !== lastCredit) {
       lastCredit = line;
       credit.textContent = line;

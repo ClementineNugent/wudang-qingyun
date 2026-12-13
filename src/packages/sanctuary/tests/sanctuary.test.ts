@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeSummitDawnState } from '../../topography';
 import {
   buildActs3And4,
@@ -24,6 +25,10 @@ function createStubTexLoader() {
 }
 
 describe('sanctuary deep module', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('loads all 7 pre-baked WebP PBR maps with exact sRGB/linear color spaces (no CPU canvas bake)', () => {
     const scene = new THREE.Scene();
     const { loadTex, loaded } = createStubTexLoader();
@@ -174,5 +179,420 @@ describe('sanctuary deep module', () => {
 
     expect(visAt80).toBe(0);
     expect(visAt88).toBeGreaterThan(0);
+  });
+
+  it('steps the Feishu v8 8-state living ecosystem & GPU articulation uniforms cleanly without NaN', () => {
+    const loadedUrls: string[] = [];
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      loadedUrls.push(url);
+      if (url === '/models/wudang_feishu.glb' && onLoad) {
+        const scene = new THREE.Group();
+        const mkBakedMesh = (name: string): THREE.Mesh => {
+          const geo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+          const vc = geo.attributes.position!.count;
+          geo.setAttribute(
+            'color',
+            new THREE.BufferAttribute(new Float32Array(vc * 3).fill(0.8), 3),
+          );
+          geo.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(vc * 2).fill(0.5), 2));
+          const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+          mesh.name = name;
+          return mesh;
+        };
+        for (const name of [
+          'Body_Plush',
+          'Wing_Patagium_L',
+          'Wing_Patagium_R',
+          'Tail_Plume',
+          'Eyes_Obsidian',
+          'Eye_Catchlights',
+          'Nose_And_Whiskers',
+          'Daoist_Robe',
+          'Wudang_Charm_Cord',
+          'Wudang_Charm_Gold',
+        ]) {
+          scene.add(mkBakedMesh(name));
+        }
+        onLoad({ scene } as unknown as GLTF);
+      }
+    });
+
+    const randSeq = [0.5, 0.85, 0.1, 0.2, 0.9, 0.45, 0.72, 0.05, 0.62, 0.31];
+    let randIdx = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => {
+      const v = randSeq[randIdx % randSeq.length] ?? 0.5;
+      randIdx += 1;
+      return v;
+    });
+
+    const scene = new THREE.Scene();
+    const fogAct1 = new THREE.Color(0xc2d5e4);
+    const interactables: THREE.Object3D[] = [];
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    camera.position.set(-4.0, 14.5, -135.0);
+    camera.updateMatrixWorld();
+
+    const cloudIp = buildCloudIpApparitions({
+      scene,
+      fogAct1,
+      interactables,
+      isMobile: false,
+      onUnlockWonder: vi.fn(),
+      onPlayFoley: vi.fn(),
+    });
+
+    expect(cloudIp.feishuFlock.length).toBe(4);
+    const hero = cloudIp.feishuFlock[0]!;
+    const northResident = cloudIp.feishuFlock[3]!;
+    expect(hero.state).toBe('PERCH_IDLE');
+    expect(northResident.state).toBe('REST_NAP');
+
+    // Verify all 5 new GPU articulation uniforms on shared uniforms & velvet fur shader
+    for (const entry of cloudIp.feishuFlock) {
+      expect(entry.animUniforms.uHeadRoll.value).toBe(0);
+      expect(entry.animUniforms.uRest.value).toBe(0);
+      expect(entry.animUniforms.uWalkPhase.value).toBe(0);
+      expect(entry.animUniforms.uWalkAmp.value).toBe(0);
+      expect(entry.animUniforms.uShake.value).toBe(0);
+      const furMat = entry.furMats[0]!;
+      expect(furMat.uniforms.uHeadRoll).toBe(entry.animUniforms.uHeadRoll);
+      expect(furMat.uniforms.uRest).toBe(entry.animUniforms.uRest);
+      expect(furMat.uniforms.uWalkPhase).toBe(entry.animUniforms.uWalkPhase);
+      expect(furMat.uniforms.uWalkAmp).toBe(entry.animUniforms.uWalkAmp);
+      expect(furMat.uniforms.uShake).toBe(entry.animUniforms.uShake);
+      expect(furMat.vertexShader).toContain('feishuRot2');
+      expect(furMat.vertexShader).toContain('smoothstep(0.30, 0.40, abs(p.x))');
+      expect(furMat.fragmentShader).toContain('ridgePlush');
+      expect(furMat.fragmentShader).toContain('softCrevice');
+    }
+
+    // Verify detail material onBeforeCompile patching for both Physical and Basic materials
+    for (const dm of [hero.detailMats.robe, hero.detailMats.catchlight]) {
+      expect(dm.customProgramCacheKey()).toMatch(/^feishu_detail_sync_v3_/);
+      const stubShader = {
+        uniforms: {} as Record<string, THREE.IUniform>,
+        vertexShader: '#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>',
+        fragmentShader: '',
+      };
+      dm.onBeforeCompile(
+        stubShader as unknown as THREE.WebGLProgramParametersWithUniforms,
+        {} as THREE.WebGLRenderer,
+      );
+      expect(stubShader.uniforms.uHeadRoll).toBe(hero.animUniforms.uHeadRoll);
+      expect(stubShader.uniforms.uRest).toBe(hero.animUniforms.uRest);
+      expect(stubShader.uniforms.uWalkPhase).toBe(hero.animUniforms.uWalkPhase);
+      expect(stubShader.uniforms.uWalkAmp).toBe(hero.animUniforms.uWalkAmp);
+      expect(stubShader.uniforms.uShake).toBe(hero.animUniforms.uShake);
+      expect(stubShader.vertexShader).toContain('vec3 _fPosSync = position;');
+      expect(stubShader.vertexShader).toContain('transformed = _fPosSync;');
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNdc = new THREE.Vector2(0, 0);
+    const assertFlockFinite = (): void => {
+      for (const f of cloudIp.feishuFlock) {
+        const au = f.animUniforms;
+        for (const val of [
+          au.uTime.value,
+          au.uBank.value,
+          au.uPerch.value,
+          au.uFlap.value,
+          au.uCrouch.value,
+          au.uHeadYaw.value,
+          au.uHeadPitch.value,
+          au.uHeadRoll.value,
+          au.uBlink.value,
+          au.uLift.value,
+          au.uSpeed.value,
+          au.uRest.value,
+          au.uWalkPhase.value,
+          au.uWalkAmp.value,
+          au.uShake.value,
+          f.grp.position.x,
+          f.grp.position.y,
+          f.grp.position.z,
+        ]) {
+          expect(Number.isFinite(val)).toBe(true);
+        }
+      }
+    };
+
+    // Exercise full 10.6s HERO_INSPECT_GREET cycle
+    let maxRoll = 0;
+    let maxWalkAmp = 0;
+    let maxWalkPhase = 0;
+    let maxShake = 0;
+    let maxRest = 0;
+    let simT = 0;
+    for (let step = 0; step < 220; step++) {
+      simT += 0.05;
+      cloudIp.update({
+        t: simT,
+        dt: 0.05,
+        gateActive: true,
+        camera,
+        currentP: 0.55,
+        summitMix: 0,
+        curFog: fogAct1,
+        mouseNdc,
+        raycaster,
+        inspectKind: 'feishu',
+      });
+      maxRoll = Math.max(maxRoll, Math.abs(hero.animUniforms.uHeadRoll.value));
+      maxWalkAmp = Math.max(maxWalkAmp, hero.animUniforms.uWalkAmp.value);
+      maxWalkPhase = Math.max(maxWalkPhase, hero.animUniforms.uWalkPhase.value);
+      maxShake = Math.max(maxShake, hero.animUniforms.uShake.value);
+      maxRest = Math.max(maxRest, hero.animUniforms.uRest.value);
+      assertFlockFinite();
+    }
+    expect(loadedUrls).toContain('/models/wudang_feishu.glb');
+    expect(loadedUrls.some((u) => u.includes('?v='))).toBe(false);
+    expect(maxRoll).toBeGreaterThan(0.05);
+    expect(maxWalkAmp).toBeGreaterThan(0.2);
+    expect(maxWalkPhase).toBeGreaterThan(1.0);
+    expect(maxShake).toBeGreaterThan(0.1);
+    expect(maxRest).toBeGreaterThan(0.2);
+
+    // Step across the full 8-state living ecosystem without inspect
+    const observedStates = new Set<string>();
+    cloudIp.triggerFeishuGlide();
+    for (let step = 0; step < 900; step++) {
+      simT += 0.05;
+      cloudIp.update({
+        t: simT,
+        dt: 0.05,
+        gateActive: true,
+        camera,
+        currentP: 0.55,
+        summitMix: 0,
+        curFog: fogAct1,
+        mouseNdc,
+        raycaster,
+        inspectKind: null,
+      });
+      for (const f of cloudIp.feishuFlock) {
+        observedStates.add(f.state);
+      }
+      if (step % 30 === 0) assertFlockFinite();
+    }
+
+    for (const expectedState of [
+      'PERCH_IDLE',
+      'REST_NAP',
+      'GROUND_WALK',
+      'SHORT_HOP',
+      'LEAP_LAUNCH',
+      'THERMAL_GLIDE',
+      'CLOUD_DIVE',
+      'PERCH_LAND',
+    ]) {
+      expect(observedStates.has(expectedState)).toBe(true);
+    }
+
+    cloudIp.dispose();
+  });
+
+  it('compiles & updates Zixiao v7.3 floating cliff waterfall, cloud-ribbon, golden-leaves, islets & lantern glow', () => {
+    const loadedUrls: string[] = [];
+    const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+
+    const cliffRockMat = new THREE.MeshStandardMaterial({ name: 'CliffRock_Quartzite' });
+    const pineNeedlesMat = new THREE.MeshStandardMaterial({
+      name: 'CliffPine_Needles',
+      map: dummyTex,
+    });
+    const waterfallMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_Waterfall',
+      map: dummyTex,
+    });
+    const cloudRibbonMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_CloudRibbon',
+      map: dummyTex,
+    });
+    const goldenLeavesMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_GoldenLeaves',
+      map: dummyTex,
+    });
+    const lanternGlowMat = new THREE.MeshStandardMaterial({ name: 'CliffLantern_Glow' });
+    const lanternStoneMat = new THREE.MeshStandardMaterial({ name: 'CliffLantern_Stone' });
+
+    const leavesGeo = new THREE.BufferGeometry();
+    leavesGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Float32Array([
+          // Leaf quad 1 around (-2, 4, 1)
+          -2.1, 3.9, 1.0, -1.9, 3.9, 1.0, -1.9, 4.1, 1.0, -2.1, 4.1, 1.0,
+          // Leaf quad 2 around (3, 5, -2)
+          2.9, 4.9, -2.0, 3.1, 4.9, -2.0, 3.1, 5.1, -2.0, 2.9, 5.1, -2.0,
+        ]),
+        3,
+      ),
+    );
+    leavesGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+
+    const isletL = new THREE.Group();
+    isletL.name = 'Zixiao_Floating_Islet_L';
+    isletL.position.set(-14, 2.0, -4);
+    const isletR = new THREE.Group();
+    isletR.name = 'Zixiao_Floating_Islet_R';
+    isletR.position.set(14, 1.5, -5);
+    const shards = new THREE.Group();
+    shards.name = 'Zixiao_Floating_Shards';
+    shards.position.set(0, -1.0, 3);
+
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(
+      () => new THREE.Texture() as ReturnType<THREE.TextureLoader['load']>,
+    );
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      loadedUrls.push(url);
+      if (url === '/models/zixiao_cliff_island.glb' && onLoad) {
+        const cliffScene = new THREE.Group();
+        const cliffMesh = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), cliffRockMat);
+        cliffMesh.name = 'Zixiao_Floating_Cliff_Island';
+        const pineMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pineNeedlesMat);
+        pineMesh.name = 'CliffPine_Needles_Mesh';
+        const wfMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 8), waterfallMat);
+        wfMesh.name = 'Cliff_Waterfall_01';
+        const crMesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), cloudRibbonMat);
+        crMesh.name = 'Cliff_CloudRibbon_01';
+        const leafMesh = new THREE.Mesh(leavesGeo, goldenLeavesMat);
+        leafMesh.name = 'Cliff_GoldenLeaves_01';
+        const lanternMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), [
+          lanternStoneMat,
+          lanternGlowMat,
+        ]);
+        lanternMesh.name = 'Lantern_Main';
+
+        cliffScene.add(
+          cliffMesh,
+          pineMesh,
+          wfMesh,
+          crMesh,
+          leafMesh,
+          lanternMesh,
+          isletL,
+          isletR,
+          shards,
+        );
+        onLoad({ scene: cliffScene } as unknown as GLTF);
+      }
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xcadbe7);
+    const interactables: THREE.Object3D[] = [];
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    const zixiao = buildZixiaoRoyalPlaza({ scene, fogAct1, materials, interactables });
+    zixiao.ensurePreloaded();
+
+    expect(loadedUrls).toContain('/models/zixiao_main_hall.glb');
+    expect(loadedUrls).toContain('/models/zixiao_censer.glb');
+    expect(loadedUrls).toContain('/models/zixiao_cliff_island.glb');
+    expect(loadedUrls.some((u) => u.includes('?v='))).toBe(false);
+
+    // Verify golden leaves Union-Find vertex attributes
+    const leafCenterAttr = leavesGeo.attributes.aLeafCenter as THREE.BufferAttribute | undefined;
+    const leafSeedAttr = leavesGeo.attributes.aLeafSeed as THREE.BufferAttribute | undefined;
+    expect(leafCenterAttr?.itemSize).toBe(3);
+    expect(leafCenterAttr?.count).toBe(8);
+    expect(leafSeedAttr?.itemSize).toBe(4);
+    expect(leafCenterAttr?.getX(0)).toBeCloseTo(-2.0, 5);
+    expect(leafCenterAttr?.getX(4)).toBeCloseTo(3.0, 5);
+
+    // Verify all v7.3 shader cache keys and onBeforeCompile injections
+    expect(pineNeedlesMat.customProgramCacheKey()).toBe('wudang_cliff_pine_needles_v8');
+    expect(waterfallMat.customProgramCacheKey()).toBe('wudang_cliff_waterfall_v7');
+    expect(cloudRibbonMat.customProgramCacheKey()).toBe('wudang_cliff_cloud_ribbon_v7');
+    expect(goldenLeavesMat.customProgramCacheKey()).toBe('wudang_cliff_golden_leaves_v73');
+    expect(cliffRockMat.customProgramCacheKey()).toBe('wudang_cliff_island_v12');
+
+    const compileMat = (mat: THREE.MeshStandardMaterial) => {
+      const shader = {
+        uniforms: {} as Record<string, THREE.IUniform>,
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader:
+          '#include <common>\n#include <map_fragment>\n#include <color_fragment>\n#include <tonemapping_fragment>',
+      };
+      mat.onBeforeCompile(
+        shader as unknown as THREE.WebGLProgramParametersWithUniforms,
+        {} as THREE.WebGLRenderer,
+      );
+      return shader;
+    };
+
+    const wfShader = compileMat(waterfallMat);
+    expect(wfShader.fragmentShader).toContain('plungeFade');
+    expect(wfShader.fragmentShader).toContain('topFeather');
+    expect(wfShader.uniforms.uWfTime).toBeDefined();
+
+    const crShader = compileMat(cloudRibbonMat);
+    expect(crShader.fragmentShader).toContain('edgeSoft');
+    expect(crShader.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(crShader.uniforms.uCloudTime).toBeDefined();
+
+    const leafShader = compileMat(goldenLeavesMat);
+    expect(leafShader.vertexShader).toContain('aLeafCenter');
+    expect(leafShader.vertexShader).toContain('aLeafSeed');
+    expect(leafShader.fragmentShader).toContain('vLeafGlint');
+
+    const rockShader = compileMat(cliffRockMat);
+    expect(rockShader.fragmentShader).toContain('isFgIslet');
+    expect(rockShader.fragmentShader).toContain('peakHalo');
+    expect(rockShader.fragmentShader).toContain('#include <tonemapping_fragment>');
+
+    // Verify floating islets bobbing and cliff lantern glow pulsing on update()
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    camera.position.set(0, 6.0, -60.0);
+    camera.updateMatrixWorld();
+
+    zixiao.update({
+      t: 1.0,
+      dt: 0.016,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.004,
+      state: {},
+    });
+    const isletLY1 = isletL.position.y;
+    const lanternI1 = lanternGlowMat.emissiveIntensity;
+    expect(Number.isFinite(isletLY1)).toBe(true);
+    expect(isletLY1).not.toBe(2.0);
+    expect(lanternI1).toBeGreaterThanOrEqual(2.0);
+    expect(lanternI1).toBeLessThanOrEqual(2.9);
+
+    zixiao.update({
+      t: 2.5,
+      dt: 0.016,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.004,
+      state: {},
+    });
+    expect(isletL.position.y).not.toBeCloseTo(isletLY1, 4);
+    expect(lanternGlowMat.emissiveIntensity).not.toBeCloseTo(lanternI1, 4);
+
+    // Dispose cleans up cliff float groups & lantern glow refs cleanly
+    zixiao.dispose();
+    const afterDisposeY = isletL.position.y;
+    const afterDisposeGlow = lanternGlowMat.emissiveIntensity;
+    zixiao.update({
+      t: 4.0,
+      dt: 0.016,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.004,
+      state: {},
+    });
+    expect(isletL.position.y).toBe(afterDisposeY);
+    expect(lanternGlowMat.emissiveIntensity).toBe(afterDisposeGlow);
   });
 });

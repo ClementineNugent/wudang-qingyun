@@ -1,36 +1,92 @@
 /**
- * Live Real-Time 3D Cinema Fly-Through Cut (Cut 3 · 「叁 · 飞掠紫霄」).
- * Temporarily pilots the shared main Three.js camera along a dramatic low-to-high
- * crane arc over Zixiao Imperial Plaza & Main Hall, coordinates scene state cleanly
- * via the injected `LiveCutPort`, renders into an offscreen 4x MSAA WebGLRenderTarget
- * for seamless Ink-Wipe compositing, and restores every renderer & camera property in `finally`.
+ * Multi-Cut Live Real-Time 3D Cinema Fly-Through Renderer:
+ *   - 'zixiao'  (Cut 3 · 780M): Sweeping crane skim over Zixiao Mirror Pool up past peacock-blue eaves
+ *   - 'summit'  (Cut 4 · 1612M): Epic low-to-high orbit framing real 3D Tianzhu Golden Hall + Celestial Xuanwu
+ *   - 'xuanyue' (Cut 5 · 180M): Smooth aerial descent landing 1:1 onto Act 0 (p=0.00) Xuanyue Mirror Pool
+ *
+ * Uses two reusable WebGLRenderTargets (`targets[0]` / `targets[1]`, 4x MSAA on hardware WebGL2
+ * and 0x MSAA on software WebGL) so transitions between two live 3D cuts (Zixiao -> Summit -> Xuanyue)
+ * composite cleanly via the injected `LiveCutPort` while restoring every camera & renderer property in `finally`.
  */
 
 import * as THREE from 'three';
-import { clamp01, easeInOut } from './edit-timeline';
+import { clamp01, easeInOut, easeOut } from './edit-timeline';
 import type {
+  Cinema3DCutCurveSample,
   Cinema3DCutOptions,
   Cinema3DCutRenderArgs,
   Cinema3DCutRenderer,
-  Cut3CurveSample,
+  CinemaLiveCutMode,
 } from './types';
 
+const SUMMIT_TERRACE_Y = 16.0;
+
+function detectSoftwareRenderer(renderer: THREE.WebGLRenderer | null | undefined): boolean {
+  try {
+    const gl = renderer?.getContext?.();
+    if (!gl) return false;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const rawInfo = ext
+      ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+      : gl.getParameter(gl.RENDERER);
+    return /swiftshader|llvmpipe|software|mesa offscreen|subzero/i.test(String(rawInfo ?? ''));
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Sample the Cut-3 crane spline position, look target, FOV, and sun elevation at progress `u` (`0..1`).
+ * Sample the live 3D camera curve (`pos`, `look`, `fov`, `sunElev`) at progress `u` (`0..1`)
+ * for `'zixiao'` (Cut 3), `'summit'` (Cut 4), or `'xuanyue'` (Cut 5, landing 1:1 onto Act 0 `p=0.00`).
  */
-export function sampleCinema3DCutCurve(u: number): Cut3CurveSample {
-  const s = easeInOut(clamp01(u));
+export function sampleCinema3DCutCurve(
+  u: number,
+  mode: CinemaLiveCutMode = 'zixiao',
+): Cinema3DCutCurveSample {
+  const clampedU = clamp01(u);
+
+  if (mode === 'summit') {
+    const s = easeInOut(clampedU);
+    return {
+      s,
+      pos: [
+        THREE.MathUtils.lerp(-5.2, 4.8, s),
+        THREE.MathUtils.lerp(SUMMIT_TERRACE_Y + 2.8, SUMMIT_TERRACE_Y + 4.2, s),
+        THREE.MathUtils.lerp(-196.5, -206.5, s),
+      ],
+      look: [
+        THREE.MathUtils.lerp(0.4, -0.4, s),
+        THREE.MathUtils.lerp(SUMMIT_TERRACE_Y + 5.6, SUMMIT_TERRACE_Y + 7.2, s),
+        THREE.MathUtils.lerp(-234.0, -239.0, s),
+      ],
+      fov: THREE.MathUtils.lerp(52.0, 45.0, s),
+      sunElev: 0.44,
+    };
+  }
+
+  if (mode === 'xuanyue') {
+    const s = easeOut(clampedU);
+    return {
+      s,
+      pos: [0.0, THREE.MathUtils.lerp(2.42, 1.42, s), THREE.MathUtils.lerp(11.4, 5.4, s)],
+      look: [0.0, THREE.MathUtils.lerp(1.92, 1.72, s), THREE.MathUtils.lerp(-22.0, -26.0, s)],
+      fov: THREE.MathUtils.lerp(50.5, 44.5, s),
+      sunElev: 0.5,
+    };
+  }
+
+  const s = easeInOut(clampedU);
   const arc = Math.sin(s * Math.PI);
   return {
     s,
     pos: [
-      THREE.MathUtils.lerp(-4.4, 3.8, s),
+      THREE.MathUtils.lerp(-4.6, 3.8, s),
       THREE.MathUtils.lerp(4.95, 9.85, s) - arc * 0.45,
-      THREE.MathUtils.lerp(-68.2, -79.4, s),
+      THREE.MathUtils.lerp(-68.0, -79.4, s),
     ],
-    look: [THREE.MathUtils.lerp(0.65, -0.55, s), THREE.MathUtils.lerp(7.95, 10.85, s), -95.12],
+    look: [THREE.MathUtils.lerp(0.65, -0.55, s), THREE.MathUtils.lerp(7.9, 10.9, s), -95.12],
     fov: THREE.MathUtils.lerp(56.0, 44.0, s),
-    sunElev: THREE.MathUtils.lerp(0.5, 0.62, s),
+    sunElev: THREE.MathUtils.lerp(0.62, 0.72, s),
   };
 }
 
@@ -39,8 +95,10 @@ export function createCinema3DCutRenderer({
   scene,
   camera,
   liveCutPort = null,
+  isSoftwareWebGL,
 }: Cinema3DCutOptions): Cinema3DCutRenderer {
-  let rt: THREE.WebGLRenderTarget | null = null;
+  const softwareGL = isSoftwareWebGL ?? detectSoftwareRenderer(renderer);
+  const targets: [THREE.WebGLRenderTarget | null, THREE.WebGLRenderTarget | null] = [null, null];
   let rtW = 0;
   let rtH = 0;
 
@@ -52,43 +110,57 @@ export function createCinema3DCutRenderer({
   const curPos = new THREE.Vector3();
   const curLook = new THREE.Vector3();
 
-  function ensureTarget(): THREE.WebGLRenderTarget | null {
+  function ensureTarget(slot: 0 | 1): THREE.WebGLRenderTarget | null {
     if (!renderer) return null;
     const size = renderer.getDrawingBufferSize(sizeScratch);
-    const w = Math.max(320, Math.min(1440, Math.round(size.x * 0.85)));
-    const h = Math.max(180, Math.min(810, Math.round(size.y * 0.85)));
-    if (rt && rtW === w && rtH === h) return rt;
-    rt?.dispose();
-    rt = new THREE.WebGLRenderTarget(w, h, {
+    const w = Math.max(320, Math.min(1440, Math.round(size.x * 0.9)));
+    const h = Math.max(180, Math.min(810, Math.round(size.y * 0.9)));
+    if (targets[slot] && rtW === w && rtH === h) return targets[slot];
+    if (rtW !== w || rtH !== h) {
+      targets[0]?.dispose();
+      targets[1]?.dispose();
+      targets[0] = null;
+      targets[1] = null;
+      rtW = w;
+      rtH = h;
+    }
+    targets[slot] = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       type: THREE.UnsignedByteType,
       colorSpace: THREE.SRGBColorSpace,
-      samples: renderer.capabilities?.isWebGL2 ? 4 : 0,
+      samples: renderer.capabilities?.isWebGL2 && !softwareGL ? 4 : 0,
       depthBuffer: true,
       stencilBuffer: false,
     });
-    rtW = w;
-    rtH = h;
-    return rt;
+    return targets[slot];
   }
 
   function warm(): void {
     liveCutPort?.ensureReady?.();
   }
 
-  function renderCut({ u, t, dt }: Cinema3DCutRenderArgs): THREE.Texture | null {
+  function renderCut({
+    slot = 0,
+    mode = 'zixiao',
+    u,
+    t,
+    dt,
+  }: Cinema3DCutRenderArgs): THREE.Texture | null {
     if (!renderer || !scene || !camera) return null;
-    const target = ensureTarget();
+    const slotIdx: 0 | 1 = slot === 1 ? 1 : 0;
+    const cutMode: CinemaLiveCutMode = mode === 'summit' || mode === 'xuanyue' ? mode : 'zixiao';
+    const target = ensureTarget(slotIdx);
     if (!target) return null;
 
     liveCutPort?.ensureReady?.();
 
-    const sample = sampleCinema3DCutCurve(u);
+    const clampedU = clamp01(u);
+    const sample = sampleCinema3DCutCurve(clampedU, cutMode);
     curPos.set(sample.pos[0], sample.pos[1], sample.pos[2]);
     curLook.set(sample.look[0], sample.look[1], sample.look[2]);
 
-    // Snapshot full camera and renderer framebuffer state prior to Cut-3 override
+    // Snapshot full camera and renderer framebuffer state prior to live-cut override
     savedPos.copy(camera.position);
     savedQuat.copy(camera.quaternion);
     const savedFov = camera.fov;
@@ -106,6 +178,8 @@ export function createCinema3DCutRenderer({
       camera.updateProjectionMatrix();
 
       liveCutPort?.prepareFrame({
+        mode: cutMode,
+        u: clampedU,
         t,
         dt: Math.min(0.05, dt || 0.016),
         pos: curPos,
@@ -135,7 +209,7 @@ export function createCinema3DCutRenderer({
       renderer.setScissorTest(savedScissorTest);
 
       try {
-        liveCutPort?.restoreFrame();
+        liveCutPort?.restoreFrame(cutMode);
       } catch {
         // Never allow port cleanup failure to prevent camera/renderer restoration.
       }
@@ -143,8 +217,10 @@ export function createCinema3DCutRenderer({
   }
 
   function dispose(): void {
-    rt?.dispose();
-    rt = null;
+    targets[0]?.dispose();
+    targets[1]?.dispose();
+    targets[0] = null;
+    targets[1] = null;
     rtW = 0;
     rtH = 0;
   }

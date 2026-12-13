@@ -1,7 +1,7 @@
 /**
- * Wudang Prologue Director — 「青绿破云 · 一息入山」 Anime Cinema × Live 3D Prologue Orchestrator.
- * Coordinates streaming anime plates, single-pass WebGL2 compositor stage, Cut-3 live 3D crane arc,
- * theater HUD, and synchronized audio choreography through injected ports.
+ * Wudang Prologue Director — 「国风破云 × 实时 3D 飞掠五境 → 落回玄岳门」 Orchestrator.
+ * Coordinates streaming anime plates, dual-slot WebGL2 compositor stage, 3 live-3D fly-through cuts
+ * (Zixiao Hall, Xuanwu Golden Summit, Xuanyue 1:1 landing), theater HUD, and audio choreography.
  */
 
 import type * as THREE from 'three';
@@ -12,7 +12,6 @@ import {
   MOTION_QUERY,
   clamp01,
   cutAt,
-  gatePose,
 } from './edit-timeline';
 import { createFilmStage, type FilmStage } from './film-stage';
 import { createPlateStore } from './plate-store';
@@ -191,17 +190,6 @@ export function createPrologueDirector({
 
     ui?.crossing();
     stage?.homeDpr();
-
-    if (!revealFired) {
-      revealFired = true;
-      try {
-        onReveal3D();
-      } catch {
-        // Ignore host reveal errors during crossing start.
-      }
-    }
-
-    stage?.capture();
     if (typeof performance !== 'undefined') lastTs = performance.now();
   }
 
@@ -209,8 +197,6 @@ export function createPrologueDirector({
     const edit = media.getEdit();
     if (!edit || !stage) return;
     const reduced = detectReducedMotion(prefersReduced);
-    const aspect =
-      typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 16 / 9;
 
     const cut = cutAt(
       edit,
@@ -220,11 +206,10 @@ export function createPrologueDirector({
     );
     if (cut.primary >= 0) currentShotIdx = cut.primary;
 
-    const pose = gatePose(pos, aspect, crossingStarted ? crossingT : 0, reduced);
     stage.render(cut, pos, elapsed, dt, crossingStarted ? crossingT : 0);
 
     if (!crossingStarted) {
-      ui?.update(cut, pos, pose.arrive > 0.12, reduced);
+      ui?.update(cut, pos, reduced);
     }
     audio.update(pos, !crossingStarted && nowTs < scrubPauseUntil);
   }
@@ -267,7 +252,7 @@ export function createPrologueDirector({
         beginCrossing();
       }
     } else {
-      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 2.7);
+      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 2.1);
       crossingElapsed += Math.min(0.5, rawDt);
       crossingT = clamp01(crossingElapsed / handoffDur);
       pos = DISSOLVE_START + crossingT * (MAX_POS - DISSOLVE_START);

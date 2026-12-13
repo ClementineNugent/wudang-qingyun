@@ -1,7 +1,7 @@
 /**
  * Two-pass streaming plate store for Anime Cinema × Live 3D Prologue.
  * Pass 1 decodes Cut 1 anime peaks + depth field + cloud flow + foreground ink pine.
- * Pass 2 streams Cut 2 master, Cut 4 summit, Cut 5 mirror lake, golden petals, and gate.
+ * Pass 2 streams Cut 2 master + golden petals while Cuts 3–5 run as live 3D fly-throughs.
  */
 
 import { HEAD_FRAMES, MANIFEST_URL, readEdit, tallScreen } from './edit-timeline';
@@ -150,17 +150,12 @@ export function createPlateStore({
     const all = edit.shots.map((_, i) => urls(i));
     const clampedFirst = Math.max(0, Math.min(all.length - 1, first));
     const firstPair = all[clampedFirst] ?? [null, null];
-    const { gate, fgPine, fgPetals } = edit.layers;
+    const { fgPine, fgPetals } = edit.layers;
     const order: Array<string | null | undefined> = [
       firstPair[0],
       fgPetals.src,
       all[1]?.[0],
       all[1]?.[1],
-      all[3]?.[0],
-      all[3]?.[1],
-      all[4]?.[0],
-      all[4]?.[1],
-      gate.src,
       fgPine.src,
       all[0]?.[0],
       all[0]?.[1],

@@ -23,11 +23,11 @@ _Avoid_: `waterPortal`, `mirrorMode`
 ## Prologue & Narrative Staging
 
 **Prologue Cinema**:
-The five-shot anime-cinema and live-3D **Aperture Crossing** opening sequence (`一息入山`) that shares the main WebGL2 renderer and **Spatial Audio** context before handing off seamlessly to Terrace 1.
+The five-cut anime opening and three-cut live-3D fly-through sequence (Zixiao Hall, Xuanwu Golden Summit, and Xuanyue landing; `一息入山`) that shares the main WebGL2 renderer and **Spatial Audio** context before handing off 1:1 to Terrace 1.
 _Avoid_: intro slideshow, video player, splash screen
 
 **Aperture Crossing**:
-The final ink-wash iris transition (`pos 3.0..3.45`) in **Prologue Cinema** that dissolves the painted Xuanyue archway directly into the live 180m 3D viewport framebuffer.
+The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that glides the live 3D Xuanyue camera 1:1 onto Act 0 (`p = 0.00`) while retracting the 2.39:1 cinema letterbox bars and dissolving the film grade into the interactive viewport.
 _Avoid_: `portalZoom`, `fadeOut`
 
 **Bifold Palace Portal**:

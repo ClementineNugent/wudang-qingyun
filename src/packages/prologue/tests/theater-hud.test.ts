@@ -90,7 +90,7 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders #wudangInterlude with CSSOM-only style updates, cues, quiet mode, keyboard controls, and dispose', async () => {
+  it('renders #wudangInterlude with CSSOM-only style updates, per-shot place/verse overrides, cues, quiet mode, keyboard controls, and dispose', async () => {
     vi.useFakeTimers();
     installInstantImageStub();
     const rawManifest = loadRealManifestJson();
@@ -168,14 +168,30 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(audioPort.playCelestialSubBreath).toHaveBeenCalledTimes(2);
     expect(audioPort.playWaterDropChime).toHaveBeenCalledTimes(1);
 
-    // Seeking past DISSOLVE_START starts Aperture Crossing
+    // Verify Chapter 4 default (Shot 3: live_summit_3d) vs per-shot place/verse override (Shot 4: live_xuanyue_3d)
+    const kicker = root?.querySelector<HTMLElement>('.wdi-story span');
+    const verse = root?.querySelector<HTMLElement>('.wdi-subtitle');
+    const credit = root?.querySelector<HTMLElement>('.wdi-shot-credit');
+
+    director.seek(2.45); // frame 392 -> live_summit_3d (chapter 'summit')
+    expect(kicker?.textContent).toBe('实时 3D · 1,612 m 天柱金顶');
+    expect(verse?.textContent).toBe('七十二峰朝大顶，玄武破雾照铜殿。');
+    expect(credit?.textContent).toBe('实时 3D · 玄武金顶');
+
+    director.seek(2.92); // frame 467 -> live_xuanyue_3d (same chapter 'summit', overrides place & verse!)
+    expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
+    expect(verse?.textContent).toBe('归落玄岳叠水天镜，一念入山问道。');
+    expect(credit?.textContent).toBe('实时 3D · 玄岳门');
+
+    // Seeking past DISSOLVE_START starts live-3D Xuanyue landing crossing without premature onReveal3D
     director.seek(3.05);
     expect(director.getState().crossing).toBe(true);
     expect(root?.classList.contains('is-crossing')).toBe(true);
-    expect(onReveal3D).toHaveBeenCalledTimes(1);
+    expect(onReveal3D).not.toHaveBeenCalled();
 
-    // Escape key skips the prologue cleanly and removes HUD root
+    // Escape key skips the prologue cleanly, fires onReveal3D + onComplete once, and removes HUD root
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onReveal3D).toHaveBeenCalledTimes(1);
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(document.getElementById('wudangInterlude')).toBeNull();
     expect(gateLayer.hidden).toBe(true);

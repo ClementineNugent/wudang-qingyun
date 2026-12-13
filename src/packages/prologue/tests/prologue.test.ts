@@ -13,7 +13,6 @@ import {
   createCinema3DCutRenderer,
   createPrologueDirector,
   cutAt,
-  gatePose,
   lens,
   readEdit,
   sampleCinema3DCutCurve,
@@ -116,7 +115,7 @@ describe('@wudang/prologue public contract', () => {
       });
     });
 
-    it('parses the real public/real_v7/prologue_mix/manifest.json cleanly', () => {
+    it('parses the 5-cut (2 anime + 3 live-3D) public/real_v7/prologue_mix/manifest.json cleanly', () => {
       const raw = loadRealManifestJson();
       const edit = readEdit(raw);
       expect(edit).not.toBeNull();
@@ -126,7 +125,7 @@ describe('@wudang/prologue public contract', () => {
       expect(edit.fps).toBe(24);
       expect(edit.timelineFrames).toBe(480);
       expect(edit.duration).toBe(20);
-      expect(edit.handoffSeconds).toBe(2.7);
+      expect(edit.handoffSeconds).toBe(2.1);
       expect(edit.chapters).toHaveLength(4);
       expect(edit.chapters.map((c) => c.id)).toEqual(['peaks', 'master', 'zixiao', 'summit']);
       expect(edit.shots).toHaveLength(5);
@@ -134,17 +133,21 @@ describe('@wudang/prologue public contract', () => {
         'anime_peaks',
         'anime_master',
         'live_zixiao_3d',
-        'anime_summit',
-        'anime_mirror',
+        'live_summit_3d',
+        'live_xuanyue_3d',
       ]);
-      expect(edit.shots[2]?.live3d).toBe(true);
-      expect(edit.layers.gate.src).toBe('/real_v7/prologue_mix/xuanyue.webp');
+      expect(edit.shots[2]?.live3d).toBe('zixiao');
+      expect(edit.shots[3]?.live3d).toBe('summit');
+      expect(edit.shots[4]?.live3d).toBe('xuanyue');
+      expect(edit.shots[4]?.place).toBe('实时 3D · 180 m 玄岳第一山门');
+      expect(edit.shots[4]?.verse).toBe('归落玄岳叠水天镜，一念入山问道。');
       expect(edit.layers.breath.src).toBe('/real_v7/prologue_mix/breath.webp');
       expect(edit.layers.fgPine.src).toBe('/real_v7/prologue_mix/anime-fg-pine.webp');
       expect(edit.layers.fgPetals.src).toBe('/real_v7/prologue_mix/anime-fg-petals.webp');
+      expect('gate' in edit.layers).toBe(false);
     });
 
-    it('rejects malformed manifests or non-local asset URLs', () => {
+    it('rejects malformed manifests, non-local asset URLs, and invalid live3d modes', () => {
       const raw = loadRealManifestJson() as Record<string, unknown>;
       expect(readEdit(null)).toBeNull();
       expect(readEdit({ ...raw, mode: 'other' })).toBeNull();
@@ -152,16 +155,20 @@ describe('@wudang/prologue public contract', () => {
 
       const badLayers = {
         ...(raw.layers as Record<string, unknown>),
-        gate: { src: 'https://evil.example/gate.webp' },
+        breath: { src: 'https://evil.example/breath.webp' },
       };
       expect(readEdit({ ...raw, layers: badLayers })).toBeNull();
+
+      const shots = [...(raw.shots as Array<Record<string, unknown>>)];
+      shots[2] = { ...shots[2], live3d: 'invalid_mode' };
+      expect(readEdit({ ...raw, shots })).toBeNull();
     });
   });
 
-  describe('cutAt, lens, gatePose, and cinemaBarHeight', () => {
+  describe('cutAt, lens, and cinemaBarHeight', () => {
     const edit = readEdit(loadRealManifestJson()) as PrologueEdit;
 
-    it('resolves cuts across all 5 shots including transitions, reduced motion, and unloaded-plate fallbacks', () => {
+    it('resolves cuts across all 5 shots including live-3D-to-live-3D transitions, reduced motion, and fallbacks', () => {
       // Shot 0: anime_peaks
       const s0 = cutAt(edit, 0.0);
       expect(s0).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 0 });
@@ -182,22 +189,35 @@ describe('@wudang/prologue public contract', () => {
       const s01Unloaded = cutAt(edit, 0.8, (idx) => idx !== 1);
       expect(s01Unloaded).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0 });
 
-      // Shot 2: live_zixiao_3d stays active even if all 2D plates report unloaded
+      // Shots 2, 3, 4 (all live3d) stay active even if all 2D plates report unloaded
       const s2LiveOnly = cutAt(edit, 1.6, () => false);
       expect(s2LiveOnly).toMatchObject({ a: 2, b: -1, primary: 2, blend: 0, chapter: 2 });
 
-      // Shot 3: anime_summit
-      const s3 = cutAt(edit, 2.4);
+      // Cut 2 -> 3 live-3D-to-live-3D overlap (frame = 334, overlap 324..344)
+      const s23 = cutAt(edit, (334 / 480) * 3, () => false);
+      expect(s23.a).toBe(2);
+      expect(s23.b).toBe(3);
+      expect(s23.blend).toBeCloseTo(10 / 21, 5);
+
+      // Shot 3: live_summit_3d
+      const s3 = cutAt(edit, 2.4, () => false);
       expect(s3).toMatchObject({ a: 3, b: -1, primary: 3, blend: 0, chapter: 3 });
 
-      // Shot 4: anime_mirror
-      const s4 = cutAt(edit, 2.85);
+      // Cut 3 -> 4 live-3D-to-live-3D overlap (frame = 446, overlap 438..454)
+      const s34 = cutAt(edit, (446 / 480) * 3, () => false);
+      expect(s34.a).toBe(3);
+      expect(s34.b).toBe(4);
+      expect(s34.blend).toBeCloseTo(8 / 17, 5);
+
+      // Shot 4: live_xuanyue_3d at DISSOLVE_START
+      const s4 = cutAt(edit, DISSOLVE_START, () => false);
       expect(s4).toMatchObject({ a: 4, b: -1, primary: 4, blend: 0, chapter: 3 });
     });
 
-    it('computes speed-ramped lens crops across landscape, portrait, live3d, and reduced motion', () => {
-      const liveShot = edit.shots[2]!;
-      expect(lens(liveShot, 280, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
+    it('computes speed-ramped lens crops across landscape, portrait, all 3 live3d shots, and reduced motion', () => {
+      for (const liveIdx of [2, 3, 4]) {
+        expect(lens(edit.shots[liveIdx]!, 280, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
+      }
 
       const peaksShot = edit.shots[0]!;
       const startCrop = lens(peaksShot, 0, 16 / 9, 16 / 9, false, false);
@@ -215,27 +235,7 @@ describe('@wudang/prologue public contract', () => {
       expect(reducedCrop[2]).toBeCloseTo(1 / 1.03, 5);
     });
 
-    it('computes Xuanyue gatePose across arrival, aperture opening, crossing scale, and reduced motion', () => {
-      const preArrival = gatePose(2.5, 16 / 9, 0, false);
-      const midArrival = gatePose(2.74, 16 / 9, 0, false);
-      const atGate = gatePose(3.0, 16 / 9, 0, false);
-      const midCrossing = gatePose(3.2, 16 / 9, 0.5, false);
-      const fullCrossing = gatePose(3.45, 16 / 9, 1, false);
-
-      expect(preArrival.arrive).toBe(0);
-      expect(midArrival.arrive).toBeGreaterThan(0);
-      expect(midArrival.arrive).toBeLessThan(1);
-      expect(atGate.arrive).toBe(1);
-      expect(midCrossing.h).toBeGreaterThan(atGate.h);
-      expect(fullCrossing.h).toBeGreaterThan(midCrossing.h * 3);
-      expect(fullCrossing.w).toBeCloseTo((fullCrossing.h * (1160 / 960)) / (16 / 9), 5);
-
-      const reducedPose = gatePose(2.5, 16 / 9, 1, true);
-      expect(reducedPose.arrive).toBe(1);
-      expect(reducedPose.h).toBeCloseTo(0.49 * (1 + 0.44 * 0.62), 5);
-    });
-
-    it('computes 2.39:1 cinema letterbox height entering on Shot 1 and retracting on crossing', () => {
+    it('computes 2.39:1 cinema letterbox height entering on Shot 1 and retracting across 0.15..0.92 on crossing', () => {
       expect(cinemaBarHeight(0, 16 / 9, 0, false)).toBe(0);
       const fullBar = cinemaBarHeight(1.0, 16 / 9, 0, false);
       expect(fullBar).toBeGreaterThan(0.055);
@@ -244,7 +244,9 @@ describe('@wudang/prologue public contract', () => {
       const ultraWideBar = cinemaBarHeight(1.0, 2.5, 0, false);
       expect(ultraWideBar).toBeCloseTo(0.048, 5);
 
-      expect(cinemaBarHeight(3.45, 16 / 9, 1, false)).toBe(0);
+      expect(cinemaBarHeight(3.0, 16 / 9, 0.1, false)).toBeCloseTo(fullBar, 5);
+      expect(cinemaBarHeight(3.2, 16 / 9, 0.5, false)).toBeLessThan(fullBar);
+      expect(cinemaBarHeight(3.45, 16 / 9, 0.95, false)).toBe(0);
       expect(cinemaBarHeight(1.0, 16 / 9, 0, true)).toBe(0);
     });
   });
@@ -281,7 +283,7 @@ describe('@wudang/prologue public contract', () => {
       expect(afterPreload.headReady).toBe(true);
       expect(afterPreload.loadedFrames).toBe(HEAD_FRAMES);
       expect(afterPreload.totalShots).toBe(5);
-      expect(afterPreload.loadedShots).toBe(1); // Shot 2 live3d is immediately available
+      expect(afterPreload.loadedShots).toBe(3); // Shots 2, 3, 4 live3d are immediately available
 
       director.setSound(true);
       expect(director.getState().soundOn).toBe(true);
@@ -310,35 +312,60 @@ describe('@wudang/prologue public contract', () => {
   });
 
   describe('createCinema3DCutRenderer & LiveCutPort', () => {
-    it('samples the exact Cut-3 crane spline and FOV curve monotonically', () => {
-      const start = sampleCinema3DCutCurve(0);
-      const mid = sampleCinema3DCutCurve(0.5);
-      const end = sampleCinema3DCutCurve(1);
+    it('samples all 3 live-3D camera curves (zixiao, summit, xuanyue) with exact Act 0 p=0.00 landing', () => {
+      // Cut 3: zixiao (default mode)
+      const zStart = sampleCinema3DCutCurve(0);
+      const zMid = sampleCinema3DCutCurve(0.5, 'zixiao');
+      const zEnd = sampleCinema3DCutCurve(1, 'zixiao');
 
-      expect(start.pos[0]).toBeCloseTo(-4.4, 5);
-      expect(start.pos[1]).toBeCloseTo(4.95, 5);
-      expect(start.pos[2]).toBeCloseTo(-68.2, 5);
-      expect(start.fov).toBeCloseTo(56, 5);
-      expect(start.look).toEqual([0.65, 7.95, -95.12]);
+      expect(zStart.pos[0]).toBeCloseTo(-4.6, 5);
+      expect(zStart.pos[1]).toBeCloseTo(4.95, 5);
+      expect(zStart.pos[2]).toBeCloseTo(-68.0, 5);
+      expect(zStart.fov).toBeCloseTo(56, 5);
+      expect(zStart.look).toEqual([0.65, 7.9, -95.12]);
 
-      expect(mid.pos[1]).toBeLessThan((4.95 + 9.85) / 2); // sin(pi/2)*0.45 crane dip
-      expect(mid.fov).toBeCloseTo(50, 5);
+      expect(zMid.pos[1]).toBeLessThan((4.95 + 9.85) / 2); // sin(pi/2)*0.45 crane dip
+      expect(zMid.fov).toBeCloseTo(50, 5);
 
-      expect(end.pos[0]).toBeCloseTo(3.8, 5);
-      expect(end.pos[1]).toBeCloseTo(9.85, 5);
-      expect(end.pos[2]).toBeCloseTo(-79.4, 5);
-      expect(end.fov).toBeCloseTo(44, 5);
-      expect(end.look).toEqual([-0.55, 10.85, -95.12]);
-      expect(end.sunElev).toBeGreaterThan(start.sunElev);
+      expect(zEnd.pos[0]).toBeCloseTo(3.8, 5);
+      expect(zEnd.pos[1]).toBeCloseTo(9.85, 5);
+      expect(zEnd.pos[2]).toBeCloseTo(-79.4, 5);
+      expect(zEnd.fov).toBeCloseTo(44, 5);
+      expect(zEnd.look).toEqual([-0.55, 10.9, -95.12]);
+      expect(zEnd.sunElev).toBeGreaterThan(zStart.sunElev);
 
-      // Clamps out-of-range u
-      expect(sampleCinema3DCutCurve(-0.5)).toEqual(start);
-      expect(sampleCinema3DCutCurve(1.8)).toEqual(end);
+      // Cut 4: summit (1612m Golden Hall + Xuanwu orbit)
+      const sStart = sampleCinema3DCutCurve(0, 'summit');
+      const sEnd = sampleCinema3DCutCurve(1, 'summit');
+      expect(sStart.pos).toEqual([-5.2, 18.8, -196.5]);
+      expect(sStart.look).toEqual([0.4, 21.6, -234.0]);
+      expect(sStart.fov).toBeCloseTo(52, 5);
+      expect(sStart.sunElev).toBeCloseTo(0.44, 5);
+
+      expect(sEnd.pos).toEqual([4.8, 20.2, -206.5]);
+      expect(sEnd.look).toEqual([-0.4, 23.2, -239.0]);
+      expect(sEnd.fov).toBeCloseTo(45, 5);
+
+      // Cut 5: xuanyue (1:1 landing onto Act 0 p=0.00!)
+      const xStart = sampleCinema3DCutCurve(0, 'xuanyue');
+      const xEnd = sampleCinema3DCutCurve(1, 'xuanyue');
+      expect(xStart.pos).toEqual([0.0, 2.42, 11.4]);
+      expect(xStart.look).toEqual([0.0, 1.92, -22.0]);
+      expect(xStart.fov).toBeCloseTo(50.5, 5);
+
+      expect(xEnd.pos).toEqual([0.0, 1.42, 5.4]);
+      expect(xEnd.look).toEqual([0.0, 1.72, -26.0]);
+      expect(xEnd.fov).toBeCloseTo(44.5, 5);
+
+      // Clamps out-of-range u across modes
+      expect(sampleCinema3DCutCurve(-0.5, 'zixiao')).toEqual(zStart);
+      expect(sampleCinema3DCutCurve(1.8, 'zixiao')).toEqual(zEnd);
+      expect(sampleCinema3DCutCurve(2.0, 'xuanyue')).toEqual(xEnd);
     });
 
-    it('snapshots camera & renderer state, calls LiveCutPort prepare/restore in finally, and disposes target', () => {
+    it('supports dual-slot render targets, software WebGL MSAA guard, and finally restoration for all modes', () => {
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 1000);
+      const camera = new THREE.PerspectiveCamera(44.5, 1.6, 0.1, 1000);
       camera.position.set(1, 2, 3);
       camera.rotation.set(0.1, 0.2, 0.3);
       const savedQuat = camera.quaternion.clone();
@@ -348,6 +375,7 @@ describe('@wudang/prologue public contract', () => {
       const savedScissor = new THREE.Vector4(0, 0, 800, 600);
       let activeTarget: THREE.WebGLRenderTarget | null = prevTarget;
       let scissorTest = true;
+      const renderedTargets: THREE.WebGLRenderTarget[] = [];
 
       const mockRenderer = {
         capabilities: { isWebGL2: true },
@@ -355,6 +383,7 @@ describe('@wudang/prologue public contract', () => {
         getRenderTarget: vi.fn(() => activeTarget),
         setRenderTarget: vi.fn((rt: THREE.WebGLRenderTarget | null) => {
           activeTarget = rt;
+          if (rt && rt !== prevTarget) renderedTargets.push(rt);
         }),
         getViewport: vi.fn((out: THREE.Vector4) => out.copy(savedViewport)),
         setViewport: vi.fn(),
@@ -378,15 +407,31 @@ describe('@wudang/prologue public contract', () => {
         scene,
         camera,
         liveCutPort,
+        isSoftwareWebGL: false,
       });
 
       cutRenderer.warm();
       expect(ensureReady).toHaveBeenCalledTimes(1);
 
-      const tex = cutRenderer.renderCut({ u: 0.5, t: 4.2, dt: 0.016 });
-      expect(tex).not.toBeNull();
-      expect(prepareFrame).toHaveBeenCalledTimes(1);
-      expect(restoreFrame).toHaveBeenCalledTimes(1);
+      // Dual-slot live-3D-to-live-3D render (Cut 3 in slot 0, Cut 4 in slot 1)
+      const texA = cutRenderer.renderCut({ slot: 0, mode: 'zixiao', u: 0.9, t: 10.2, dt: 0.016 });
+      const texB = cutRenderer.renderCut({ slot: 1, mode: 'summit', u: 0.1, t: 10.2, dt: 0.016 });
+      expect(texA).not.toBeNull();
+      expect(texB).not.toBeNull();
+      expect(texA).not.toBe(texB);
+      expect(renderedTargets[0]?.samples).toBe(4);
+      expect(renderedTargets[1]?.samples).toBe(4);
+
+      expect(prepareFrame).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ mode: 'zixiao', u: 0.9 }),
+      );
+      expect(prepareFrame).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ mode: 'summit', u: 0.1 }),
+      );
+      expect(restoreFrame).toHaveBeenNthCalledWith(1, 'zixiao');
+      expect(restoreFrame).toHaveBeenNthCalledWith(2, 'summit');
 
       // Camera and renderer state fully restored
       expect(camera.position.toArray()).toEqual([1, 2, 3]);
@@ -394,23 +439,49 @@ describe('@wudang/prologue public contract', () => {
       expect(camera.quaternion.y).toBeCloseTo(savedQuat.y, 6);
       expect(camera.quaternion.z).toBeCloseTo(savedQuat.z, 6);
       expect(camera.quaternion.w).toBeCloseTo(savedQuat.w, 6);
-      expect(camera.fov).toBe(50);
+      expect(camera.fov).toBe(44.5);
       expect(camera.aspect).toBe(1.6);
       expect(activeTarget).toBe(prevTarget);
       expect(scissorTest).toBe(true);
 
-      // Even if render throws, finally still restores camera, renderer, and calls restoreFrame
+      // Even if render throws on Cut 5, finally still restores camera, renderer, and calls restoreFrame('xuanyue')
       (mockRenderer.render as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
         throw new Error('render fault');
       });
-      const failedTex = cutRenderer.renderCut({ u: 0.25, t: 5.0, dt: 0.016 });
+      const failedTex = cutRenderer.renderCut({
+        slot: 0,
+        mode: 'xuanyue',
+        u: 0.5,
+        t: 15.0,
+        dt: 0.016,
+      });
       expect(failedTex).toBeNull();
-      expect(restoreFrame).toHaveBeenCalledTimes(2);
+      expect(restoreFrame).toHaveBeenNthCalledWith(3, 'xuanyue');
       expect(camera.position.toArray()).toEqual([1, 2, 3]);
       expect(activeTarget).toBe(prevTarget);
 
       cutRenderer.dispose();
       cutRenderer.dispose();
+
+      // Software WebGL disables 4x MSAA to prevent SwiftShader stalls
+      renderedTargets.length = 0;
+      const softCutRenderer = createCinema3DCutRenderer({
+        renderer: mockRenderer,
+        scene,
+        camera,
+        liveCutPort,
+        isSoftwareWebGL: true,
+      });
+      const softTex = softCutRenderer.renderCut({
+        slot: 0,
+        mode: 'xuanyue',
+        u: 1,
+        t: 18,
+        dt: 0.016,
+      });
+      expect(softTex).not.toBeNull();
+      expect(renderedTargets[0]?.samples).toBe(0);
+      softCutRenderer.dispose();
       prevTarget.dispose();
     });
   });

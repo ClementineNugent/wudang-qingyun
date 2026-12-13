@@ -1,12 +1,11 @@
 /**
- * Pure edit decisions for 「青绿破云 · 一息入山」 Anime Cinema × Live 3D Prologue.
+ * Pure edit decisions for 「国风破云 × 实时 3D 飞掠五境 → 落回玄岳门」.
  * Times are 24 fps film marks; pos 0..3 retains public chapter/seek & audio contracts.
  */
 
 import type {
   CropRect,
   CutState,
-  GatePose,
   PrologueChapter,
   PrologueEdit,
   PrologueLayers,
@@ -25,9 +24,11 @@ const EXPECTED_IDS: readonly PrologueShotId[] = [
   'anime_peaks',
   'anime_master',
   'live_zixiao_3d',
-  'anime_summit',
-  'anime_mirror',
+  'live_summit_3d',
+  'live_xuanyue_3d',
 ];
+
+const VALID_LIVE3D_MODES = new Set<string>(['zixiao', 'summit', 'xuanyue']);
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 export const mix = (a: number, b: number, x: number): number => a + (b - a) * x;
@@ -60,18 +61,20 @@ function isVec2(value: unknown): value is readonly [number, number] {
   );
 }
 
+function isValidLive3dFlag(value: unknown): boolean {
+  if (value === undefined || typeof value === 'boolean') return true;
+  return typeof value === 'string' && VALID_LIVE3D_MODES.has(value);
+}
+
 function isValidLayers(raw: unknown): raw is PrologueLayers {
   if (!isRecord(raw)) return false;
-  const gate = isRecord(raw.gate) ? raw.gate : null;
   const breath = isRecord(raw.breath) ? raw.breath : null;
   const fgPine = isRecord(raw.fgPine) ? raw.fgPine : null;
   const fgPetals = isRecord(raw.fgPetals) ? raw.fgPetals : null;
   return Boolean(
-    gate &&
     breath &&
     fgPine &&
     fgPetals &&
-    localPicture(gate.src) &&
     localPicture(breath.src) &&
     localPicture(fgPine.src) &&
     localPicture(fgPetals.src),
@@ -103,10 +106,13 @@ function isValidShot(
   if (
     raw.id !== expectedId ||
     !localPicture(raw.src) ||
+    !isValidLive3dFlag(raw.live3d) ||
     typeof raw.credit !== 'string' ||
     raw.credit.length === 0 ||
     typeof raw.byline !== 'string' ||
     raw.byline.length === 0 ||
+    (raw.place !== undefined && typeof raw.place !== 'string') ||
+    (raw.verse !== undefined && typeof raw.verse !== 'string') ||
     !isVec2(raw.focus) ||
     !isVec2(raw.zoom) ||
     typeof raw.startFrame !== 'number' ||
@@ -235,7 +241,7 @@ export function cutAt(
   return { a, b, primary, blend, frame, chapter, uA: shotU(a), uB: shotU(b) };
 }
 
-/** Cinematic non-linear speed-ramped lens crop (handles ultra-wide 21:9 & vertical mobile). */
+/** Cinematic non-linear speed-ramped lens crop for anime key-art plates & fallback stills. */
 export function lens(
   shot: PrologueShot,
   frame: number,
@@ -247,42 +253,20 @@ export function lens(
   if (shot.live3d) return [0, 0, 1, 1];
   const t = clamp01((frame - shot.startFrame) / (shot.endFrame + 1 - shot.startFrame));
   const [fx, fy] = vertical && shot.tallFocus ? shot.tallFocus : shot.focus;
-  // Cinema speed-ramp: contemplative opening -> decisive rush into the ink-wipe exit
   const glide = mix(easeOut(t), easeInOut(t), 0.55);
   const zoom = reduced ? 1.03 : mix(shot.zoom[0], shot.zoom[1], glide);
   const safeAspect = Math.max(0.01, aspect);
   const safePlateAspect = Math.max(0.01, plateAspect);
   const w = Math.min(1, safeAspect / safePlateAspect) / zoom;
   const h = Math.min(1, safePlateAspect / safeAspect) / zoom;
-  const shiftX =
-    shot.id === 'anime_peaks'
-      ? 0.14
-      : shot.id === 'anime_master'
-        ? 0.16
-        : shot.id === 'anime_summit'
-          ? -0.06
-          : 0.0;
-  const shiftY = shot.id === 'anime_summit' ? -0.1 : shot.id === 'anime_peaks' ? -0.05 : 0.0;
+  const shiftX = shot.id === 'anime_peaks' ? 0.14 : shot.id === 'anime_master' ? 0.16 : 0.0;
+  const shiftY = shot.id === 'anime_peaks' ? -0.05 : 0.0;
   const ax = reduced ? fx : clamp01(fx + shiftX * glide);
   const ay = reduced ? fy : clamp01(fy + shiftY * glide);
   return [(1 - w) * ax, (1 - h) * ay, w, h];
 }
 
-/** Xuanyue Stone Paifang pose during the final mirror-lake arrival and live 3D archway crossing. */
-export function gatePose(pos: number, aspect: number, exit: number, reduced = false): GatePose {
-  const arrive = reduced ? 1 : ramp(2.62, 2.86, pos);
-  const dolly = reduced ? 0.62 : ramp(2.68, 3.06, pos);
-  const travel = reduced ? 0 : ease(clamp01(exit));
-  const safeAspect = Math.max(0.01, aspect);
-  const initialH = Math.min(0.49, safeAspect * 0.66);
-  const h = (initialH * (1 + 0.44 * dolly)) / (1 - 0.928 * travel);
-  const w = (h * (1160 / 960)) / safeAspect;
-  // Matches anime-mirror.webp water horizon cleanly at y = 0.605
-  const footing = mix(0.605 + 0.068 * dolly + (1 - arrive) * 0.04, 0.435 + h * 0.77, travel);
-  return { w, h, footing, arrive };
-}
-
-/** 2.39:1 anamorphic letterbox bar height (normalized 0..0.115 of viewport height), retracting on gate crossing. */
+/** 2.39:1 anamorphic letterbox bar height (retracting smoothly during live 3D Xuanyue landing). */
 export function cinemaBarHeight(
   pos: number,
   aspect: number,
@@ -296,6 +280,6 @@ export function cinemaBarHeight(
       ? Math.min(0.108, Math.max(0.055, (1 - aspect / targetRatio) * 0.46))
       : 0.048;
   const enter = ramp(0.0, 0.12, pos);
-  const retract = 1 - ramp(0.12, 0.88, crossing);
+  const retract = 1 - ramp(0.15, 0.92, crossing);
   return idealBar * enter * retract;
 }

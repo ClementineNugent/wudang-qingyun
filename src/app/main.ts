@@ -19,6 +19,7 @@ import {
   bindFullscreen,
   createCinema3DCutRenderer,
   type Cinema3DCutRenderer,
+  type CinemaLiveCutMode,
   type LiveCutFrameArgs,
   type LiveCutPort,
 } from '../packages/prologue';
@@ -97,13 +98,28 @@ const TINT_ACT2 = new THREE.Color(0x6e8fa3);
 const TINT_ACT3 = new THREE.Color(0x4b6374);
 const TINT_ACT4 = new THREE.Color(0x988164);
 
-const CUT3_ZIXIAO_STATE: ZixiaoDioramaState = {
+const CUT_ZIXIAO_STATE: ZixiaoDioramaState = {
   inspecting: null,
   act2CurtainVis: 1.0,
   hoveredObj: null,
 };
 
-const CUT3_WATER_TINT = new THREE.Color(0x6e8fa3);
+const CUT_FOG_ZIXIAO = new THREE.Color(0xd2dce2);
+const CUT_FOG_SUMMIT = new THREE.Color(0xd9c2a8);
+const CUT_SUN_COL_ZIXIAO = new THREE.Color(1.04, 0.98, 0.88);
+const CUT_SUN_COL_SUMMIT = new THREE.Color(1.2, 0.94, 0.64);
+const CUT_SUN_COL_XUANYUE = new THREE.Color(1.12, 0.95, 0.76);
+const CUT4_FULL_DAWN = {
+  coldMistMix: 0.0,
+  cloudRimMix: 1.0,
+  curtainUpperOpen: 1.0,
+  curtainLowerOpen: 1.0,
+  ridgeGlintMix: 1.0,
+  hallBodyMix: 1.0,
+  xuanwuSilhouetteMix: 1.0,
+  xuanwuMix: 1.0,
+  quietSummitMix: 0.25,
+} as const;
 
 interface PackageStatePorts {
   readonly waterState: WaterMirrorRuntimeState;
@@ -253,6 +269,7 @@ function createCinemaLiveCutPort({
   zixiaoDiorama,
   zixiaoState,
   acts34,
+  cloudIp,
   envSystem,
   ibl,
 }: {
@@ -263,6 +280,7 @@ function createCinemaLiveCutPort({
   readonly zixiaoDiorama: ZixiaoRoyalPlaza | null;
   readonly zixiaoState: ZixiaoDioramaState;
   readonly acts34: Acts3And4Controller | null;
+  readonly cloudIp: CloudIpApparitionsController | null;
   readonly envSystem: MountainEnvironment;
   readonly ibl: IblManager;
 }): LiveCutPort {
@@ -273,14 +291,18 @@ function createCinemaLiveCutPort({
   const savedDirTargetPos = new THREE.Vector3();
   const savedSunDir = new THREE.Vector3();
   const savedSunColor = new THREE.Color();
+  const savedSkyDomePos = new THREE.Vector3();
   const savedSkyFog = new THREE.Color();
-  const cut3FogColor = new THREE.Color();
+  const savedMirrorTint = new THREE.Color();
+  const sunDirScratch = new THREE.Vector3();
+  const dummyRay = new THREE.Raycaster();
+  const zeroNdc = new THREE.Vector2(0, 0);
 
+  let warmed = false;
   let savedFogDensity = 0.0046;
   let savedDirIntensity = 2.22;
   let savedHemiIntensity = 1.06;
   let savedEnvIntensity = 0.78;
-  let savedActiveTerrace = 1;
   let savedActs34Visible = false;
   let savedSkyTime = 0;
   let savedSkyMorning = 0;
@@ -290,15 +312,158 @@ function createCinemaLiveCutPort({
   let savedArchMorning = 0;
   let savedArchDawn = 0;
   let savedArchCloudTime = 0;
+  let savedMountainTime = 0;
+  let savedMountainMorning = 0;
+  let savedMountainDawn = 0;
+  let savedMirrorMorning = 0;
+
+  function applyAtmosphere({
+    fogCol,
+    fogDensity,
+    waterTint,
+    morningMix,
+    dawnMix,
+    rimWarm,
+    sunX,
+    sunY,
+    sunZ,
+    sunColor,
+    dirColorHex,
+    dirInt,
+    hemiInt,
+    envInt,
+    t,
+  }: {
+    readonly fogCol: THREE.Color;
+    readonly fogDensity: number;
+    readonly waterTint: THREE.Color;
+    readonly morningMix: number;
+    readonly dawnMix: number;
+    readonly rimWarm: number;
+    readonly sunX: number;
+    readonly sunY: number;
+    readonly sunZ: number;
+    readonly sunColor: THREE.Color;
+    readonly dirColorHex: number;
+    readonly dirInt: number;
+    readonly hemiInt: number;
+    readonly envInt: number;
+    readonly t: number;
+  }): void {
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.copy(fogCol);
+      scene.fog.density = fogDensity;
+    }
+    if (scene.background instanceof THREE.Color) {
+      scene.background.copy(fogCol);
+    }
+
+    sunDirScratch.set(sunX, sunY, sunZ).normalize();
+    materials.curSunDir.copy(sunDirScratch);
+    materials.curSunColor.copy(sunColor);
+    materials.dirLight.color.setHex(dirColorHex);
+    materials.dirLight.intensity = dirInt;
+    materials.dirLight.target.position.set(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z - 14.0,
+    );
+    materials.dirLight.position.set(
+      camera.position.x + sunDirScratch.x * 36.0,
+      camera.position.y + sunDirScratch.y * 36.0,
+      camera.position.z - 14.0 + sunDirScratch.z * 36.0,
+    );
+    materials.hemiLight.intensity = hemiInt;
+    scene.environmentIntensity = envInt;
+
+    materials.skyDome.position.set(0, 6 + camera.position.y * 0.55, -45 + camera.position.z * 0.88);
+    const skyU = materials.skyDomeMat.uniforms;
+    skyU.uTime.value = t;
+    skyU.uMorningMix.value = morningMix;
+    skyU.uDawnMix.value = dawnMix;
+    skyU.uRimWarm.value = rimWarm;
+    skyU.uColdMist.value = 0.0;
+    skyU.uFogColor.value.copy(fogCol);
+
+    for (const am of materials.archMats) {
+      am.uniforms.uFogColor.value.copy(fogCol);
+      am.uniforms.uFogDensity.value = fogDensity;
+      am.uniforms.uMorningMix.value = morningMix;
+      am.uniforms.uDawnMix.value = dawnMix;
+      am.uniforms.uSunDir.value.copy(materials.curSunDir);
+      am.uniforms.uSunColor.value.copy(materials.curSunColor);
+      am.uniforms.uCloudTime.value = t;
+    }
+
+    for (const mm of envSystem.mountainMats) {
+      mm.uniforms.uTime.value = t;
+      mm.uniforms.uFogColor.value.copy(fogCol);
+      mm.uniforms.uMorningMix.value = morningMix;
+      if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = dawnMix;
+    }
+
+    mirrorWater.setFrameUniforms({
+      time: t,
+      fogColor: fogCol,
+      fogDensity,
+      waterTint,
+      morningMix: Math.max(morningMix, dawnMix),
+    });
+    mirrorWater.setTimeUniform(t);
+  }
 
   return {
     ensureReady(): void {
+      if (warmed) {
+        ibl.ensureFallbackIbl();
+        return;
+      }
+      warmed = true;
       zixiaoDiorama?.ensurePreloaded?.();
+      acts34?.ensureAssetsForProgress(1.0);
+      acts34?.ensureAct4AssetsLoaded();
       envSystem.ensureDistantPeakPhotos(2);
       ibl.ensureFallbackIbl();
+      ibl.ensureSunriseHdri();
+      // Kick off demand-driven Xuanwu GLB fetch silently right when prologue starts (~8s ahead of Cut 4)
+      if (cloudIp) {
+        try {
+          cloudIp.update({
+            t: 0,
+            dt: 0.016,
+            gateActive: true,
+            camera,
+            raycaster: dummyRay,
+            mouseNdc: zeroNdc,
+            currentP: 0.65,
+            routeP: 0.65,
+            summitMix: 0,
+            curFog: FOG_ACT1,
+            inspectKind: 'xuanwu',
+            reducedMotion: true,
+            programmaticJump: true,
+          });
+          cloudIp.update({
+            t: 0,
+            dt: 0.016,
+            gateActive: false,
+            camera,
+            raycaster: dummyRay,
+            mouseNdc: zeroNdc,
+            currentP: 0,
+            routeP: 0,
+            summitMix: 0,
+            curFog: FOG_ACT1,
+            inspectKind: null,
+            reducedMotion: true,
+            programmaticJump: true,
+          });
+        } catch {
+          // Non-fatal: Cut 4 still renders Golden Hall & sky-mirror cleanly if preload fails.
+        }
+      }
     },
-    prepareFrame({ t, dt, sunElev }: LiveCutFrameArgs): void {
-      const useZixiao = Boolean(zixiaoDiorama);
+    prepareFrame({ mode, t, dt, sunElev }: LiveCutFrameArgs): void {
       if (scene.fog instanceof THREE.FogExp2) {
         savedFogColor.copy(scene.fog.color);
         savedFogDensity = scene.fog.density;
@@ -306,7 +471,6 @@ function createCinemaLiveCutPort({
       if (scene.background instanceof THREE.Color) {
         savedBgColor.copy(scene.background);
       }
-      savedActiveTerrace = mirrorWater.getActiveTerraceIdx(camera.position.z);
       savedActs34Visible = acts34?.group.visible ?? false;
       savedDirColor.copy(materials.dirLight.color);
       savedDirIntensity = materials.dirLight.intensity;
@@ -316,6 +480,7 @@ function createCinemaLiveCutPort({
       savedDirTargetPos.copy(materials.dirLight.target.position);
       savedSunDir.copy(materials.curSunDir);
       savedSunColor.copy(materials.curSunColor);
+      savedSkyDomePos.copy(materials.skyDome.position);
 
       const skyU = materials.skyDomeMat.uniforms;
       savedSkyTime = skyU.uTime.value;
@@ -332,79 +497,148 @@ function createCinemaLiveCutPort({
         savedArchCloudTime = firstArch.uniforms.uCloudTime.value;
       }
 
-      const activeIdx = useZixiao ? 2 : 1;
-      mirrorWater.setActiveTerrace(activeIdx, camera.position.z);
-
-      const fogHex = useZixiao ? 0xd2dce2 : 0xcadbe7;
-      const fogDensity = useZixiao ? 0.0038 : 0.0044;
-      cut3FogColor.setHex(fogHex);
-      if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.copy(cut3FogColor);
-        scene.fog.density = fogDensity;
-      }
-      if (scene.background instanceof THREE.Color) {
-        scene.background.copy(cut3FogColor);
+      const firstMountain = envSystem.mountainMats[0];
+      if (firstMountain) {
+        savedMountainTime = firstMountain.uniforms.uTime.value;
+        savedMountainMorning = firstMountain.uniforms.uMorningMix.value;
+        savedMountainDawn = firstMountain.uniforms.uDawnMix?.value ?? 0;
       }
 
-      materials.curSunDir.set(-0.44, Math.max(0.42, sunElev), 0.28).normalize();
-      materials.curSunColor.setRGB(1.04, 0.98, 0.88);
-      materials.dirLight.color.setRGB(1.0, 0.94, 0.82);
-      materials.dirLight.intensity = 2.3;
-      materials.hemiLight.intensity = 1.18;
-      materials.dirLight.target.position.set(0.0, 5.0, -90.0);
-      materials.dirLight.position.set(
-        materials.curSunDir.x * 36.0,
-        5.0 + materials.curSunDir.y * 36.0,
-        -90.0 + materials.curSunDir.z * 36.0,
-      );
-      scene.environmentIntensity = 0.92;
+      const firstMirrorU = mirrorWater.mirrorTerraces[0].refl.material.uniforms;
+      savedMirrorMorning = firstMirrorU.uMorningMix.value;
+      savedMirrorTint.copy(firstMirrorU.uWaterTint.value);
 
-      skyU.uTime.value = t;
-      skyU.uMorningMix.value = 1.0;
-      skyU.uDawnMix.value = 0.0;
-      skyU.uRimWarm.value = 0.0;
-      skyU.uColdMist.value = 0.0;
-      skyU.uFogColor.value.copy(cut3FogColor);
-
-      for (const am of materials.archMats) {
-        am.uniforms.uFogColor.value.copy(cut3FogColor);
-        am.uniforms.uFogDensity.value = fogDensity;
-        am.uniforms.uMorningMix.value = 1.0;
-        am.uniforms.uDawnMix.value = 0.0;
-        am.uniforms.uSunDir.value.copy(materials.curSunDir);
-        am.uniforms.uSunColor.value.copy(materials.curSunColor);
-        am.uniforms.uCloudTime.value = t;
-      }
-
-      if (acts34) {
-        acts34.update(t, dt, camera.position, {
-          nanyanMix: 0,
-          mistGateMix: 0,
-          summitMix: 0,
-          currentP: 0.45,
+      if (mode === 'zixiao' && zixiaoDiorama) {
+        // Cut 3 (780M): Sweeping crane skim over Zixiao Mirror Pool up past peacock-blue eaves
+        if (acts34) acts34.group.visible = false;
+        mirrorWater.setActiveTerrace(2, camera.position.z);
+        applyAtmosphere({
+          fogCol: CUT_FOG_ZIXIAO,
+          fogDensity: 0.0036,
+          waterTint: TINT_ACT2,
+          morningMix: 0.85,
+          dawnMix: 0.12,
+          rimWarm: 0.25,
+          sunX: -0.44,
+          sunY: Math.max(0.5, sunElev),
+          sunZ: 0.28,
+          sunColor: CUT_SUN_COL_ZIXIAO,
+          dirColorHex: 0xfff0d4,
+          dirInt: 2.34,
+          hemiInt: 1.18,
+          envInt: 0.92,
+          t,
         });
-        acts34.setFog(cut3FogColor, fogDensity);
-      }
-      if (zixiaoDiorama) {
         zixiaoDiorama.update({
           t,
           dt,
           camera,
-          curFog: cut3FogColor,
-          curFogDensity: fogDensity,
-          state: CUT3_ZIXIAO_STATE,
+          curFog: CUT_FOG_ZIXIAO,
+          curFogDensity: 0.0036,
+          state: CUT_ZIXIAO_STATE,
+        });
+      } else if (mode === 'summit' && acts34) {
+        // Cut 4 (1612M): Hero crane-orbit framing real 3D Tianzhu Golden Hall & Celestial Xuanwu
+        acts34.ensureAssetsForProgress(1.0);
+        acts34.group.visible = true;
+        zixiaoDiorama?.update({
+          t,
+          dt,
+          camera,
+          curFog: CUT_FOG_SUMMIT,
+          curFogDensity: 0.0022,
+          state: CUT_ZIXIAO_STATE,
+        });
+        mirrorWater.setActiveTerrace(4, camera.position.z);
+        applyAtmosphere({
+          fogCol: CUT_FOG_SUMMIT,
+          fogDensity: 0.0022,
+          waterTint: TINT_ACT4,
+          morningMix: 0.45,
+          dawnMix: 1.0,
+          rimWarm: 1.0,
+          sunX: -0.32,
+          sunY: 0.44,
+          sunZ: -0.82,
+          sunColor: CUT_SUN_COL_SUMMIT,
+          dirColorHex: 0xffd79e,
+          dirInt: 2.48,
+          hemiInt: 1.28,
+          envInt: 1.08,
+          t,
+        });
+        acts34.setFog(CUT_FOG_SUMMIT, 0.0022, 0.92);
+        acts34.update(t, dt, camera.position, {
+          nanyanMix: 0,
+          mistGateMix: 0,
+          summitMix: 1.0,
+          currentP: 0.92,
+          dawn: CUT4_FULL_DAWN,
+          routeBodyLit: 1.0,
+        });
+        cloudIp?.update({
+          t,
+          dt,
+          gateActive: true,
+          camera,
+          raycaster: dummyRay,
+          mouseNdc: zeroNdc,
+          currentP: 0.9,
+          routeP: 0.9,
+          summitMix: 1.0,
+          dawn: CUT4_FULL_DAWN,
+          curFog: CUT_FOG_SUMMIT,
+          inspectKind: 'xuanwu',
+          reducedMotion: true,
+          programmaticJump: true,
+        });
+      } else {
+        // Cut 5 (180M Xuanyue Landing): Smooth eye-level glide landing 1:1 onto Act 0 (p=0.00)
+        if (acts34) acts34.group.visible = false;
+        zixiaoDiorama?.update({
+          t,
+          dt,
+          camera,
+          curFog: FOG_ACT1,
+          curFogDensity: 0.0044,
+          state: CUT_ZIXIAO_STATE,
+        });
+        mirrorWater.setActiveTerrace(1, camera.position.z);
+        applyAtmosphere({
+          fogCol: FOG_ACT1,
+          fogDensity: 0.0044,
+          waterTint: TINT_ACT1,
+          morningMix: 0.0,
+          dawnMix: 0.0,
+          rimWarm: 0.0,
+          sunX: -0.64,
+          sunY: 0.5,
+          sunZ: 0.36,
+          sunColor: CUT_SUN_COL_XUANYUE,
+          dirColorHex: 0xfff0d1,
+          dirInt: 2.22,
+          hemiInt: 1.06,
+          envInt: 0.84,
+          t,
+        });
+        cloudIp?.update({
+          t,
+          dt,
+          gateActive: false,
+          camera,
+          raycaster: dummyRay,
+          mouseNdc: zeroNdc,
+          currentP: 0.0,
+          routeP: 0.0,
+          summitMix: 0.0,
+          curFog: FOG_ACT1,
+          inspectKind: null,
+          reducedMotion: true,
+          programmaticJump: true,
         });
       }
-      mirrorWater.setFrameUniforms({
-        time: t,
-        fogColor: cut3FogColor,
-        fogDensity,
-        waterTint: CUT3_WATER_TINT,
-        morningMix: 1.0,
-      });
-      mirrorWater.setTimeUniform(t);
     },
-    restoreFrame(): void {
+    restoreFrame(mode: CinemaLiveCutMode): void {
       if (scene.fog instanceof THREE.FogExp2) {
         scene.fog.color.copy(savedFogColor);
         scene.fog.density = savedFogDensity;
@@ -420,6 +654,7 @@ function createCinemaLiveCutPort({
       scene.environmentIntensity = savedEnvIntensity;
       materials.dirLight.position.copy(savedDirPos);
       materials.dirLight.target.position.copy(savedDirTargetPos);
+      materials.skyDome.position.copy(savedSkyDomePos);
 
       const skyU = materials.skyDomeMat.uniforms;
       skyU.uTime.value = savedSkyTime;
@@ -439,6 +674,13 @@ function createCinemaLiveCutPort({
         am.uniforms.uCloudTime.value = savedArchCloudTime;
       }
 
+      for (const mm of envSystem.mountainMats) {
+        mm.uniforms.uTime.value = savedMountainTime;
+        mm.uniforms.uFogColor.value.copy(savedFogColor);
+        mm.uniforms.uMorningMix.value = savedMountainMorning;
+        if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = savedMountainDawn;
+      }
+
       if (acts34) {
         acts34.group.visible = savedActs34Visible;
       }
@@ -452,7 +694,39 @@ function createCinemaLiveCutPort({
           state: zixiaoState,
         });
       }
-      mirrorWater.setActiveTerrace(savedActiveTerrace, camera.position.z);
+      // Ensure Xuanwu hides cleanly whenever we return from Cut 4 so it never lingers at Act 0
+      if (mode === 'summit' && cloudIp) {
+        try {
+          cloudIp.update({
+            t: savedSkyTime,
+            dt: 0.016,
+            gateActive: false,
+            camera,
+            raycaster: dummyRay,
+            mouseNdc: zeroNdc,
+            currentP: 0.0,
+            routeP: 0.0,
+            summitMix: 0.0,
+            curFog: savedFogColor,
+            inspectKind: null,
+            reducedMotion: true,
+            programmaticJump: true,
+          });
+        } catch {
+          // Never allow Xuanwu reset failure to block scene restoration.
+        }
+      }
+      mirrorWater.setFrameUniforms({
+        time: savedSkyTime,
+        fogColor: savedFogColor,
+        fogDensity: savedFogDensity,
+        waterTint: savedMirrorTint,
+        morningMix: savedMirrorMorning,
+      });
+      mirrorWater.setActiveTerrace(
+        mirrorWater.getActiveTerraceIdx(camera.position.z),
+        camera.position.z,
+      );
     },
   };
 }
@@ -1494,6 +1768,7 @@ function bootWudangApp(): void {
       maxAniso,
       isMobile,
       onUnlockWonder: (id: CloudWonderId) => {
+        if (store.state.runtime.interludeActive) return;
         if (store.unlockWonder(id)) {
           eventBus.emit('wonder:unlocked', { id });
           hud?.showWonderToast(id);
@@ -1567,6 +1842,7 @@ function bootWudangApp(): void {
       renderer,
       scene,
       camera,
+      isSoftwareWebGL,
       liveCutPort: createCinemaLiveCutPort({
         scene,
         camera,
@@ -1575,6 +1851,7 @@ function bootWudangApp(): void {
         zixiaoDiorama,
         zixiaoState: ports.zixiaoState,
         acts34,
+        cloudIp,
         envSystem,
         ibl,
       }),

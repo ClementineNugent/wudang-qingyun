@@ -5,7 +5,9 @@
 import type * as THREE from 'three';
 
 export type PrologueShotId =
-  'anime_peaks' | 'anime_master' | 'live_zixiao_3d' | 'anime_summit' | 'anime_mirror';
+  'anime_peaks' | 'anime_master' | 'live_zixiao_3d' | 'live_summit_3d' | 'live_xuanyue_3d';
+
+export type CinemaLiveCutMode = 'zixiao' | 'summit' | 'xuanyue';
 
 export type CropRect = readonly [number, number, number, number];
 export type Vec2Tuple = readonly [number, number];
@@ -21,7 +23,7 @@ export interface PrologueChapter {
 export interface PrologueShot {
   readonly id: PrologueShotId;
   readonly chapter: string;
-  readonly live3d?: boolean;
+  readonly live3d?: CinemaLiveCutMode | boolean;
   readonly startFrame: number;
   readonly endFrame: number;
   readonly src: string;
@@ -30,13 +32,13 @@ export interface PrologueShot {
   readonly portraitField?: string;
   readonly credit: string;
   readonly byline: string;
+  readonly place?: string;
+  readonly verse?: string;
   readonly caption?: string;
   readonly focus: Vec2Tuple;
   readonly tallFocus?: Vec2Tuple;
   readonly zoom: Vec2Tuple;
   readonly sun?: Vec2Tuple;
-  readonly fg?: string;
-  readonly wipe?: number;
 }
 
 export interface PrologueLayerRef {
@@ -44,14 +46,8 @@ export interface PrologueLayerRef {
   readonly credit?: string;
 }
 
-export interface PrologueGateLayerRef extends PrologueLayerRef {
-  readonly atlasId?: string;
-  readonly byline?: string;
-}
-
 export interface PrologueLayers {
   readonly breath: PrologueLayerRef;
-  readonly gate: PrologueGateLayerRef;
   readonly fgPine: PrologueLayerRef;
   readonly fgPetals: PrologueLayerRef;
   readonly wisp?: PrologueLayerRef;
@@ -83,13 +79,6 @@ export interface CutState {
   readonly chapter: number;
   readonly uA: number;
   readonly uB: number;
-}
-
-export interface GatePose {
-  readonly w: number;
-  readonly h: number;
-  readonly footing: number;
-  readonly arrive: number;
 }
 
 export interface PlateCell {
@@ -150,6 +139,8 @@ export interface PrologueAudioPort {
 }
 
 export interface LiveCutFrameArgs {
+  readonly mode: CinemaLiveCutMode;
+  readonly u: number;
   readonly t: number;
   readonly dt: number;
   readonly pos: THREE.Vector3;
@@ -159,13 +150,14 @@ export interface LiveCutFrameArgs {
 }
 
 /**
- * Typed 3D live-cut port injected by `src/app` to prepare and restore Cut 3
- * scene state (terrace visibility, fog, diorama uniforms, mirror time) cleanly.
+ * Typed 3D live-cut port injected by `src/app` to prepare and restore Cuts 3–5
+ * scene state (terrace visibility, fog, sky, lighting, Acts 3-4, Xuanwu, diorama,
+ * and mirror water uniforms) cleanly across `'zixiao' | 'summit' | 'xuanyue'`.
  */
 export interface LiveCutPort {
   ensureReady?: () => void;
   prepareFrame: (args: LiveCutFrameArgs) => void;
-  restoreFrame: () => void;
+  restoreFrame: (mode: CinemaLiveCutMode) => void;
 }
 
 export interface Cinema3DCutOptions {
@@ -173,21 +165,26 @@ export interface Cinema3DCutOptions {
   readonly scene: THREE.Scene | null;
   readonly camera: THREE.PerspectiveCamera | null;
   readonly liveCutPort?: LiveCutPort | null;
+  readonly isSoftwareWebGL?: boolean;
 }
 
 export interface Cinema3DCutRenderArgs {
+  readonly slot?: 0 | 1;
+  readonly mode?: CinemaLiveCutMode;
   readonly u: number;
   readonly t: number;
   readonly dt: number;
 }
 
-export interface Cut3CurveSample {
+export interface Cinema3DCutCurveSample {
   readonly s: number;
   readonly pos: readonly [number, number, number];
   readonly look: readonly [number, number, number];
   readonly fov: number;
   readonly sunElev: number;
 }
+
+export type Cut3CurveSample = Cinema3DCutCurveSample;
 
 export interface Cinema3DCutRenderer {
   warm(): void;

@@ -33,7 +33,7 @@
 
 | Category | Paths | License / Provenance | Attribution / Audit Status |
 |---|---|---|---|
-| 34-View Wudang Atlas (`wudang_atlas.json`) — Wikimedia Commons (31 photos) | `public/real_v7/photos/*`, `public/real_v7/photos_extra/*`, `public/gallery_real/*`, `public/real_v7/prologue_mix/xuanyue.webp` | CC BY 2.0 / 2.5 / 3.0 & CC BY-SA 2.0 / 3.0 / 4.0 (Gisling, liuzr99, Yumeto, 折金扇, kl.fitness, Tauno Tõhk) | Exact per-photo author & license stored in `public/real_v7/wudang_atlas.json` and rendered in Epilogue Gallery & Prologue credits |
+| 34-View Wudang Atlas (`wudang_atlas.json`) — Wikimedia Commons (31 photos) | `public/real_v7/photos/*`, `public/real_v7/photos_extra/*`, `public/gallery_real/*` | CC BY 2.0 / 2.5 / 3.0 & CC BY-SA 2.0 / 3.0 / 4.0 (Gisling, liuzr99, Yumeto, 折金扇, kl.fitness, Tauno Tõhk) | Exact per-photo author & license stored in `public/real_v7/wudang_atlas.json` and rendered in Epilogue Gallery |
 | Official Wudang Publicity Library (4 active photos) | `public/real_v7/official/*` (incl. `wudang_xianshan_panorama.webp` & 3 atlas entries) | 武当山官方宣传图库（摄影：邓丽芬、杨晓宁、卢家亮、刘国胜） | Editorial/cultural credit in `wudang_atlas.json`, `public/data/wudang-routes.json`, and `README.md`; **checklist note**: confirm commercial rights before commercial deployment |
 | OpenGraph preview image | `public/gallery_real/jinding_classic.jpg` | Same source as `jinding_classic.webp` in `wudang_atlas.json` | Used solely by `<meta property="og:image">` |
 | Historical Maps & Scrolls | `public/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp` (Ming Song Xu 《武当山图》), `public/real_v3/rotunda_ancient_scroll_360.webp` (Northern Song Wang Ximeng 《千里江山图》) | Public Domain (PD-Old) | Verified historical works |

@@ -1,8 +1,9 @@
 /**
  * @package @wudang/prologue
- * Public entry point for the 「青绿破云 · 一息入山」 Anime Cinema × Live 3D Prologue.
- * Owns timeline decisions, 2-pass plate streaming, single-pass WebGL2 compositor,
- * Cut-3 live 3D crane fly-through, theater HUD, and port-driven audio choreography.
+ * Public entry point for the 「国风破云 × 实时 3D 飞掠五境 → 落回玄岳门」 Anime Cinema × Live 3D Prologue.
+ * Owns timeline decisions, 2-pass plate streaming, dual-slot WebGL2 compositor,
+ * 3-cut live 3D fly-through (Zixiao, Xuanwu Summit, Xuanyue 1:1 landing), theater HUD,
+ * and port-driven audio choreography.
  */
 
 export {
@@ -13,7 +14,6 @@ export {
   readEdit,
   cutAt,
   lens,
-  gatePose,
   cinemaBarHeight,
 } from './lib/edit-timeline';
 
@@ -23,13 +23,14 @@ export { createCinema3DCutRenderer, sampleCinema3DCutCurve } from './lib/cinema-
 export { createPrologueDirector } from './lib/prologue-director';
 
 export type {
+  Cinema3DCutCurveSample,
   Cinema3DCutOptions,
   Cinema3DCutRenderArgs,
   Cinema3DCutRenderer,
+  CinemaLiveCutMode,
   CropRect,
   Cut3CurveSample,
   CutState,
-  GatePose,
   LiveCutFrameArgs,
   LiveCutPort,
   PlateStoreState,
@@ -38,11 +39,10 @@ export type {
   PrologueDirector,
   PrologueDirectorOptions,
   PrologueDirectorState,
-  PrologueGateLayerRef,
+  PrologueEdit,
   PrologueLayerRef,
   PrologueLayers,
   PrologueManifestRaw,
-  PrologueEdit,
   ProloguePlayOptions,
   PrologueShot,
   PrologueShotId,

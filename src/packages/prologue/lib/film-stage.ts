@@ -1,15 +1,21 @@
 /**
- * Shared WebGL2 Anime Cinema × Live 3D Stage.
- * Renders original 2.5D layered anime key art, foreground alpha ink-pine & golden petals,
- * live real-time Three.js 3D Zixiao Hall fly-through cut, 2.39:1 anamorphic letterbox bars,
- * and seamless framebuffer crossing into the live 3D 180m Xuanyue mirror pool.
+ * Shared WebGL2 Anime Cinema × Dual-Slot Live 3D Stage.
+ * Cuts 1–2: Layered Chinese anime key art + alpha foreground ink pine & golden petals
+ * Cuts 3–5: Real-time Three.js 3D cuts (Zixiao Hall -> Xuanwu Golden Summit -> Xuanyue Landing)
+ * Zero 2D photo sticker cutout — hands off live 3D frame 1:1 to Act 0 (p=0.00)!
  */
 
 import * as THREE from 'three';
-import { cinemaBarHeight, gatePose, lens, ramp } from './edit-timeline';
+import { cinemaBarHeight, lens, ramp } from './edit-timeline';
 import { fragmentShader, vertexShader } from './film-shader';
 import type { PlateStore } from './plate-store';
-import type { Cinema3DCutRenderer, CutState, GatePose, PlateCell, PrologueEdit } from './types';
+import type {
+  Cinema3DCutRenderer,
+  CinemaLiveCutMode,
+  CutState,
+  PlateCell,
+  PrologueEdit,
+} from './types';
 
 export interface FilmStageOptions {
   readonly renderer: THREE.WebGLRenderer | null;
@@ -25,7 +31,6 @@ export interface FilmStage {
   readonly pointer: THREE.Vector2;
   render(cut: CutState, pos: number, time: number, dt: number, crossing?: number): void;
   resize(): void;
-  capture(): void;
   homeDpr(): void;
   dispose(): void;
   canProject(): boolean;
@@ -38,15 +43,13 @@ interface FilmStageUniforms {
   uPhotoB: THREE.IUniform<THREE.Texture>;
   uFieldA: THREE.IUniform<THREE.Texture>;
   uFieldB: THREE.IUniform<THREE.Texture>;
+  uLiveA: THREE.IUniform<THREE.Texture>;
+  uLiveB: THREE.IUniform<THREE.Texture>;
   uFlow: THREE.IUniform<THREE.Texture>;
-  uGate: THREE.IUniform<THREE.Texture>;
-  uWorld: THREE.IUniform<THREE.Texture>;
-  uLive3D: THREE.IUniform<THREE.Texture>;
   uFgPine: THREE.IUniform<THREE.Texture>;
   uFgPetals: THREE.IUniform<THREE.Texture>;
   uCropA: THREE.IUniform<THREE.Vector4>;
   uCropB: THREE.IUniform<THREE.Vector4>;
-  uArch: THREE.IUniform<THREE.Vector4>;
   uTime: THREE.IUniform<number>;
   uAspect: THREE.IUniform<number>;
   uMix: THREE.IUniform<number>;
@@ -55,9 +58,9 @@ interface FilmStageUniforms {
   uUA: THREE.IUniform<number>;
   uUB: THREE.IUniform<number>;
   uExit: THREE.IUniform<number>;
-  uReveal: THREE.IUniform<number>;
   uBars: THREE.IUniform<number>;
-  uHasLive: THREE.IUniform<number>;
+  uHasLiveA: THREE.IUniform<number>;
+  uHasLiveB: THREE.IUniform<number>;
   uCamera: THREE.IUniform<THREE.Vector2>;
   uSunA: THREE.IUniform<THREE.Vector2>;
   uSunB: THREE.IUniform<THREE.Vector2>;
@@ -72,6 +75,14 @@ interface FilmStageGpu {
   readonly neutral: THREE.DataTexture;
   readonly emptyAlpha: THREE.DataTexture;
   readonly camera: THREE.OrthographicCamera;
+}
+
+function resolveLiveCutMode(
+  live3d: CinemaLiveCutMode | boolean | undefined,
+): CinemaLiveCutMode | null {
+  if (live3d === 'zixiao' || live3d === 'summit' || live3d === 'xuanyue') return live3d;
+  if (live3d === true) return 'zixiao';
+  return null;
 }
 
 export function createFilmStage({
@@ -93,7 +104,6 @@ export function createFilmStage({
   const textures = new Map<HTMLImageElement, THREE.Texture>();
 
   let gpu: FilmStageGpu | null = null;
-  let snap: THREE.FramebufferTexture | null = null;
   let lost = false;
   let useGL = Boolean(renderer) && !reduced;
   let currentPrint: HTMLImageElement | null = null;
@@ -102,7 +112,6 @@ export function createFilmStage({
   let maxPixels = software ? 630000 : 2810000;
   let ratio = 1;
   let lastBird = '';
-  let lastArch: HTMLImageElement | null = null;
   let cx = 0;
   let cy = 0;
 
@@ -113,7 +122,7 @@ export function createFilmStage({
     const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const h = typeof window !== 'undefined' ? window.innerHeight : 720;
     ratio = w / Math.max(1, h);
-    if (!useGL || !renderer || lost || snap) return;
+    if (!useGL || !renderer || lost) return;
     const deviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     const dpr = Math.min(Math.sqrt(maxPixels / Math.max(1, w * h)), deviceDpr, 1.75);
     if (Math.abs(renderer.getPixelRatio() - dpr) > 0.01) {
@@ -138,15 +147,13 @@ export function createFilmStage({
       uPhotoB: { value: neutral },
       uFieldA: { value: neutral },
       uFieldB: { value: neutral },
+      uLiveA: { value: neutral },
+      uLiveB: { value: neutral },
       uFlow: { value: neutral },
-      uGate: { value: neutral },
-      uWorld: { value: neutral },
-      uLive3D: { value: neutral },
       uFgPine: { value: emptyAlpha },
       uFgPetals: { value: emptyAlpha },
       uCropA: { value: new THREE.Vector4() },
       uCropB: { value: new THREE.Vector4() },
-      uArch: { value: new THREE.Vector4() },
       uTime: { value: 0 },
       uAspect: { value: 1 },
       uMix: { value: 0 },
@@ -155,9 +162,9 @@ export function createFilmStage({
       uUA: { value: 0 },
       uUB: { value: 0 },
       uExit: { value: 0 },
-      uReveal: { value: 0 },
       uBars: { value: 0 },
-      uHasLive: { value: 0 },
+      uHasLiveA: { value: 0 },
+      uHasLiveB: { value: 0 },
       uCamera: { value: new THREE.Vector2() },
       uSunA: { value: new THREE.Vector2(0.82, 0.22) },
       uSunB: { value: new THREE.Vector2(0.67, 0.37) },
@@ -165,7 +172,7 @@ export function createFilmStage({
     };
 
     const material = new THREE.ShaderMaterial({
-      name: 'WudangAnimeCinemaPrint',
+      name: 'WudangAnimeCinema3DPrint',
       uniforms,
       vertexShader,
       fragmentShader,
@@ -214,74 +221,84 @@ export function createFilmStage({
     return tx;
   }
 
-  function bindShotSlot(
+  function bindShot(
     activeGpu: FilmStageGpu,
-    slot: 'A' | 'B',
-    index: number,
-    cell: PlateCell | null,
+    suffix: 'A' | 'B',
+    slot: 0 | 1,
+    idx: number,
+    shotU: number,
     edit: PrologueEdit,
     frame: number,
-  ): void {
-    const u = activeGpu.uniforms;
-    const shot = index >= 0 ? edit.shots[index] : undefined;
-    const sun = shot?.sun ?? [0.75, 0.25];
-    const sunUniform = slot === 'A' ? u.uSunA : u.uSunB;
-    const photoUniform = slot === 'A' ? u.uPhotoA : u.uPhotoB;
-    const fieldUniform = slot === 'A' ? u.uFieldA : u.uFieldB;
-    const cropUniform = slot === 'A' ? u.uCropA : u.uCropB;
-
-    sunUniform.value.set(sun[0], sun[1]);
-    if (!shot || !cell || cell.live3d || !cell.img) {
-      photoUniform.value = activeGpu.neutral;
-      fieldUniform.value = activeGpu.neutral;
-      cropUniform.value.set(0, 0, 1, 1);
-      return;
-    }
-    const { img, map, tall } = cell;
-    const plateAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-    const crop = lens(shot, frame, ratio, plateAspect, tall);
-    photoUniform.value = texture(activeGpu, img);
-    fieldUniform.value = texture(activeGpu, map);
-    cropUniform.value.set(crop[0], crop[1], crop[2], crop[3]);
-  }
-
-  function paint(
-    cut: CutState,
-    pose: GatePose,
-    pos: number,
     time: number,
     dt: number,
     crossing: number,
-  ): void {
+  ): number {
+    const u = activeGpu.uniforms;
+    const shot = idx >= 0 ? edit.shots[idx] : undefined;
+    const sun = shot?.sun ?? [0.75, 0.25];
+    const sunUniform = suffix === 'A' ? u.uSunA : u.uSunB;
+    const liveUniform = suffix === 'A' ? u.uLiveA : u.uLiveB;
+    const hasLiveUniform = suffix === 'A' ? u.uHasLiveA : u.uHasLiveB;
+    const photoUniform = suffix === 'A' ? u.uPhotoA : u.uPhotoB;
+    const fieldUniform = suffix === 'A' ? u.uFieldA : u.uFieldB;
+    const cropUniform = suffix === 'A' ? u.uCropA : u.uCropB;
+
+    sunUniform.value.set(sun[0], sun[1]);
+
+    const liveMode = resolveLiveCutMode(shot?.live3d);
+    if (liveMode && cinema3D) {
+      // For Cut 5 (Xuanyue Landing), glide continuously across both tail frames and crossing 0..1 -> 1:1 p=0.00!
+      const liveU = liveMode === 'xuanyue' ? Math.min(1, shotU * 0.42 + crossing * 0.58) : shotU;
+      const liveTex = cinema3D.renderCut({ slot, mode: liveMode, u: liveU, t: time, dt });
+      if (liveTex) {
+        liveUniform.value = liveTex;
+        hasLiveUniform.value = 1.0;
+        photoUniform.value = activeGpu.neutral;
+        fieldUniform.value = activeGpu.neutral;
+        cropUniform.value.set(0, 0, 1, 1);
+        return idx;
+      }
+    }
+
+    liveUniform.value = activeGpu.neutral;
+    hasLiveUniform.value = 0.0;
+    const fallbackIdx = shot?.live3d ? 0 : idx;
+    const cell = media.get(fallbackIdx);
+    const fallbackShot = fallbackIdx >= 0 ? edit.shots[fallbackIdx] : undefined;
+    if (!cell || !cell.img || !fallbackShot) {
+      photoUniform.value = activeGpu.neutral;
+      fieldUniform.value = activeGpu.neutral;
+      cropUniform.value.set(0, 0, 1, 1);
+      return fallbackIdx;
+    }
+
+    const { img, map, tall } = cell;
+    const plateAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+    const crop = lens(fallbackShot, frame, ratio, plateAspect, tall);
+    photoUniform.value = texture(activeGpu, img);
+    fieldUniform.value = texture(activeGpu, map);
+    cropUniform.value.set(crop[0], crop[1], crop[2], crop[3]);
+    return fallbackIdx;
+  }
+
+  function paint(cut: CutState, pos: number, time: number, dt: number, crossing: number): void {
     const edit = media.getEdit();
     if (!edit || !renderer) return;
     const activeGpu = gpu ?? setup();
     const u = activeGpu.uniforms;
 
-    // Render Live Real-Time 3D Zixiao Hall Fly-Through Cut whenever shot 2 is active (outgoing or incoming)
-    const needLive3D = cut.a === 2 || (cut.b === 2 && cut.blend > 0.001);
-    let liveTex: THREE.Texture | null = null;
-    if (needLive3D && cinema3D && !snap) {
-      const liveU = cut.a === 2 ? cut.uA : cut.uB;
-      liveTex = cinema3D.renderCut({ u: liveU, t: time, dt });
-    }
-    u.uLive3D.value = liveTex ?? activeGpu.neutral;
-    u.uHasLive.value = liveTex ? 1.0 : 0.0;
-
-    // Fallback to anime-peaks plate cleanly if live3D unavailable
-    const resolvedA = cut.a === 2 && !liveTex ? 0 : cut.a;
-    const cellA = media.get(resolvedA);
-    bindShotSlot(activeGpu, 'A', resolvedA, cellA, edit, cut.frame);
-
-    const resolvedB = cut.b === 2 && !liveTex ? 0 : cut.b;
+    const fromId = bindShot(activeGpu, 'A', 0, cut.a, cut.uA, edit, cut.frame, time, dt, crossing);
+    let toId = -1;
     if (cut.b >= 0) {
-      const cellB = media.get(resolvedB);
-      bindShotSlot(activeGpu, 'B', resolvedB, cellB, edit, cut.frame);
+      toId = bindShot(activeGpu, 'B', 1, cut.b, cut.uB, edit, cut.frame, time, dt, crossing);
+    } else {
+      u.uLiveB.value = activeGpu.neutral;
+      u.uHasLiveB.value = 0.0;
     }
 
-    u.uFrom.value = resolvedA;
-    u.uTo.value = resolvedB;
-    u.uMix.value = cut.blend;
+    u.uFrom.value = fromId;
+    u.uTo.value = toId;
+    u.uMix.value = cut.b >= 0 ? cut.blend : 0;
     u.uUA.value = cut.uA;
     u.uUB.value = cut.uB;
     u.uAspect.value = ratio;
@@ -295,11 +312,7 @@ export function createFilmStage({
     const fgPetalsImg = media.layer('fgPetals');
     u.uFgPine.value = fgPineImg ? texture(activeGpu, fgPineImg) : activeGpu.emptyAlpha;
     u.uFgPetals.value = fgPetalsImg ? texture(activeGpu, fgPetalsImg) : activeGpu.emptyAlpha;
-    u.uArch.value.set(pose.w, pose.h, pose.footing, pose.arrive);
-    u.uGate.value = texture(activeGpu, media.layer('gate'));
-    u.uWorld.value = snap ?? activeGpu.neutral;
-    u.uExit.value = snap ? crossing : 0;
-    u.uReveal.value = Math.sin(Math.PI * crossing);
+    u.uExit.value = crossing;
     u.uBars.value = cinemaBarHeight(pos, ratio, crossing, reduced);
 
     const debug = renderer.debug;
@@ -315,22 +328,14 @@ export function createFilmStage({
     } finally {
       debug.onShaderError = previous;
     }
-    if (failed) throw new Error('Anime cinema shader unavailable');
+    if (failed) throw new Error('Anime cinema 3D shader unavailable');
   }
 
-  function mountArch(): void {
-    if (!arch) return;
-    const gate = media.layer('gate');
-    if (!gate || gate === lastArch) return;
-    arch.replaceChildren(gate, gate.cloneNode(false));
-    lastArch = gate;
-  }
-
-  function print(cut: CutState, pose: GatePose, crossing: number): void {
+  function print(cut: CutState, crossing: number): void {
     const edit = media.getEdit();
     if (!edit) return;
-    const idxA = cut.a === 2 ? 0 : cut.a;
-    const idxB = cut.b === 2 ? 0 : cut.b;
+    const idxA = cut.a >= 2 ? 0 : cut.a;
+    const idxB = cut.b >= 2 ? 0 : cut.b;
     const a = media.get(idxA);
     const b = idxB >= 0 ? media.get(idxB) : null;
 
@@ -370,24 +375,9 @@ export function createFilmStage({
       poster.style.transform = `scale(1.038) translate3d(${cx * -0.76}%,${cy * -0.58}%,0)`;
     }
 
-    const mirror = cut.a === 4 ? 1 : cut.b === 4 ? cut.blend : 0;
-    if (arch) {
-      arch.style.opacity = String(pose.arrive * mirror);
-      if (mirror > 0) {
-        mountArch();
-        const children = Array.from(arch.children);
-        for (let i = 0; i < children.length; i++) {
-          const image = children[i];
-          if (!(image instanceof HTMLElement)) continue;
-          image.style.height = `${pose.h * 100}%`;
-          image.style.top = `${(pose.footing - (i === 0 ? pose.h : 0)) * 100}%`;
-          image.style.width = `${pose.w * 100}%`;
-        }
-      }
-    }
-
+    if (arch) arch.style.opacity = '0';
     if (mist) {
-      mist.style.opacity = reduced ? '0' : String(Math.sin(Math.PI * crossing) * 0.83);
+      mist.style.opacity = reduced ? '0' : String(Math.sin(Math.PI * crossing) * 0.72);
     }
     gateLayer.style.opacity = String(1 - ramp(0.06, 0.96, crossing));
   }
@@ -408,14 +398,13 @@ export function createFilmStage({
       if (reduced) birds.style.opacity = '0';
     }
 
-    const pose = gatePose(pos, ratio, crossing, reduced);
     const damp = 1 - Math.exp(-Math.max(0.001, dt) * 5);
     cx += (pointer.x - cx) * damp;
     cy += (pointer.y - cy) * damp;
     pulse.z += dt;
 
     if (useGL && cut.a >= 0 && !lost) {
-      if (!snap && maxPixels > 320000 && dt > 0.061 && ++slowFrames >= 9) {
+      if (crossing === 0 && maxPixels > 320000 && dt > 0.061 && ++slowFrames >= 9) {
         slowFrames = 0;
         maxPixels = Math.max(320000, maxPixels * 0.57);
         resize();
@@ -423,7 +412,7 @@ export function createFilmStage({
         slowFrames = Math.max(0, slowFrames - 1);
       }
       try {
-        paint(cut, pose, pos, time, dt, crossing);
+        paint(cut, pos, time, dt, crossing);
         if (fallback || !gateLayer.classList.contains('has-film')) {
           fallback = false;
           gateLayer.style.opacity = '';
@@ -436,21 +425,7 @@ export function createFilmStage({
       }
     }
 
-    print(cut, pose, crossing);
-  }
-
-  function capture(): void {
-    if (!useGL || !gpu || !renderer || lost) return;
-    try {
-      renderer.setRenderTarget(null);
-      const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-      snap = new THREE.FramebufferTexture(Math.max(1, size.x), Math.max(1, size.y));
-      snap.minFilter = THREE.LinearFilter;
-      snap.magFilter = THREE.LinearFilter;
-      renderer.copyFramebufferToTexture(snap);
-    } catch {
-      contactPrint();
-    }
+    print(cut, crossing);
   }
 
   function contextLost(): void {
@@ -492,8 +467,6 @@ export function createFilmStage({
     gpu?.material.dispose();
     gpu?.mesh.geometry.dispose();
     gpu = null;
-    snap?.dispose();
-    snap = null;
     cinema3D?.dispose();
     homeDpr();
   }
@@ -502,7 +475,6 @@ export function createFilmStage({
     pointer,
     render,
     resize,
-    capture,
     homeDpr,
     dispose,
     canProject: () => useGL && !lost,
