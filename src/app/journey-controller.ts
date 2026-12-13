@@ -387,7 +387,7 @@ export function createJourneyController({
     setSummitTriggerVisible(
       over <= 0 &&
         state.runtime.entered &&
-        state.route.currentP >= 0.88 &&
+        state.route.currentP >= 0.855 &&
         state.route.currentP < 0.992 &&
         !state.interaction.inspecting &&
         !state.runtime.interludeActive &&
@@ -434,11 +434,11 @@ export function createJourneyController({
 
   function tickSummit(dt: number): boolean {
     if (state.runtime.inEpilogue || !state.runtime.entered) return false;
-    if (snapshot && state.route.currentP < 0.82) {
+    if (snapshot && state.route.currentP < 0.8) {
       snapshot = null;
       memory = null;
     }
-    if (state.route.currentP < 0.84 && state.route.targetP < VIEW) {
+    if (state.route.currentP < 0.81 && state.route.targetP < VIEW) {
       frozen = false;
       return false;
     }
@@ -548,8 +548,8 @@ export function createJourneyController({
       state.runtime.inEpilogue = false;
       state.runtime.epiloguePaused = false;
       if (wasInEpilogue && state.route.targetP > VIEW) {
-        state.route.currentP = state.route.targetP = 0.91;
-        state.route.jumpTargetP = 0.91;
+        state.route.currentP = state.route.targetP = 0.972;
+        state.route.jumpTargetP = 0.972;
         stopSummit();
         syncTarget();
       }
@@ -1103,7 +1103,7 @@ export function createJourneyController({
         cancelEntryGlide();
         cancelScrollTween();
         const firstTouch = e.touches[0];
-        if (firstTouch && (state.route.currentP >= 0.875 || state.route.targetP >= VIEW)) {
+        if (firstTouch && (state.route.currentP >= 0.81 || state.route.targetP >= VIEW)) {
           finger = { y: firstTouch.clientY, fresh: true };
         }
       },

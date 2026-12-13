@@ -84,7 +84,7 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
       ['0.16', '600M'],
       ['0.44', '780M'],
       ['0.66', '1050M'],
-      ['0.88', '1612M'],
+      ['0.855', '1612M'],
     ] as const) {
       await page.locator(`.alt-stop[data-p="${stopP}"]`).click();
       await page.waitForTimeout(700);

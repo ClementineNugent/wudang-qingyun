@@ -1,20 +1,26 @@
 /**
  * Summit Recall Walk Kinematics & Memory Selection (#32).
+ * Route progress milestones for the unified Summit Twilight Prototype -> Starfall Recall ->
+ * Memory-Stardust Cloud Break & Golden Solidification -> Finale Seal arc (85.5% -> 99.0%).
  * Route progress only — never altitude, camera position, or inspect `viewP`.
  */
 import { clamp } from './math';
 
-export const VIEW = 0.92;
-export const HIT = 0.95;
-export const CLEAR = 0.97;
+export const VIEW = 0.855;
+export const HIT = 0.882;
+export const RECALL = 0.904;
+export const CONVERGE = 0.922;
+export const CLEAR = 0.966;
 export const SEAL = 0.99;
 
-export const SUMMIT_STATIONS: readonly [number, number, number, number] = Object.freeze([
+export const SUMMIT_STATIONS: readonly [number, number, number, number, number] = Object.freeze([
   VIEW,
   HIT,
-  0.96,
+  RECALL,
+  CLEAR,
   SEAL,
 ]);
+export const stations = SUMMIT_STATIONS;
 
 export type MemoryKind = 'steps' | 'beams' | 'sleeve' | 'cloud' | 'wall' | 'roof';
 
@@ -118,7 +124,7 @@ export function createSummitWalk(
       state.targetP = reduced ? (station ?? p) : p;
     } else {
       const goal = (state.targetP - p) * delta < 0 ? p : state.targetP;
-      state.targetP = clamp(goal + delta, Math.max(VIEW, p - 0.01), Math.min(SEAL, p + 0.006));
+      state.targetP = clamp(goal + delta, Math.max(VIEW, p - 0.014), Math.min(SEAL, p + 0.008));
     }
     return false;
   }
@@ -138,13 +144,13 @@ export function createSummitWalk(
       const lead = 0.031;
       const d = clamp(dy, -90, 90) * 0.00015;
       const goal =
-        state.currentP >= 0.9 && (state.targetP - state.currentP) * d < 0
+        state.currentP >= 0.83 && (state.targetP - state.currentP) * d < 0
           ? state.currentP
           : state.targetP;
       state.targetP = clamp(
         goal + d,
         Math.max(0, state.currentP - lead),
-        Math.min(VIEW, state.currentP + lead),
+        Math.min(VIEW, state.targetP + lead),
       );
       return false;
     }
@@ -154,7 +160,7 @@ export function createSummitWalk(
       now - wheelStarted >= 250 &&
       amount >= Math.max(12, strength * 0.85);
     strength = Math.max(strength, amount);
-    return drive(clamp(dy, -90, 90) * 0.0001, fresh || pushing);
+    return drive(clamp(dy, -90, 90) * 0.00012, fresh || pushing);
   }
 
   function key(direction: number, page: boolean, repeat: boolean): boolean {
@@ -162,12 +168,11 @@ export function createSummitWalk(
       return false;
     }
     const local = state.currentP >= VIEW && !(state.currentP === VIEW && direction < 0);
-    return drive(direction * (local ? 0.006 : page ? 0.08 : 0.035), !repeat, page);
+    return drive(direction * (local ? 0.008 : page ? 0.08 : 0.035), !repeat, page);
   }
 
   function tick(seconds: number): boolean {
     const p = state.currentP;
-    // Finish landing exactly, so the next gesture never depends on a float asymptote.
     const landing = state.targetP === VIEW && p >= VIEW - 0.005;
     if ((!landing && p < VIEW) || p > SEAL || state.targetP < VIEW) {
       station = null;
@@ -178,11 +183,12 @@ export function createSummitWalk(
       station = null;
       return true;
     }
-    if (station !== null) state.targetP = clamp(station, p - 0.01, p + 0.006);
+    if (station !== null) state.targetP = clamp(station, p - 0.014, p + 0.008);
     const dt = clamp(seconds, 0, 0.1);
-    const maxRate = p < HIT ? 0.035 : p < CLEAR ? 0.017 : 0.025;
+    // Paced per narrative beat: brisk starfall -> spacious recall & 3D beam lock -> sweeping dawn break -> calm seal
+    const maxRate = p < HIT ? 0.034 : p < CONVERGE ? 0.022 : p < CLEAR ? 0.029 : 0.026;
     const next =
-      p + clamp((state.targetP - p) * (1 - Math.exp(-16 * dt)), -0.06 * dt, maxRate * dt);
+      p + clamp((state.targetP - p) * (1 - Math.exp(-16 * dt)), -0.065 * dt, maxRate * dt);
     state.currentP = Math.abs(next - state.targetP) < 0.0001 ? state.targetP : next;
     if (state.currentP === station) station = null;
     return true;

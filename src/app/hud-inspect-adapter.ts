@@ -585,7 +585,7 @@ export function createHudInspectAdapter({
     const target: InspectTarget = {
       kind: 'golden_hall',
       id: GOLDEN_HALL_INFO.id,
-      viewP: 0.92,
+      viewP: 0.975,
       camPos: new THREE.Vector3(c.x, c.y + 4.85, c.z + 18.6),
       lookPos: new THREE.Vector3(c.x, c.y + 4.7, c.z),
       orbitCenter: c.clone(),
@@ -732,7 +732,7 @@ export function createHudInspectAdapter({
     openStaticInspect({
       kind: 'xuanwu',
       id: XUANWU_INFO.id,
-      viewP: 0.895,
+      viewP: 0.975,
       info: XUANWU_INFO,
       camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.45, -197.5),
       lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 10.4, cloudIp?.XUANWU_POS?.z ?? -246.5),
@@ -1281,7 +1281,7 @@ export function createHudInspectAdapter({
     if (!floatLabelsEl) return;
     const show = Boolean(
       state.runtime.entered &&
-      state.route.currentP <= 0.92 &&
+      (state.route.currentP <= 0.855 || state.route.currentP >= 0.96) &&
       !state.runtime.interludeActive &&
       !state.route.portalZooming &&
       !state.interaction.inspecting &&

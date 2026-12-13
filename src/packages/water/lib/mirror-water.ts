@@ -52,8 +52,8 @@ const SPLASH_BURSTS = 6;
 const SPLASH_PER_BURST = 14;
 const SPLASH_TOTAL = SPLASH_BURSTS * SPLASH_PER_BURST;
 const SUMMIT_POOL_CENTER_Z = -206.2;
-const SUMMIT_LANDING_X = 0.2;
-const SUMMIT_LANDING_Z = -221.8;
+const SUMMIT_LANDING_X = 0.0;
+const SUMMIT_LANDING_Z = -218.8;
 
 /**
  * Create the 4-terrace single-active Sky-Mirror Reflector water system with dual-scroll

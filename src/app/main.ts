@@ -53,6 +53,7 @@ import {
   TERRACE2_Y,
   TERRACE3_Y,
   TERRACE4_Y,
+  VIEW,
   WINDOWS,
   computeRouteAudioState,
   computeSummitCameraFov,
@@ -117,6 +118,7 @@ const CUT4_FULL_DAWN = {
   ridgeGlintMix: 1.0,
   hallBodyMix: 1.0,
   xuanwuSilhouetteMix: 1.0,
+  starChargeMix: 1.0,
   xuanwuMix: 1.0,
   quietSummitMix: 0.25,
 } as const;
@@ -1080,7 +1082,7 @@ function bootWudangApp(): void {
       desiredPos.y += interaction.mouseSmooth.y * 0.1 + Math.sin(t * 0.9) * 0.016;
       desiredLook.x += interaction.mouseSmooth.x * 0.36;
       desiredLook.y += interaction.mouseSmooth.y * 0.28;
-      if (route.currentP > 0.92) {
+      if (route.currentP > VIEW) {
         desiredLook.y -= recall.pitch(route.currentP) * desiredPos.distanceTo(desiredLook);
       }
     }

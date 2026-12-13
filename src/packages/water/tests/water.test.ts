@@ -122,8 +122,8 @@ describe('water package — createMirrorWaterSystem', () => {
     expect(water.mirrorTerrace2.yPos).toBe(3.6);
     expect(water.mirrorTerrace3.yPos).toBe(9.2);
     expect(water.mirrorTerrace4.yPos).toBe(16.0);
-    expect(water.mirrorTerrace4.refl.material.uniforms.uLanding.value.x).toBeCloseTo(0.2, 6);
-    expect(water.mirrorTerrace4.refl.material.uniforms.uLanding.value.y).toBeCloseTo(-221.8, 6);
+    expect(water.mirrorTerrace4.refl.material.uniforms.uLanding.value.x).toBeCloseTo(0.0, 6);
+    expect(water.mirrorTerrace4.refl.material.uniforms.uLanding.value.y).toBeCloseTo(-218.8, 6);
     expect(water.mirrorTerrace4.refl.material.uniforms.uMemory.value.toArray()).toEqual([
       -1, 0, 0, 1,
     ]);

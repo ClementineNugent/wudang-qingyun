@@ -3,12 +3,14 @@ import {
   BEAMS_INFO,
   CAMERA_ROUTE,
   CLEAR,
+  CONVERGE,
   DAWN_MARKS,
   DRAGON_INFO,
   FEISHU_INFO,
   GOLDEN_HALL_INFO,
   HIT,
   REALM_CHAPTERS,
+  RECALL,
   RED_WALL_HALF_T,
   SEAL,
   STAGES,
@@ -45,6 +47,7 @@ import {
   resolveTerraceChimeTransition,
   sampleRoute,
   selectMemory,
+  stations,
   stepSummitEnvSwap,
   type RouteSampleMutable,
   type SummitEnvSwapState,
@@ -223,25 +226,28 @@ describe('topography route, constants & spatial bounds', () => {
 });
 
 describe('#34 summit dawn choreography', () => {
-  it('exposes DAWN_MARKS and progresses smoothly from cold mist through Xuanwu and quiet frame at 0.92', () => {
+  it('exposes DAWN_MARKS and progresses smoothly from cold mist through twilight starfall to molten dawn at 0.968', () => {
     expect(DAWN_MARKS).toEqual({
       MIST_IN_START: 0.72,
       RIM_GOLD_START: 0.78,
-      RIDGE_REVEAL_START: 0.82,
-      HALL_LIT_START: 0.86,
-      XUANWU_VIEW_START: 0.88,
-      QUIET_VIEW_START: 0.9,
-      DAWN_COMPLETE_P: 0.92,
+      RIDGE_REVEAL_START: 0.818,
+      RECALL_VIEW_P: 0.855,
+      HALL_LIT_START: 0.922,
+      XUANWU_VIEW_START: 0.926,
+      QUIET_VIEW_START: 0.962,
+      DAWN_COMPLETE_P: 0.968,
     });
 
     const pre = computeSummitDawnState(0.5);
     expect(pre.coldMistMix).toBe(0);
     expect(pre.dawnProgress).toBe(0);
+    expect(pre.starChargeMix).toBe(0);
     expect(pre.envSlot).toBe('dawn');
     expect(pre.settledAt92).toBe(false);
 
     const mistPeak = computeSummitDawnState(0.76);
     expect(mistPeak.coldMistMix).toBeCloseTo(1, 6);
+    expect(mistPeak.starChargeMix).toBe(0);
     expect(mistPeak.envSlot).toBe('hold');
     expect(mistPeak.envSwapDip).toBeCloseTo(1, 6);
     expect(mistPeak.portalMistCap).toBeCloseTo(0.1, 6);
@@ -249,20 +255,45 @@ describe('#34 summit dawn choreography', () => {
 
     const ridge = computeSummitDawnState(0.84);
     expect(ridge.envSlot).toBe('sunrise');
-    expect(ridge.cloudRimMix).toBe(1);
+    expect(ridge.cloudRimMix).toBeCloseTo(0.4, 6);
     expect(ridge.ridgeGlintMix).toBeGreaterThan(0);
+    expect(ridge.ridgeGlintMix).toBeLessThanOrEqual(0.48);
     expect(ridge.xuanwuSilhouetteMix).toBeGreaterThan(0);
+    expect(ridge.starChargeMix).toBeGreaterThan(0);
+    expect(ridge.starChargeMix).toBeLessThan(1);
+    expect(ridge.hallBodyMix).toBe(0);
+    expect(ridge.xuanwuMix).toBe(0);
 
-    const settled = computeSummitDawnState(0.92);
+    // At recall entry (0.855 -> 0.90): cool twilight prototype holds while Northern 7 Stars reach full charge
+    const twilightRecall = computeSummitDawnState(0.88);
+    expect(twilightRecall.cloudRimMix).toBeCloseTo(0.4, 6);
+    expect(twilightRecall.curtainUpperOpen).toBeCloseTo(0.5, 6);
+    expect(twilightRecall.ridgeGlintMix).toBeCloseTo(0.48, 6);
+    expect(twilightRecall.xuanwuSilhouetteMix).toBe(1);
+    expect(twilightRecall.starChargeMix).toBe(1);
+    expect(twilightRecall.curtainLowerOpen).toBeCloseTo(0.14, 6);
+    expect(twilightRecall.hallBodyMix).toBe(0);
+    expect(twilightRecall.xuanwuMix).toBe(0);
+    expect(twilightRecall.dawnProgress).toBeCloseTo(0.4 * 0.14 + 0.48 * 0.22, 6);
+    expect(twilightRecall.settledAt92).toBe(false);
+
+    // At DAWN_COMPLETE_P (0.968): molten golden solidification completes
+    const solidified = computeSummitDawnState(0.968);
+    expect(solidified.settledAt92).toBe(true);
+    expect(solidified.coldMistMix).toBe(0);
+    expect(solidified.cloudRimMix).toBe(1);
+    expect(solidified.curtainUpperOpen).toBe(1);
+    expect(solidified.curtainLowerOpen).toBe(1);
+    expect(solidified.ridgeGlintMix).toBe(1);
+    expect(solidified.hallBodyMix).toBe(1);
+    expect(solidified.xuanwuSilhouetteMix).toBe(1);
+    expect(solidified.starChargeMix).toBe(1);
+    expect(solidified.xuanwuMix).toBe(1);
+    expect(solidified.quietSummitMix).toBeGreaterThan(0);
+
+    // By 0.986: quiet majestic Golden Summit viewing frame fully settled
+    const settled = computeSummitDawnState(0.986);
     expect(settled.settledAt92).toBe(true);
-    expect(settled.coldMistMix).toBe(0);
-    expect(settled.cloudRimMix).toBe(1);
-    expect(settled.curtainUpperOpen).toBe(1);
-    expect(settled.curtainLowerOpen).toBe(1);
-    expect(settled.ridgeGlintMix).toBe(1);
-    expect(settled.hallBodyMix).toBe(1);
-    expect(settled.xuanwuSilhouetteMix).toBe(1);
-    expect(settled.xuanwuMix).toBe(1);
     expect(settled.quietSummitMix).toBe(1);
     expect(settled.dawnProgress).toBeCloseTo(1, 15);
     expect(settled.windScale).toBeCloseTo(1.0 - 0.22 - 0.17, 6);
@@ -307,25 +338,34 @@ describe('#34 summit dawn choreography', () => {
     });
     expect(mutedAtZixiao).toEqual({ nextTier: 1, cue: null });
 
-    const mutedAtSummit = resolveTerraceChimeTransition(mutedAtZixiao.nextTier, {
-      routeP: 0.9,
+    const mutedAtTwilight = resolveTerraceChimeTransition(mutedAtZixiao.nextTier, {
+      routeP: 0.88,
       prevRouteP: 0.85,
       morningMix: 1.0,
-      ridgeGlintMix: 1.0,
+      ridgeGlintMix: 0.48,
+      audioOn: false,
+    });
+    expect(mutedAtTwilight).toEqual({ nextTier: 1, cue: null });
+
+    const mutedAtSummit = resolveTerraceChimeTransition(mutedAtTwilight.nextTier, {
+      routeP: 0.94,
+      prevRouteP: 0.9,
+      morningMix: 1.0,
+      ridgeGlintMix: 0.78,
       audioOn: false,
     });
     expect(mutedAtSummit).toEqual({ nextTier: 2, cue: null });
 
     const unmutedAfterArrive = resolveTerraceChimeTransition(mutedAtSummit.nextTier, {
-      routeP: 0.91,
-      prevRouteP: 0.9,
+      routeP: 0.95,
+      prevRouteP: 0.94,
       morningMix: 1.0,
-      ridgeGlintMix: 1.0,
+      ridgeGlintMix: 0.95,
       audioOn: true,
     });
     expect(unmutedAfterArrive).toEqual({ nextTier: 2, cue: null });
 
-    // Live audio climb triggers Zixiao chord once, then summit bell once
+    // Live audio climb triggers Zixiao chord once, stays silent during twilight recall, then fires summit bell once at >= 0.928
     const enterZixiao = resolveTerraceChimeTransition(0, {
       routeP: 0.46,
       prevRouteP: 0.44,
@@ -334,19 +374,28 @@ describe('#34 summit dawn choreography', () => {
     });
     expect(enterZixiao).toEqual({ nextTier: 1, cue: 'zixiao' });
 
-    const enterSummit = resolveTerraceChimeTransition(1, {
-      routeP: 0.84,
-      prevRouteP: 0.82,
+    const twilightBeforeBreak = resolveTerraceChimeTransition(1, {
+      routeP: 0.88,
+      prevRouteP: 0.855,
       morningMix: 1.0,
-      ridgeGlintMix: 0.5,
+      ridgeGlintMix: 0.48,
+      audioOn: true,
+    });
+    expect(twilightBeforeBreak).toEqual({ nextTier: 1, cue: null });
+
+    const enterSummit = resolveTerraceChimeTransition(1, {
+      routeP: 0.928,
+      prevRouteP: 0.92,
+      morningMix: 1.0,
+      ridgeGlintMix: 0.64,
       audioOn: true,
     });
     expect(enterSummit).toEqual({ nextTier: 2, cue: 'summit' });
 
-    // Back-and-forth scrubbing inside 70%-92% does not re-trigger summit bell
+    // Back-and-forth scrubbing inside 70%-96% does not re-trigger summit bell
     const back = resolveTerraceChimeTransition(2, {
       routeP: 0.78,
-      prevRouteP: 0.84,
+      prevRouteP: 0.93,
       morningMix: 1.0,
       ridgeGlintMix: 0.0,
       audioOn: true,
@@ -465,38 +514,41 @@ describe('#32 summit walk kinematics & memory selection', () => {
     const s: SummitWalkStatePort = { currentP: p, targetP: p, inspecting: null };
     const c = createSummitWalk(s, reduced);
     function settle(): number {
-      for (let i = 0; i < 300; i += 1) c.tick(1 / 60);
+      for (let i = 0; i < 360; i += 1) c.tick(1 / 60);
       return s.currentP;
     }
     return { s, c, settle };
   }
 
   it('maintains frame-rate invariance across 10, 15, 20, 30, 60, and 120 fps', () => {
+    expect([VIEW, HIT, RECALL, CONVERGE, CLEAR, SEAL]).toEqual([
+      0.855, 0.882, 0.904, 0.922, 0.966, 0.99,
+    ]);
     for (const fps of [10, 15, 20, 30, 60, 120]) {
       const { c, s } = fixture(VIEW);
       const times: number[] = [];
-      for (let i = 0; i < fps * 6; i += 1) {
+      for (let i = 0; i < fps * 7; i += 1) {
         expect(c.wheel(800, (1000 * i) / fps)).toBe(false);
-        expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00601);
+        expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00801);
         const prev = s.currentP;
         expect(c.tick(1 / fps)).toBe(true);
         expect(s.currentP).toBeGreaterThanOrEqual(prev);
         expect(s.currentP).toBeLessThanOrEqual(SEAL);
-        for (const n of [HIT, CLEAR, SEAL]) {
+        for (const n of [HIT, RECALL, CLEAR, SEAL]) {
           if (prev < n && s.currentP >= n) times.push((i + 1) / fps);
         }
       }
       expect(s.currentP).toBe(SEAL);
-      expect(times).toHaveLength(3);
-      expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(1.05);
-      expect(times[2]!).toBeGreaterThan(2.7);
-      expect(times[2]!).toBeLessThan(3.6);
-      expect(c.wheel(18, 6500)).toBe(true);
+      expect(times).toHaveLength(4);
+      expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(2.8);
+      expect(times[3]!).toBeGreaterThan(4.2);
+      expect(times[3]!).toBeLessThan(6.4);
+      expect(c.wheel(18, 7500)).toBe(true);
     }
   });
 
-  it('handles asymptotic landing at VIEW=0.92, decaying trackpad noise, and reverse past VIEW', () => {
-    const { s, c, settle } = fixture(0.918);
+  it('handles asymptotic landing at VIEW=0.855, decaying trackpad noise, and reverse past VIEW', () => {
+    const { s, c, settle } = fixture(0.852);
     c.wheel(1800, 0);
     expect(settle()).toBe(VIEW);
     for (let i = 1; i < 36; i += 1) {
@@ -505,7 +557,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
     }
     expect(s.currentP).toBe(VIEW);
     c.wheel(120, 1000);
-    expect(settle()).toBe(0.926);
+    expect(settle()).toBe(Number((VIEW + 0.008).toFixed(4)));
     c.wheel(120, 1050);
     c.tick(1 / 60);
     const p = s.currentP;
@@ -519,13 +571,13 @@ describe('#32 summit walk kinematics & memory selection', () => {
   });
 
   it('clears queued station and residual inertia on reset(now)', () => {
-    const { s, c, settle } = fixture(0.948);
-    for (let i = 0; i < 12; i += 1) {
+    const { s, c, settle } = fixture(0.878);
+    for (let i = 0; i < 14; i += 1) {
       c.wheel(100, 17 * i);
       c.tick(1 / 60);
     }
     expect(settle()).toBeGreaterThanOrEqual(HIT);
-    expect(s.currentP).toBeLessThan(0.96);
+    expect(s.currentP).toBeLessThan(CONVERGE);
     const at = s.currentP;
     c.key(1, true, false);
     c.reset(2000);
@@ -533,21 +585,22 @@ describe('#32 summit walk kinematics & memory selection', () => {
     expect(settle()).toBe(at);
     c.wheel(500, 3000);
     c.tick(100);
-    expect(s.currentP - at).toBeLessThanOrEqual(0.00171);
+    expect(s.currentP - at).toBeLessThanOrEqual(0.0036);
   });
 
-  it('steps through keyboard stations [0.92, 0.95, 0.96, 0.99] in both normal and reduced motion', () => {
-    expect(SUMMIT_STATIONS).toEqual([0.92, 0.95, 0.96, 0.99]);
+  it('steps through keyboard stations [0.855, 0.882, 0.904, 0.966, 0.99] in both normal and reduced motion', () => {
+    expect(stations).toBe(SUMMIT_STATIONS);
+    expect(SUMMIT_STATIONS).toEqual([0.855, 0.882, 0.904, 0.966, 0.99]);
     for (const reduced of [false, true]) {
       const { c, s, settle } = fixture(VIEW, reduced);
-      for (const p of [HIT, 0.96, SEAL]) {
+      for (const p of [HIT, RECALL, CLEAR, SEAL]) {
         expect(c.key(1, true, false)).toBe(false);
         expect(settle()).toBe(p);
         expect(c.key(1, true, true)).toBe(false);
         expect(settle()).toBe(p);
       }
       expect(c.key(1, true, false)).toBe(true);
-      for (const p of [0.96, HIT, VIEW]) {
+      for (const p of [CLEAR, RECALL, HIT, VIEW]) {
         c.key(-1, true, false);
         expect(settle()).toBe(p);
       }
@@ -558,7 +611,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
 
   it('steps through stations via drive() under reduced motion', () => {
     const { c, settle } = fixture(VIEW, true);
-    for (const p of [HIT, 0.96, SEAL]) {
+    for (const p of [HIT, RECALL, CLEAR, SEAL]) {
       c.drive(0.01, true);
       expect(settle()).toBe(p);
       expect(c.drive(0.03, false)).toBe(false);

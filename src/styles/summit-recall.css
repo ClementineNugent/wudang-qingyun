@@ -1,40 +1,54 @@
 /* Summit Recall — 「星落天镜 · 观心回眸」 Style A (清冷仙侠空灵)
    No 2D CSS star dot, no muddy brown oval blotch, no harsh -38vw corner shove. */
-.summit-recall :is(#stageCaption, #floatLabels, #scrollCue) {
+.summit-recall :is(#stageCaption, #scrollCue),
+.summit-water #floatLabels {
   opacity: 0 !important;
   visibility: hidden;
   pointer-events: none !important;
 }
 
 /* Softly dim altitude ruler during recall unless hovered/focused */
-.summit-recall .alt-ruler.visible:not(:hover, :focus-within) { opacity: .16; }
-.summit-recall .alt-ruler:not(:hover, :focus-within)::before { opacity: 0; }
-.summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop { color: transparent; text-shadow: none; }
+.summit-recall .alt-ruler.visible:not(:hover, :focus-within) {
+  opacity: 0.16;
+}
+.summit-recall .alt-ruler:not(:hover, :focus-within)::before {
+  opacity: 0;
+}
+.summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop {
+  color: transparent;
+  text-shadow: none;
+}
 
-/* During 92%-97.3% starfall & dual curved water-silk veils: keep Taiji seal softly
-   grounded at lower-center (never shoved off to the corner, always hover-reachable!) */
+/* During 85.5%-96.0% twilight starfall, 3D beams/veils & stardust convergence: keep Taiji
+   seal softly grounded at lower-center (never shoved off to the corner, always hover-reachable!) */
 .summit-water #shichenTrigger.visible {
   transform: translate(-50%, 56px) scale(0.66);
   opacity: 0.14;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+  transition:
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.55s ease;
 }
 .summit-water #shichenTrigger.visible:is(:hover, :focus-within) {
   opacity: 0.96;
-  transform: translate(-50%, 14px) scale(0.90);
+  transform: translate(-50%, 14px) scale(0.9);
 }
 .summit-water #shichenTrigger :is(.sh-hold-status, .sh-quick-row) {
   opacity: 0;
   transition: opacity 0.4s ease;
 }
-.summit-water #shichenTrigger.visible:is(:hover, :focus-within) :is(.sh-hold-status, .sh-quick-row) {
+.summit-water
+  #shichenTrigger.visible:is(:hover, :focus-within)
+  :is(.sh-hold-status, .sh-quick-row) {
   opacity: 1;
 }
 
-/* At 97.3%-99% finale: Taiji seal rises smoothly into luminous centerpiece position */
+/* At 96.0%-99.0% solidified finale: Taiji seal rises smoothly into luminous centerpiece position */
 .summit-finale #shichenTrigger.visible {
   transform: translate(-50%, 0) scale(1);
   opacity: 1;
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+  transition:
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.65s ease;
 }
 
 /* Frosted-ivory Song calligraphy couplet + personal journey epigraph
@@ -56,11 +70,16 @@
   transition: opacity 0.35s ease;
 }
 .summit-verse::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: -44% -16%;
   z-index: -1;
-  background: radial-gradient(ellipse 62% 54% at 50% 50%, rgba(12, 32, 46, 0.46) 0%, rgba(12, 32, 46, 0.16) 54%, transparent 82%);
+  background: radial-gradient(
+    ellipse 62% 54% at 50% 50%,
+    rgba(12, 32, 46, 0.46) 0%,
+    rgba(12, 32, 46, 0.16) 54%,
+    transparent 82%
+  );
   pointer-events: none;
 }
 .summit-recall:not(.in-epilogue, .inspecting, .interlude-active, .shichen-open) .summit-verse {
@@ -70,7 +89,7 @@
 .summit-verse .sv-lines {
   margin: 0;
   white-space: nowrap;
-  font-family: "WudangSerif", "Noto Serif SC", "Songti SC", SimSun, serif;
+  font-family: 'WudangSerif', 'Noto Serif SC', 'Songti SC', SimSun, serif;
   font-weight: 500;
   font-size: clamp(23px, 2.4vw, 36px);
   line-height: 1.5;
@@ -112,7 +131,7 @@
   }
   .summit-verse .sv-lines {
     font-size: clamp(22px, 6.2vw, 30px);
-    letter-spacing: calc(0.20em + var(--sv-spread, 0em));
+    letter-spacing: calc(0.2em + var(--sv-spread, 0em));
   }
   .summit-verse .sv-a,
   .summit-verse .sv-b {

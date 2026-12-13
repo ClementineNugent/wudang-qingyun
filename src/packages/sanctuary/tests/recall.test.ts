@@ -1,7 +1,14 @@
 import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CLEAR,
+  CONVERGE,
+  HIT,
+  RECALL,
+  SEAL,
   TERRACE4_Y,
+  VIEW,
   selectMemory,
   type MemoryFlags,
   type MemoryKind,
@@ -12,7 +19,6 @@ import {
   buildSummitRecallProfile,
   createSummitRecall,
   paintInk,
-  paintMortiseBlueprint,
   type RecallMirrorWaterPort,
   type RecallStatePort,
   type RecallTerrace4PoolPort,
@@ -25,17 +31,22 @@ const STOPS: readonly MemoryStopRef[] = [
 ];
 
 function createStubRecallHarness(
-  opts: { readonly squirrel?: boolean; readonly kind?: MemoryKind } = {},
+  opts: {
+    readonly squirrel?: boolean;
+    readonly kind?: MemoryKind;
+    readonly tier?: string;
+    readonly prefersReduced?: boolean;
+  } = {},
 ) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 400);
-  camera.position.set(0, TERRACE4_Y + 3.25, -209.5);
+  camera.position.set(0, TERRACE4_Y + 3.25, -203.5);
   camera.lookAt(0, TERRACE4_Y + 4.15, -229.2);
   camera.updateMatrixWorld();
 
   const uInk: THREE.IUniform<THREE.Texture | null> = { value: null };
   const uMemory: THREE.IUniform<THREE.Vector4> = { value: new THREE.Vector4(-1, 0, 0, 1) };
-  const uLanding: THREE.IUniform<THREE.Vector2> = { value: new THREE.Vector2(0.2, -221.8) };
+  const uLanding: THREE.IUniform<THREE.Vector2> = { value: new THREE.Vector2(0.0, -218.8) };
 
   const mirrorTerrace4: RecallTerrace4PoolPort = {
     yPos: TERRACE4_Y,
@@ -55,7 +66,7 @@ function createStubRecallHarness(
   };
 
   const state: RecallStatePort = {
-    currentP: 0.9,
+    currentP: 0.85,
     entered: true,
     inspecting: null,
     inEpilogue: false,
@@ -91,8 +102,8 @@ function createStubRecallHarness(
     },
     cloudIp: null,
     mirrorWater,
-    adaptiveQuality: { getTier: () => 'high' },
-    prefersReduced: false,
+    adaptiveQuality: { getTier: () => opts.tier ?? 'high' },
+    prefersReduced: opts.prefersReduced ?? false,
     playWaterDropChime,
     wudangAudio: { playDaoistQing, playSilkWindSwish },
   });
@@ -139,8 +150,52 @@ function createMock2DContext(): CanvasRenderingContext2D {
   } as unknown as CanvasRenderingContext2D;
 }
 
+function buildMockBeamsGltf(): GLTF {
+  const glbScene = new THREE.Group();
+  const beam = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 0.2, 0.2),
+    new THREE.MeshStandardMaterial({ name: 'Mortise_Hardwood' }),
+  );
+  beam.userData = { kind: 'beam', tier: 1, dir: [1, 0], y: 1.38 };
+  const crown = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.4, 0.6),
+    new THREE.MeshStandardMaterial({ name: 'Dougong_Crown' }),
+  );
+  crown.position.set(0, 2.2, 0);
+  crown.userData = { kind: 'crown' };
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.5, 0.9),
+    new THREE.MeshStandardMaterial({ name: 'Stone_Plinth' }),
+  );
+  plinth.position.set(0, 0.25, 0);
+  glbScene.add(beam, crown, plinth);
+  return { scene: glbScene } as unknown as GLTF;
+}
+
+function buildMockFeishuGltf(): GLTF {
+  const glbScene = new THREE.Group();
+  for (const name of [
+    'Body_Plush',
+    'Wing_Patagium_L',
+    'Wing_Patagium_R',
+    'Tail_Plume',
+    'Daoist_Robe',
+    'Wudang_Charm_Gold',
+    'Eyes_Obsidian',
+    'Nose_And_Whiskers',
+  ]) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.4, 0.4),
+      new THREE.MeshStandardMaterial(),
+    );
+    mesh.name = name;
+    glbScene.add(mesh);
+  }
+  return { scene: glbScene } as unknown as GLTF;
+}
+
 describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
-  it('migrates scripts/test_summit_memory.mjs profile & memory selection assertions', () => {
+  it('sets use3DBeams and zero-tourist photography URLs across unlocked & default profiles', () => {
     const mBeams = selectMemory(
       {
         stops: STOPS,
@@ -159,7 +214,11 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       mBeams,
     );
     expect(prof.left.kind).toBe('beams');
-    expect(prof.right.kind).not.toBe(prof.left.kind);
+    expect(prof.left.use3DBeams).toBe(true);
+    expect(prof.left.url).toBe('/real_v7/prologue_mix/tianzhu.webp');
+    expect(prof.right.kind).toBe('nanyan');
+    expect(prof.right.url).toBe('/real_v7/photos/nanyan_dragon_hd.webp');
+    expect(prof.right.uvCrop).toEqual([0.04, 0.14, 0.72, 0.76]);
     expect(prof.epigraph).toContain('十二梁');
     expect(prof.epigraph).toContain('灵鼯');
 
@@ -170,9 +229,11 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       mDefault,
     );
     expect(profDef.left.kind).toBe('steps');
-    expect(Array.isArray(profDef.left.uvCrop)).toBe(true);
-    expect(profDef.left.uvCrop).toHaveLength(4);
+    expect(profDef.left.url).toBe('/real_v7/prologue_mix/anime-mirror.webp');
+    expect(profDef.left.use3DBeams).toBeUndefined();
+    expect(profDef.left.uvCrop).toBeUndefined();
     expect(profDef.right.kind).toBe('cloudsea');
+    expect(profDef.right.url).toBe('/real_v7/official/yunwai_qingdu_cloudsea.webp');
   });
 
   const cases: ReadonlyArray<{
@@ -181,7 +242,8 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
     readonly dwell: Record<string, number>;
     readonly wonders: string[];
     readonly expectedPhrase: string;
-    readonly expectedUrlPart: string | null;
+    readonly expectedUrl: string;
+    readonly expect3DBeams?: boolean;
   }> = [
     {
       kind: 'beams',
@@ -189,7 +251,8 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       dwell: { twelve_beams: 9 },
       wonders: [],
       expectedPhrase: '十二梁',
-      expectedUrlPart: null,
+      expectedUrl: '/real_v7/prologue_mix/tianzhu.webp',
+      expect3DBeams: true,
     },
     {
       kind: 'sleeve',
@@ -197,7 +260,7 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       dwell: { taiji_master: 10 },
       wonders: [],
       expectedPhrase: '孤崖太极势',
-      expectedUrlPart: 'wudang_kungfu_fuchen.webp',
+      expectedUrl: '/real_v7/prologue_mix/anime-master.webp',
     },
     {
       kind: 'cloud',
@@ -205,7 +268,7 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       dwell: { taiji_cloud: 8 },
       wonders: ['taiji_cloud'],
       expectedPhrase: '紫霄云幕',
-      expectedUrlPart: 'zixiao_taichi_dawn.webp',
+      expectedUrl: '/real_v7/prologue_mix/zixiao.webp',
     },
     {
       kind: 'wall',
@@ -213,7 +276,7 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       dwell: { taizipo_wall: 7 },
       wonders: [],
       expectedPhrase: '九曲丹墙',
-      expectedUrlPart: 'taizipo_a.webp',
+      expectedUrl: '/real_v7/prologue_mix/anime-peaks.webp',
     },
     {
       kind: 'roof',
@@ -221,7 +284,7 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       dwell: { zixiao_plaque: 11 },
       wonders: [],
       expectedPhrase: '紫霄重檐',
-      expectedUrlPart: 'zixiao_panorama.webp',
+      expectedUrl: '/gallery_real/zixiao_2025_a.webp',
     },
     {
       kind: 'steps',
@@ -229,13 +292,13 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       dwell: {},
       wonders: [],
       expectedPhrase: '天柱破晓',
-      expectedUrlPart: 'map_01_songxu_ming_wudang.webp',
+      expectedUrl: '/real_v7/prologue_mix/anime-mirror.webp',
     },
   ];
 
   for (const c of cases) {
     for (const squirrel of [false, true] as const) {
-      it(`builds distinct dual-wing profile for kind="${c.kind}" with squirrel=${String(squirrel)}`, () => {
+      it(`builds distinct zero-tourist dual-wing profile for kind="${c.kind}" with squirrel=${String(squirrel)}`, () => {
         const wonders = squirrel ? [...c.wonders, 'feishu_nanyan'] : c.wonders;
         const prof = buildSummitRecallProfile(
           { stops: STOPS, dwellByWindow: c.dwell, unlockedWonders: wonders },
@@ -246,11 +309,8 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
         expect(prof.right.kind).not.toBe(prof.left.kind);
         expect(prof.squirrel).toBe(squirrel);
         expect(prof.key).toBe(`${c.kind}|${prof.right.kind}|${squirrel ? '1' : '0'}`);
-        if (c.expectedUrlPart === null) {
-          expect(prof.left.url).toBeNull();
-        } else {
-          expect(prof.left.url).toContain(c.expectedUrlPart);
-        }
+        expect(prof.left.url).toBe(c.expectedUrl);
+        expect(Boolean(prof.left.use3DBeams)).toBe(Boolean(c.expect3DBeams));
         if (squirrel) {
           expect(prof.epigraph).toContain('灵鼯');
         } else {
@@ -265,6 +325,7 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
   const originalDocument = globalThis.document;
 
   afterEach(() => {
+    vi.restoreAllMocks();
     if (originalDocument === undefined) {
       delete (globalThis as { document?: Document }).document;
     } else {
@@ -272,8 +333,11 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     }
   });
 
-  it('updates uMemory across 0.90 / 0.94 / 0.955 / 0.98 / 0.99 and returns finite pitch without throwing', () => {
+  it('tracks the 85.5%–99.0% lifecycle, ripples, CONVERGE swish cue, and clean dispose()', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+
     const {
+      scene,
       state,
       recall,
       uMemory,
@@ -284,15 +348,16 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
       playSilkWindSwish,
     } = createStubRecallHarness({ squirrel: true, kind: 'beams' });
 
-    expect(uLanding.value.x).toBeCloseTo(0.2, 6);
-    expect(uLanding.value.y).toBeCloseTo(-221.8, 6);
+    expect(uLanding.value.x).toBeCloseTo(0.0, 6);
+    expect(uLanding.value.y).toBeCloseTo(-218.8, 6);
 
     const progressSteps = [
-      { p: 0.9, t: 1.0 },
-      { p: 0.94, t: 2.0 },
-      { p: 0.955, t: 3.0 },
-      { p: 0.98, t: 4.0 },
-      { p: 0.99, t: 5.0 },
+      { p: 0.85, t: 1.0 },
+      { p: 0.87, t: 2.0 },
+      { p: 0.89, t: 3.0 },
+      { p: 0.93, t: 4.0 },
+      { p: 0.97, t: 5.0 },
+      { p: SEAL, t: 6.0 },
     ] as const;
 
     const snapshots: Array<{
@@ -317,50 +382,122 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
       });
     }
 
-    // 0.90 <= VIEW: recall inactive
+    // 0.85 <= VIEW (0.855): recall inactive
     expect(snapshots[0]!.memory).toEqual([-1, 0, 0, 1]);
     expect(snapshots[0]!.pitch).toBe(0);
+    expect(snapshots[0]!.fovBoost).toBe(0);
 
-    // 0.94 (VIEW < p < HIT): starfall vein active, pre-impact uMemory phase=-1
+    // 0.87 (VIEW < p < HIT): starfall vein active, pre-impact uMemory phase=-1
     expect(snapshots[1]!.memory[0]).toBe(-1);
     expect(snapshots[1]!.pitch).toBeGreaterThan(0);
 
-    // 0.955 (HIT <= p < 0.986): 3 concentric ripples centered on uLanding + shockwave active
+    // 0.89 (HIT <= p < 0.948): 3 concentric ripples centered on uLanding + shockwave active
     expect(snapshots[2]!.memory[0]).toBeGreaterThan(0);
     expect(snapshots[2]!.memory[1]).toBeGreaterThan(0.4);
     expect(snapshots[2]!.pitch).toBeGreaterThan(0);
     expect(snapshots[2]!.fovBoost).toBeGreaterThan(0);
     expect(rippleCalls).toHaveLength(3);
-    expect(rippleCalls[0]).toMatchObject({ wx: 0.2, wz: -221.8, strength: 1.18, nowSec: 3.0 });
-    expect(playWaterDropChime).toHaveBeenCalledWith(0.2, -221.8);
+    expect(rippleCalls[0]).toMatchObject({ wx: 0.0, wz: -218.8, strength: 1.22, nowSec: 3.0 });
+    expect(rippleCalls[1]).toMatchObject({ wx: -2.8, wz: -217.3, strength: 0.74, nowSec: 3.14 });
+    expect(rippleCalls[2]).toMatchObject({ wx: 2.8, wz: -217.3, strength: 0.74, nowSec: 3.18 });
+    expect(playWaterDropChime).toHaveBeenCalledWith(0.0, -218.8);
 
-    // 0.98: late shockwave near full 44m rim
-    expect(snapshots[3]!.memory[0]).toBeGreaterThan(1.5);
+    // 0.93: late shockwave near full 44m rim while converging stardust streams inward
+    expect(snapshots[3]!.memory[0]).toBeGreaterThan(1.4);
     expect(snapshots[3]!.memory[1]).toBeGreaterThan(10);
 
-    // 0.99 === SEAL: shockwave resets cleanly, pitch returns to 0
-    expect(snapshots[4]!.memory).toEqual([-1, 0, 0, 1]);
+    // 0.97 (>= CLEAR, past 0.948): shockwave resets cleanly, pitch & fovBoost settle to 0
+    expect(snapshots[4]!.memory[0]).toBe(-1);
     expect(snapshots[4]!.pitch).toBe(0);
+    expect(snapshots[4]!.fovBoost).toBe(0);
 
-    // Continuous climb starting at VIEW (0.92) triggers detach qing at 0.925 and silk wind at 0.953
+    // 0.99 === SEAL: finale clean
+    expect(snapshots[5]!.memory).toEqual([-1, 0, 0, 1]);
+    expect(snapshots[5]!.pitch).toBe(0);
+    expect(snapshots[5]!.fovBoost).toBe(0);
+
+    // Continuous climb starting at VIEW (0.855) triggers detach qing (0.859),
+    // veil swish (0.885), and CONVERGE swish (0.922)
+    playDaoistQing.mockClear();
+    playSilkWindSwish.mockClear();
+
     state.currentP = 0.0;
-    recall.update(6.0);
-    state.currentP = 0.92;
     recall.update(7.0);
-    state.currentP = 0.93;
+    state.currentP = VIEW;
     recall.update(8.0);
-    expect(playDaoistQing).toHaveBeenCalledTimes(1);
-    state.currentP = 0.951;
+    state.currentP = 0.862;
     recall.update(9.0);
-    state.currentP = 0.954;
+    expect(playDaoistQing).toHaveBeenCalledTimes(1);
+    expect(playDaoistQing).toHaveBeenCalledWith({ gain: 0.18, rate: 1.48, pan: 0.1 });
+
+    state.currentP = HIT;
     recall.update(10.0);
+    state.currentP = 0.887;
+    recall.update(11.0);
     expect(playSilkWindSwish).toHaveBeenCalledTimes(1);
+    expect(playSilkWindSwish).toHaveBeenLastCalledWith({ pan: 0.0, intensity: 0.34 });
+
+    state.currentP = RECALL;
+    recall.update(12.0);
+    state.currentP = CONVERGE;
+    recall.update(13.0);
+    expect(playSilkWindSwish).toHaveBeenCalledTimes(2);
+    expect(playSilkWindSwish).toHaveBeenLastCalledWith({ pan: 0.0, intensity: 0.42 });
 
     recall.chord();
     recall.dispose();
+
+    // All 4 3D roots cleanly removed from scene
+    expect(scene.getObjectByName('SummitAnimeStarfall')).toBeUndefined();
+    expect(scene.getObjectByName('SummitCurvedWaterVeils')).toBeUndefined();
+    expect(scene.getObjectByName('SummitBeams3DPhantom')).toBeUndefined();
+    expect(scene.getObjectByName('SummitFeishu3DSpirit')).toBeUndefined();
   });
 
-  it('paints uInk astrolabe, blueprint canvas, and #summitVerse HUD when DOM 2D canvas is present', () => {
+  it('lazy-loads 3D Beams Phantom & Feishu Spirit via normalized /models/*.glb URLs (and skips on saver tier)', () => {
+    const loadedUrls: string[] = [];
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      loadedUrls.push(url);
+      if (url === '/models/twelve_beams_baked.glb' && onLoad) {
+        onLoad(buildMockBeamsGltf());
+      } else if (url === '/models/wudang_feishu.glb' && onLoad) {
+        onLoad(buildMockFeishuGltf());
+      }
+    });
+
+    // Medium tier is NOT saver — both 3D recall spirits load & animate cleanly!
+    const med = createStubRecallHarness({ squirrel: true, kind: 'beams', tier: 'medium' });
+    med.state.currentP = RECALL;
+    med.recall.update(2.0);
+    med.recall.update(2.05);
+
+    expect(loadedUrls).toContain('/models/twelve_beams_baked.glb');
+    expect(loadedUrls).toContain('/models/wudang_feishu.glb');
+    expect(loadedUrls.some((u) => u.includes('?v='))).toBe(false);
+
+    const beamsRoot = med.scene.getObjectByName('SummitBeams3DPhantom');
+    const feishuRoot = med.scene.getObjectByName('SummitFeishu3DSpirit');
+    expect(beamsRoot?.visible).toBe(true);
+    expect(feishuRoot?.visible).toBe(true);
+
+    // Advance into convergence & verify dispose cleans everything without throwing
+    med.state.currentP = CONVERGE;
+    med.recall.update(3.0);
+    med.recall.dispose();
+    expect(med.scene.children).toHaveLength(0);
+
+    // Saver tier skips both 3D GLB loads
+    loadedUrls.length = 0;
+    const saver = createStubRecallHarness({ squirrel: true, kind: 'beams', tier: 'saver' });
+    saver.state.currentP = RECALL;
+    saver.recall.update(4.0);
+    expect(loadedUrls).toHaveLength(0);
+    expect(saver.scene.getObjectByName('SummitBeams3DPhantom')?.visible).toBe(false);
+    expect(saver.scene.getObjectByName('SummitFeishu3DSpirit')?.visible).toBe(false);
+    saver.recall.dispose();
+  });
+
+  it('paints uInk astrolabe and toggles summit-water / summit-finale cleanly at 0.960', () => {
     const bodyClasses = new Set<string>();
     const verseProps: Record<string, string> = {};
     const verseStyle = {
@@ -412,11 +549,6 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
           : {},
     } as unknown as Document;
 
-    const blueprintCanvas = document.createElement('canvas');
-    blueprintCanvas.width = 1024;
-    blueprintCanvas.height = 640;
-    expect(() => paintMortiseBlueprint(blueprintCanvas)).not.toThrow();
-
     const inkCanvas = document.createElement('canvas');
     inkCanvas.width = 512;
     inkCanvas.height = 512;
@@ -427,16 +559,36 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
       kind: 'wall',
     });
 
-    state.currentP = 0.955;
+    // Mid-recall water act (89.5%)
+    state.currentP = 0.895;
     recall.update(1.5);
     expect(uInk.value).not.toBeNull();
     expect(uMemory.value.z).toBeGreaterThan(0);
     expect(bodyClasses.has('summit-recall')).toBe(true);
     expect(bodyClasses.has('summit-water')).toBe(true);
+    expect(bodyClasses.has('summit-finale')).toBe(false);
     expect(noteEl.textContent).toContain('九曲丹墙');
 
-    state.currentP = 0.985;
+    // Just below 0.960 boundary: still summit-water
+    state.currentP = 0.959;
+    recall.update(2.0);
+    expect(bodyClasses.has('summit-water')).toBe(true);
+    expect(bodyClasses.has('summit-finale')).toBe(false);
+
+    // At 0.960 boundary: switches cleanly to summit-finale
+    state.currentP = 0.96;
     recall.update(2.5);
+    expect(bodyClasses.has('summit-water')).toBe(false);
+    expect(bodyClasses.has('summit-finale')).toBe(true);
+
+    // At CLEAR (0.966): couplet still hidden until crossing past CLEAR
+    state.currentP = CLEAR;
+    recall.update(2.75);
+    expect(verseStyle.opacity).toBe('0.000');
+
+    // Near SEAL: couplet visible and accessible
+    state.currentP = 0.985;
+    recall.update(3.0);
     expect(bodyClasses.has('summit-finale')).toBe(true);
     expect(ariaHidden).toBe('false');
 

@@ -87,9 +87,12 @@ export type {
 export {
   VIEW,
   HIT,
+  RECALL,
+  CONVERGE,
   CLEAR,
   SEAL,
   SUMMIT_STATIONS,
+  stations,
   selectMemory,
   createSummitWalk,
 } from './lib/summit-walk';
