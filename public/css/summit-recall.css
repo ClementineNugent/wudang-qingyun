@@ -1,84 +1,154 @@
-/* The seal stays reachable while the center of the pool is in use. */
+/* Summit Recall — 「星落天镜 · 观心回眸」 Style A (清冷仙侠空灵)
+   No 2D CSS star dot, no muddy brown oval blotch, no harsh -38vw corner shove. */
 .summit-recall :is(#stageCaption, #floatLabels, #scrollCue) {
   opacity: 0 !important;
   visibility: hidden;
   pointer-events: none !important;
 }
-.summit-water #shichenTrigger.visible {
-  transform: translate(calc(-50% - 38vw), 88px);
-  opacity: .72;
-  pointer-events: none;
-}
-.summit-water #shichenTrigger.visible:is(:hover, :focus-within) { opacity: 1; }
-.summit-recall .alt-ruler.visible:not(:hover, :focus-within) { opacity: .18; }
+
+/* Softly dim altitude ruler during recall unless hovered/focused */
+.summit-recall .alt-ruler.visible:not(:hover, :focus-within) { opacity: .16; }
 .summit-recall .alt-ruler:not(:hover, :focus-within)::before { opacity: 0; }
 .summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop { color: transparent; text-shadow: none; }
-.summit-water #shichenHoldBtn { pointer-events: auto; scale: .76; }
-.summit-water #shichenTrigger :is(.sh-hold-status, .sh-quick-row) { visibility: hidden; }
-.summit-star, .summit-verse {
+
+/* During 92%-97.3% starfall & dual curved water-silk veils: keep Taiji seal softly
+   grounded at lower-center (never shoved off to the corner, always hover-reachable!) */
+.summit-water #shichenTrigger.visible {
+  transform: translate(-50%, 56px) scale(0.66);
+  opacity: 0.14;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+}
+.summit-water #shichenTrigger.visible:is(:hover, :focus-within) {
+  opacity: 0.96;
+  transform: translate(-50%, 14px) scale(0.90);
+}
+.summit-water #shichenTrigger :is(.sh-hold-status, .sh-quick-row) {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.summit-water #shichenTrigger.visible:is(:hover, :focus-within) :is(.sh-hold-status, .sh-quick-row) {
+  opacity: 1;
+}
+
+/* At 97.3%-99% finale: Taiji seal rises smoothly into luminous centerpiece position */
+.summit-finale #shichenTrigger.visible {
+  transform: translate(-50%, 0) scale(1);
+  opacity: 1;
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+}
+
+/* Frosted-ivory Song calligraphy couplet + personal journey epigraph
+   Positioned cleanly in the serene misty sky ABOVE the 1612M Golden Hall roof ridge! */
+.summit-verse {
   display: none;
   position: fixed;
+  top: clamp(92px, 18.5vh, 178px);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(90vw, 720px);
+  margin: 0;
+  padding: 14px 28px 16px;
+  text-align: center;
   pointer-events: none;
   user-select: none;
   opacity: 0;
   z-index: 32;
-}
-.summit-recall:not(.in-epilogue, .inspecting, .interlude-active, .shichen-open) :is(.summit-star, .summit-verse) { display: block; }
-.summit-star {
-  left: -4px;
-  top: -4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fffef6;
-  box-shadow: 0 0 4px 2px #fff2b9, 0 0 13px 6px #ffb637, 0 0 34px 13px #e3932580;
-}
-.summit-star::before, .summit-star::after {
-  content: "";
-  position: absolute;
-  inset: -20px -12px;
-  background: #ffffdc;
-  clip-path: polygon(50% 0, 55% 46%, 100% 50%, 55% 54%, 50% 100%, 45% 54%, 0 50%, 45% 46%);
-}
-.summit-star::after {
-  inset: auto 3px 4px;
-  height: var(--trail, 0px);
-  background: linear-gradient(transparent, #fff3a2);
-  clip-path: none;
-}
-.summit-verse {
-  top: min(59%, calc(100% - 264px));
-  left: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  text-align: center;
-  white-space: nowrap;
-  font: 600 clamp(22px, 2.25vw, 36px)/1.65 "Noto Serif SC", "Songti SC", SimSun, serif;
-  letter-spacing: .24em;
-  color: #fff7dc;
-  text-shadow: 0 2px 5px #251502, 0 0 14px #241308;
-  transition: opacity .22s;
+  transition: opacity 0.35s ease;
 }
 .summit-verse::before {
   content: "";
   position: absolute;
+  inset: -44% -16%;
   z-index: -1;
-  inset: -130% -33%;
-  background: radial-gradient(ellipse, #251a0ee0, #21160882 39%, transparent 71%);
+  background: radial-gradient(ellipse 62% 54% at 50% 50%, rgba(12, 32, 46, 0.46) 0%, rgba(12, 32, 46, 0.16) 54%, transparent 82%);
+  pointer-events: none;
 }
-.summit-verse span + span { transition: opacity .2s; }
+.summit-recall:not(.in-epilogue, .inspecting, .interlude-active, .shichen-open) .summit-verse {
+  display: block;
+}
+
+.summit-verse .sv-lines {
+  margin: 0;
+  white-space: nowrap;
+  font-family: "WudangSerif", "Noto Serif SC", "Songti SC", SimSun, serif;
+  font-weight: 500;
+  font-size: clamp(23px, 2.4vw, 36px);
+  line-height: 1.5;
+  letter-spacing: calc(0.26em + var(--sv-spread, 0em));
+  color: #f6fbff;
+  text-shadow:
+    0 2px 14px rgba(8, 24, 36, 0.85),
+    0 1px 3px rgba(6, 18, 28, 0.92),
+    0 0 26px rgba(212, 242, 255, 0.34);
+}
+.summit-verse .sv-a,
+.summit-verse .sv-b {
+  display: inline-block;
+  transition: opacity 0.38s ease;
+}
+
+.summit-verse .sv-note {
+  margin: 10px auto 0;
+  padding-top: 9px;
+  max-width: 340px;
+  font-size: clamp(11.5px, 0.95vw, 13.5px);
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: #e6f5fc;
+  text-shadow:
+    0 1px 10px rgba(7, 22, 34, 0.92),
+    0 1px 3px rgba(5, 16, 26, 0.95);
+  border-top: 1px solid rgba(235, 214, 162, 0.52);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.summit-verse .sv-note:empty {
+  display: none;
+}
+
 @media (max-width: 580px) {
-  .summit-water #shichenTrigger.visible { transform: translate(calc(-50% - 36vw), 112px); }
-  .summit-verse span { display: block; }
-  .summit-verse { font-size: clamp(23px, 6vw, 30px); }
+  .summit-verse {
+    top: clamp(104px, 19vh, 172px);
+  }
+  .summit-verse .sv-lines {
+    font-size: clamp(22px, 6.2vw, 30px);
+    letter-spacing: calc(0.20em + var(--sv-spread, 0em));
+  }
+  .summit-verse .sv-a,
+  .summit-verse .sv-b {
+    display: block;
+  }
+  .summit-verse .sv-note {
+    max-width: 82vw;
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+  .summit-water #shichenTrigger.visible {
+    transform: translate(-50%, 42px) scale(0.72);
+  }
 }
-@media (max-height: 580px) and (min-width: 581px) {
-  .summit-water #shichenTrigger.visible { transform: translate(calc(-50% - 38vw), 70px); }
+
+@media (max-height: 540px) {
+  .summit-verse {
+    top: clamp(78px, 19vh, 118px);
+  }
+  .summit-verse .sv-lines {
+    font-size: 21px;
+  }
+  .summit-verse .sv-a,
+  .summit-verse .sv-b {
+    display: inline;
+  }
 }
-@media (max-height: 500px) {
-  .summit-verse { top: 28%; font-size: 20px; }
-  .summit-verse span { display: inline; }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .summit-recall #shichenTrigger, .summit-verse, .summit-verse span + span { transition: none; }
+  .summit-recall #shichenTrigger,
+  .summit-verse,
+  .summit-verse .sv-a,
+  .summit-verse .sv-b,
+  .summit-verse .sv-note {
+    transition: none;
+  }
 }

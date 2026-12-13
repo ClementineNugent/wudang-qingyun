@@ -1,131 +1,291 @@
-// One reusable 512² canvas. The top half is the main wash, the bottom half
-// holds the moving joint or a squirrel. The water itself clips the strokes.
-export function paintInk(canvas, kind, squirrel) {
+/**
+ * Summit Recall Real-Photo Memory Profile, Architectural Gold-Blueprint Painter,
+ * and Submerged 44m Celestial Mountain Astrolabe Base (#32 Anime Rework — Style A).
+ */
+
+const MEMORY_ASSETS = {
+  beams: {
+    kind: 'beams',
+    url: null, // Rendered at high resolution via paintMortiseBlueprint()
+    shortPhrase: '亲解五云十二梁',
+    label: '一柱十二梁 · 榫卯营造'
+  },
+  sleeve: {
+    kind: 'sleeve',
+    url: '/real_v7/official/wudang_kungfu_fuchen.webp',
+    shortPhrase: '曾观孤崖太极势',
+    label: '孤崖太极 · 拂尘清风'
+  },
+  cloud: {
+    kind: 'cloud',
+    url: '/real_v7/official/zixiao_taichi_dawn.webp',
+    shortPhrase: '曾拨紫霄云幕',
+    label: '紫霄拨云 · 晨练太极'
+  },
+  wall: {
+    kind: 'wall',
+    url: '/real_v7/photos/taizipo_a.webp',
+    shortPhrase: '曾立九曲丹墙',
+    label: '太子坡 · 九曲黄河墙'
+  },
+  roof: {
+    kind: 'roof',
+    url: '/real_v7/photos/zixiao_panorama.webp',
+    shortPhrase: '曾仰紫霄重檐',
+    label: '紫霄宫 · 孔雀蓝琉璃'
+  },
+  nanyan: {
+    kind: 'nanyan',
+    url: '/real_v7/photos/nanyan_palace.webp',
+    shortPhrase: '曾探南岩绝壁',
+    label: '南岩宫 · 独阳绝壁'
+  },
+  steps: {
+    kind: 'steps',
+    url: '/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp',
+    uvCrop: [0.52, 0.04, 0.46, 0.92], // Pure Ming landscape painting half (excludes white colophon gutter)
+    shortPhrase: '循古图拾级入山',
+    label: '明·宋旭《武当山图》'
+  },
+  cloudsea: {
+    kind: 'cloudsea',
+    url: '/real_v7/official/dayue_taihe_cloudsea.webp',
+    shortPhrase: '独观天柱破晓',
+    label: '大岳太和 · 云海天柱'
+  }
+};
+
+/**
+ * Derive a dual-wing personalized recall profile + concise 1-line Song epigraph
+ * from the visitor's real journey snapshot and selectMemory() output.
+ */
+export function buildSummitRecallProfile(stats, flags, memory) {
+  const primaryKind = memory?.kind || 'steps';
+  const primary = MEMORY_ASSETS[primaryKind] || MEMORY_ASSETS.steps;
+  const dwell = stats?.dwellByWindow || {};
+  const wonders = stats?.unlockedWonders || [];
+  const stops = stats?.stops || [];
+
+  let wallSec = 0, roofSec = 0, nanyanSec = 0;
+  for (const stop of stops) {
+    const w = dwell[stop.id] || 0;
+    if (stop.motifId === 'taizipo_redwall') wallSec += w;
+    else if (stop.motifId === 'zixiao_music') roofSec += w;
+    else if (stop.motifId === 'nanyan_cliff') nanyanSec += w;
+  }
+
+  // Pick a distinct complementary memory for the right curved water-silk wing
+  const candidates = [];
+  if (primaryKind !== 'beams' && flags?.beamsOpened) candidates.push({ kind: 'beams', score: 20 + (dwell.twelve_beams || 0) });
+  if (primaryKind !== 'sleeve' && flags?.masterSeen) candidates.push({ kind: 'sleeve', score: 18 + (dwell.taiji_master || 0) });
+  if (primaryKind !== 'cloud' && wonders.includes('taiji_cloud')) candidates.push({ kind: 'cloud', score: 16 + (dwell.taiji_cloud || 0) });
+  if (primaryKind !== 'nanyan' && (wonders.includes('feishu_nanyan') || nanyanSec > 0.6)) {
+    candidates.push({ kind: 'nanyan', score: 12 + nanyanSec + (wonders.includes('feishu_nanyan') ? 8 : 0) });
+  }
+  if (primaryKind !== 'roof' && roofSec > 0.6) candidates.push({ kind: 'roof', score: 8 + roofSec });
+  if (primaryKind !== 'wall' && wallSec > 0.6) candidates.push({ kind: 'wall', score: 8 + wallSec });
+  candidates.sort((a, b) => b.score - a.score);
+
+  const secondaryKind = candidates.length > 0
+    ? candidates[0].kind
+    : (primaryKind === 'steps' ? 'cloudsea' : (primaryKind === 'roof' ? 'cloudsea' : 'steps'));
+  const secondary = MEMORY_ASSETS[secondaryKind] || MEMORY_ASSETS.cloudsea;
+
+  // Compose a restrained 10-16 character museum epigraph reflecting actual journey
+  let epigraph;
+  if (memory?.squirrel) {
+    epigraph = primaryKind === 'steps'
+      ? '循云阶而上 · 邂逅绝壁灵鼯'
+      : `${primary.shortPhrase} · 邂逅绝壁灵鼯`;
+  } else if (candidates.length > 0) {
+    epigraph = `${primary.shortPhrase} · ${secondary.shortPhrase}`;
+  } else if (primaryKind !== 'steps') {
+    epigraph = `${primary.shortPhrase} · 独观天柱破晓`;
+  } else {
+    epigraph = '越玄岳千六百米 · 独观天柱破晓';
+  }
+
+  return {
+    key: `${primary.kind}|${secondary.kind}|${memory?.squirrel ? '1' : '0'}`,
+    left: primary,
+    right: secondary,
+    epigraph,
+    squirrel: Boolean(memory?.squirrel)
+  };
+}
+
+/**
+ * High-craft 1024x640 Song architectural gold-line blueprint of 「一柱十二梁」
+ * (mortise-tenon radial elevation + cross-section geometry on celadon-xuan silk).
+ */
+export function paintMortiseBlueprint(canvas) {
+  const w = canvas.width || 1024;
+  const h = canvas.height || 640;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('2D context unavailable');
-  g.clearRect(0, 0, 512, 512);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  const gold = '#ffda8e', ink = '#152a33', pale = '#ffefc5';
-  function draw(path, fill, stroke, width = 2) {
-    const p = new Path2D(path);
-    if (fill) { g.fillStyle = fill; g.fill(p); }
-    if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.stroke(p); }
+
+  g.clearRect(0, 0, w, h);
+  const bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#132836');
+  bg.addColorStop(0.5, '#1d3c4d');
+  bg.addColorStop(1, '#10222e');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+
+  // Subtle architectural drafting grid & concentric Song compass circles
+  g.strokeStyle = 'rgba(205, 236, 248, 0.12)';
+  g.lineWidth = 1;
+  for (let x = 64; x < w; x += 64) {
+    g.beginPath(); g.moveTo(x, 36); g.lineTo(x, h - 36); g.stroke();
   }
-  function wash(a, b, y0 = 35, y1 = 229) {
-    const m = g.createLinearGradient(0, y0, 0, y1);
-    m.addColorStop(0, a);
-    m.addColorStop(1, b);
-    return m;
+  for (let y = 64; y < h; y += 64) {
+    g.beginPath(); g.moveTo(48, y); g.lineTo(w - 48, y); g.stroke();
   }
-  const line = (p, color = gold, width = 2) => draw(p, null, color, width);
-  const cloud = (x, y, s) => {
+
+  const cx = w * 0.50;
+  const cy = h * 0.50;
+  for (const r of [112, 186, 252]) {
+    g.beginPath();
+    g.setLineDash(r === 186 ? [6, 8] : []);
+    g.strokeStyle = r === 186 ? 'rgba(235, 209, 151, 0.34)' : 'rgba(205, 236, 248, 0.20)';
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.setLineDash([]);
+
+  // Central monumental timber column (一柱)
+  const colGrad = g.createLinearGradient(cx - 28, 0, cx + 28, 0);
+  colGrad.addColorStop(0, '#2a4f5e');
+  colGrad.addColorStop(0.45, '#d8f1fa');
+  colGrad.addColorStop(1, '#1d3947');
+  g.fillStyle = 'rgba(18, 42, 56, 0.85)';
+  g.fillRect(cx - 26, 72, 52, h - 144);
+  g.strokeStyle = colGrad;
+  g.lineWidth = 2.6;
+  g.strokeRect(cx - 26, 72, 52, h - 144);
+
+  // 12 interlocking radial-staggered Ming mortise-tenon beams (十二梁)
+  const tiers = [
+    { y: -162, lenL: 265, lenR: 290, thick: 22, gold: true },
+    { y: -110, lenL: 340, lenR: 230, thick: 20, gold: false },
+    { y: -56,  lenL: 295, lenR: 355, thick: 24, gold: true },
+    { y: 2,    lenL: 372, lenR: 325, thick: 26, gold: false },
+    { y: 58,   lenL: 318, lenR: 365, thick: 22, gold: true },
+    { y: 114,  lenL: 255, lenR: 280, thick: 20, gold: false }
+  ];
+  for (const tr of tiers) {
+    const yy = cy + tr.y;
+    const x0 = cx - tr.lenL;
+    const bw = tr.lenL + tr.lenR;
+    // Soft translucent timber body
+    g.fillStyle = tr.gold ? 'rgba(232, 202, 138, 0.16)' : 'rgba(195, 234, 248, 0.12)';
+    g.fillRect(x0, yy - tr.thick * 0.5, bw, tr.thick);
+    // Outer precision wireframe
+    g.strokeStyle = tr.gold ? 'rgba(244, 218, 160, 0.90)' : 'rgba(218, 244, 255, 0.78)';
+    g.lineWidth = tr.gold ? 2.4 : 1.9;
+    g.strokeRect(x0, yy - tr.thick * 0.5, bw, tr.thick);
+    // Stepped mortise-tenon teeth & hardwood wedge pins at center column
+    g.strokeStyle = '#fff8e2';
+    g.lineWidth = 2.0;
+    g.strokeRect(cx - 42, yy - tr.thick * 0.34, 84, tr.thick * 0.68);
+    // End-cap brackets & diagonal cantilever struts
+    for (const ex of [x0 + 18, x0 + bw - 18]) {
+      g.beginPath();
+      g.moveTo(ex, yy - tr.thick * 0.5);
+      g.lineTo(ex, yy + tr.thick * 0.5);
+      g.stroke();
+    }
+  }
+
+  // Diagonal cantilevered eave struts (斜撑) framing the upper tiers
+  g.strokeStyle = 'rgba(238, 212, 154, 0.65)';
+  g.lineWidth = 2.0;
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(cx + sd * 26, cy + 165);
+    g.lineTo(cx + sd * 245, cy - 165);
+    g.moveTo(cx + sd * 26, cy + 95);
+    g.lineTo(cx + sd * 315, cy - 58);
+    g.stroke();
+  }
+
+  // Subtle top-right blueprint calligraphy mark
+  g.fillStyle = 'rgba(242, 232, 200, 0.85)';
+  g.font = '600 22px "Noto Serif SC", "Songti SC", serif';
+  g.textAlign = 'right';
+  g.fillText('五云楼 · 一柱十二梁榫卯构', w - 64, 72);
+  g.fillStyle = 'rgba(205, 236, 248, 0.55)';
+  g.font = '400 13px sans-serif';
+  g.fillText('MORTISE-TENON ELEVATION · 600M', w - 64, 96);
+}
+
+/**
+ * Fallback / base 512x512 submerged celestial astrolabe & layered Song mountain ridge
+ * texture painted into the 44m Sky-Mirror water uniform `uInk`.
+ */
+export function paintInk(canvas, kind = 'steps', _squirrel = false) {
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('2D context unavailable');
+  const S = canvas.width || 512;
+  g.clearRect(0, 0, S, S);
+  const cx = S * 0.5;
+  const cy = S * 0.5;
+
+  // Radial Song-celadon mountain silhouettes & celestial astrolabe rings (seamless on 44m pool!)
+  const radBg = g.createRadialGradient(cx, cy, S * 0.04, cx, cy, S * 0.5);
+  radBg.addColorStop(0, 'rgba(180, 230, 248, 0.16)');
+  radBg.addColorStop(0.55, 'rgba(34, 82, 104, 0.28)');
+  radBg.addColorStop(1, 'rgba(14, 34, 46, 0.0)');
+  g.fillStyle = radBg;
+  g.fillRect(0, 0, S, S);
+
+  // Delicate concentric Daoist celestial rings & 8-direction azimuth ticks
+  for (const [frac, alpha, dash] of [
+    [0.16, 0.42, []],
+    [0.29, 0.30, [4, 7]],
+    [0.41, 0.36, []],
+    [0.47, 0.22, [2, 6]]
+  ]) {
     g.save();
-    g.translate(x, y);
-    g.scale(s, s);
-    line('M-95 3 Q-37 2 -19 -3 C-5 -24 35 -21 31 -6 C28 5 8 2 14 -6 Q20 -12 23 -6 M26 -14 Q45 -24 55 -6 L105 -2 M48 4 L83 4', pale, 2.2);
-    g.restore();
-  };
-  function eave(x, y, scale) {
-    g.save();
-    g.translate(x, y);
-    g.scale(scale, scale);
-    draw('M-181 0 Q-100 35 -67 -48 L67 -48 Q97 32 181 0 Q160 33 125 39 Q0 55 -125 39 Q-161 31 -181 0Z', wash('#197676', ink, -45, 42), gold, 3);
-    line('M-156 20 Q0 46 156 20 M-77 -52 Q0 -46 77 -52 M-85 -60 L-76 -51 M85 -60 L76 -51', pale, 3);
-    for (let i = -10; i <= 10; i++) {
-      const x = i * 6.4;
-      line('M'+x+' -40 Q'+(x*1.1)+' 6 '+(x*1.88)+' 24', '#b0dfc4aa', 1.8);
-    }
-    for (const d of [-1, 1]) {
-      g.save();
-      g.scale(d, 1);
-      line('M68 -50 Q124 16 172 -4 L182 -16 M119 39 L119 54 L135 54 M150 33 L150 67', gold, 3);
-      draw('M144 71 L150 61 L156 71 L150 83Z', pale);
-      g.restore();
-    }
+    g.beginPath();
+    g.setLineDash(dash);
+    g.strokeStyle = frac === 0.29 ? `rgba(235, 210, 152, ${alpha})` : `rgba(212, 240, 252, ${alpha})`;
+    g.lineWidth = frac === 0.41 ? 1.6 : 1.1;
+    g.arc(cx, cy, S * frac, 0, Math.PI * 2);
+    g.stroke();
     g.restore();
   }
-  // A dilute bank of distant peaks beneath each recollection.
-  draw('M20 172 L82 101 L96 104 L142 45 L171 84 L187 76 L224 115 L289 69 L316 89 L340 51 L349 58 L371 28 L406 84 L418 76 L490 164Z',
-    wash('#173641ae', '#5f867900', 20, 174));
-  if (kind === 'wall') {
-    g.fillStyle = '#81352b';
-    g.fillRect(311, 68, 90, 81);
-    g.fillStyle = ink;
-    g.fillRect(340, 77, 30, 70);
-    eave(355, 62, 0.55);
-    const bend = 'M27 71 C123 6 145 171 262 113 S396 84 484 159';
-    draw(bend+' L475 216 C402 166 353 149 273 200 S118 91 28 214Z', wash('#fa6d3a', '#842114', 35, 179));
-    g.save();
-    g.clip(new Path2D(bend+' L475 216 C402 166 353 149 273 200 S118 91 28 214Z'));
-    for (let i=0; i<31; i++) {
-      g.fillStyle = i%3 ? '#57262522' : '#ffd48733';
-      g.fillRect(34 + 14*i, 40, 2.5, 160);
-    }
-    g.restore();
-    line(bend, ink, 15);
-    line(bend, gold, 3);
-    g.save(); g.translate(0, 11); line(bend, '#ffd391', 2.8); g.restore();
-    line('M97 66 L97 155 M171 115 L171 188 M264 124 L264 190 M395 108 L395 160', '#762015a1', 6);
-    line('M103 69 L103 143 M178 120 L178 191 M270 121 L270 187 M401 113 L401 159', '#f29658', 2);
-    cloud(301, 194, 0.87);
-  } else if (kind === 'roof') {
-    g.fillStyle = wash('#a83928', '#5d2316');
-    g.fillRect(153, 87, 206, 137);
-    for (let i = 0; i < 5; i++) {
-      g.fillStyle = ink;
-      g.fillRect(159 + i * 41, 147, 30, 80);
-      g.fillStyle = gold;
-      g.fillRect(152 + i * 41, 147, 3, 80);
-    }
-    eave(256, 65, 0.80); eave(256, 118, 1.14);
-    cloud(121, 181, 0.85);
-  } else if (kind === 'beams') {
-    for (let half = 0; half < 2; half++) {
-      g.save();
-      if (half) { g.translate(512, 256); g.scale(-1, 1); }
-      const beam = half ? 'M255 84 H62 V133 H255 V120 H224 V98 H255Z' :
-        'M255 84 H62 V133 H255 V117 H285 V101 H255Z';
-      draw('M184 215 V149 L138 125 H227 L210 151 V215Z', '#68331d', gold, 3);
-      draw(beam, wash('#e29b45', '#773011', 83, 133), pale, 3);
-      line('M71 93 H209 M72 126 H209 M144 83 L191 44 H256 M175 78 L211 56 H256 M80 69 L77 84 M200 156 V201', gold, 4);
-      draw('M145 68 H229 L215 82 H157Z', '#402921', gold);
-      line('M93 109 H125 L137 100 L149 109 L137 118 L125 109 M149 109 H206', gold);
-      g.restore();
-    }
-  } else if (kind === 'cloud' || kind === 'sleeve') {
-    draw('M62 140 C98 9 394 4 443 108 C367 27 125 39 62 140 M445 124 C419 242 133 248 82 153 C164 222 390 201 445 124', pale);
-    line('M89 119 C124 46 311 19 391 77 M378 182 Q269 231 153 193', gold, 2);
-    if (kind === 'sleeve') {
-      draw('M231 88 Q208 113 162 108 L118 89 L138 108 L117 123 L158 128 L178 163 L215 131 L191 194 H318 Q285 141 295 104 L350 96 L381 71 L346 82 L293 75 L266 95Z', ink, pale, 3);
-      draw('M236 68 C237 40 272 46 269 69 L274 78 L262 81 L257 93 L239 86Z', ink, gold);
-      line('M167 116 Q199 135 238 97 M248 105 Q233 135 255 148 M269 104 L317 90', gold, 3);
-    } else { cloud(246, 140, 1.3); }
-  } else {
-    for (let i = 0; i < 13; ++i) {
-      const y = 62 + i * 5 + i*i*0.66, w = 21 + i*i*0.84;
-      const x = 255 + Math.cos(i * 0.39) * 32;
-      line('M'+(x-w)+' '+y+'h'+2*w, i%3 === 1 ? gold : pale, 2 + i*0.3);
-    }
-    cloud(150, 123, 0.9); cloud(355, 87, 0.78);
+
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const major = i % 3 === 0;
+    const r0 = S * (major ? 0.37 : 0.395);
+    const r1 = S * 0.435;
+    g.beginPath();
+    g.strokeStyle = major ? 'rgba(235, 210, 152, 0.52)' : 'rgba(205, 236, 248, 0.28)';
+    g.lineWidth = major ? 1.5 : 0.9;
+    g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    g.stroke();
   }
-  if (squirrel) {
-    // Reserve a separate strip, even when both halves of the joint are in use.
-    g.save();
-    g.translate(256, 273);
-    draw('M-8 2 Q-33 -16 -48 3 Q-33 -5 -11 10 L-4 6 L14 13 L15 4 L24 0 L18 -6 L16 -12 L10 -7 L-5 -13Z', ink, pale, 1.5);
-    g.restore();
+
+  // Layered flowing Song mountain ridges circling the outer rim (never childish blocks!)
+  const layers = kind === 'beams' ? 3 : 2;
+  for (let li = 0; li < layers; li++) {
+    g.beginPath();
+    const baseR = S * (0.24 + li * 0.085);
+    for (let k = 0; k <= 96; k++) {
+      const a = (k / 96) * Math.PI * 2;
+      const ridge = Math.sin(a * 5 + li * 1.9) * 14 + Math.cos(a * 9 - li * 2.4) * 8 + Math.sin(a * 13 + li) * 4;
+      const r = baseR + ridge;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (k === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.strokeStyle = li === 0 ? 'rgba(220, 244, 255, 0.34)' : 'rgba(235, 210, 152, 0.26)';
+    g.lineWidth = 1.4;
+    g.stroke();
   }
-  // Limit destination-in to the upper layer. Otherwise it also erases the joint
-  // and the small silhouette below the mask.
-  g.save();
-  g.beginPath();
-  g.rect(0, 0, 512, 256);
-  g.clip();
-  g.globalCompositeOperation = 'destination-in';
-  const edge = g.createLinearGradient(0, 0, 0, 256);
-  for (const k of [0,0.19,0.66,1]) edge.addColorStop(k, k === 0 || k === 1 ? '#0000' : '#000');
-  g.fillStyle = edge;
-  g.fillRect(0, 0, 512, 256);
-  g.restore();
 }

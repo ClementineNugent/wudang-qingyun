@@ -10,14 +10,14 @@ import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
 import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS, sampleRoute as sampleRoutePure } from './opening/scene-data.js?v=11';
 import { createOpeningMaterials } from './opening/materials.js?v=15';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=22';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=23';
 import { buildMountainEnvironment } from './opening/environment.js?v=21';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=33';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=39';
-import { createSummitRecall } from './opening/summit-recall.js?v=1';
+import { createSummitRecall } from './opening/summit-recall.js?v=2';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=28';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
@@ -419,7 +419,7 @@ function mainAnimationTick() {
 
   state.sealChargeCur = prefersReduced ? (state.sealCharge || 0) : THREE.MathUtils.damp(state.sealChargeCur, state.sealCharge || 0, 7.5, dt);
   const fovP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
-  const targetFov = computeSummitCameraFov(fovP, { aspect: camera.aspect, inspecting: Boolean(state.inspecting), sealChargeCur: state.sealChargeCur, vel, reducedMotion: prefersReduced });
+  const targetFov = computeSummitCameraFov(fovP, { aspect: camera.aspect, inspecting: Boolean(state.inspecting), sealChargeCur: state.sealChargeCur, vel, reducedMotion: prefersReduced }) + (!state.inspecting && !prefersReduced && recall?.fovBoost ? recall.fovBoost(state.currentP) : 0);
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
     camera.updateProjectionMatrix();
@@ -851,7 +851,7 @@ async function bootOpeningExperience() {
     getTimerElapsed: () => timer.getElapsed()
   });
   ({ epilogue, syncEpilogueScrollState } = scrollCtrl);
-  recall = createSummitRecall({ THREE, state, camera, scrollCtrl, cloudIp, mirrorWater, adaptiveQuality, prefersReduced, playWaterDropChime });
+  recall = createSummitRecall({ THREE, scene, state, camera, scrollCtrl, cloudIp, mirrorWater, adaptiveQuality, prefersReduced, playWaterDropChime, wudangAudio });
 
   // Immediately cull Acts 2-4 distant subtrees so GPU warmup compiles only visible Act 1
   setActiveTerrace(1, camera.position.z);

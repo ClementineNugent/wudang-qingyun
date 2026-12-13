@@ -1369,6 +1369,8 @@ async function testCfPhase() {
     'js/opening/summit-dawn.js',
     'js/opening/summit-walk.js',
     'js/opening/summit-ink.js',
+    'js/opening/summit-starfall.js',
+    'js/opening/summit-veils.js',
     'js/opening/summit-recall.js',
     'js/opening/adaptive-quality.js',
     'js/opening/staged-preloader.js',
