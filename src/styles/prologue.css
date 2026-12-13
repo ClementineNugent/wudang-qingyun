@@ -89,11 +89,22 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   color: var(--pr-ivory);
 }
 .gate-layer { z-index: 14; pointer-events: none; isolation: isolate; }
-.gate-peaks, .gate-print, .gate-print img, .gate-still, .gate-arch-wrap {
+.gate-peaks, .gate-print, .gate-print img, .gate-still, .gate-video, .gate-arch-wrap {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.gate-video {
+  object-fit: cover;
+  object-position: center;
+  background: #0c1923;
+}
+@media (orientation: portrait) {
+  .gate-video {
+    object-fit: contain;
+    object-position: 50% 44%;
+  }
 }
 .gate-peaks {
   background: linear-gradient(132deg, #132d3c 20%, #968674 44%, #254956 57%, #11212d 82%);
@@ -137,6 +148,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   animation-direction: alternate-reverse;
 }
 .gate-layer.has-film .gate-cloud-band { transition: opacity .7s; opacity: .26; }
+.gate-layer.has-film.has-video .gate-cloud-band { opacity: 0; }
 .gate-geese {
   position: absolute;
   width: clamp(135px, 16.5vw, 360px);
@@ -675,6 +687,12 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   .wdi-bar-item { font-size: 11.5px; letter-spacing: 0.08em; }
   .wdi-credit { width: 100%; justify-content: flex-end; font-size: 10.5px; }
   .wdi-toggle span { display: none; }
+}
+@media (max-width: 460px) {
+  .wdi-top { gap: 10px; }
+  .wdi-location { gap: 8px; font-size: 12.5px; letter-spacing: 0.14em; }
+  .wdi-controls { gap: 10px; }
+  .wdi-skip { font-size: 12.5px; letter-spacing: 0.1em; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gate-cloud-band::before,

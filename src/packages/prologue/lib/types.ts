@@ -5,12 +5,27 @@
 import type * as THREE from 'three';
 
 export type PrologueShotId =
-  'anime_peaks' | 'anime_master' | 'live_zixiao_3d' | 'live_summit_3d' | 'live_xuanyue_3d';
+  | 'film_rift'
+  | 'anime_peaks'
+  | 'anime_master'
+  | 'live_zixiao_3d'
+  | 'live_summit_3d'
+  | 'live_xuanyue_3d';
+
+export type PrologueMode = 'rift-film-3d' | 'anime-cinema-3d';
 
 export type CinemaLiveCutMode = 'zixiao' | 'summit' | 'xuanyue';
 
 export type CropRect = readonly [number, number, number, number];
 export type Vec2Tuple = readonly [number, number];
+
+export interface PrologueVideoSpec {
+  readonly src: string;
+  readonly webm?: string;
+  readonly poster?: string;
+  readonly duration: number;
+  readonly aspect: number;
+}
 
 export interface PrologueChapter {
   readonly id: string;
@@ -23,6 +38,7 @@ export interface PrologueChapter {
 export interface PrologueShot {
   readonly id: PrologueShotId;
   readonly chapter: string;
+  readonly video?: boolean;
   readonly live3d?: CinemaLiveCutMode | boolean;
   readonly startFrame: number;
   readonly endFrame: number;
@@ -56,11 +72,12 @@ export interface PrologueLayers {
 
 export interface PrologueManifestRaw {
   readonly title?: string;
-  readonly mode: 'anime-cinema-3d';
+  readonly mode: PrologueMode;
   readonly fps: number;
   readonly timelineFrames: number;
   readonly shotCount?: number;
   readonly handoffSeconds: number;
+  readonly video?: PrologueVideoSpec;
   readonly chapters: readonly PrologueChapter[];
   readonly shots: readonly PrologueShot[];
   readonly layers: PrologueLayers;
@@ -86,6 +103,7 @@ export interface PlateCell {
   readonly map: HTMLImageElement | null;
   readonly tall: boolean;
   readonly live3d: boolean;
+  readonly video?: boolean;
 }
 
 export type PrologueLayerKey = keyof PrologueLayers;

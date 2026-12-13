@@ -1,7 +1,8 @@
 /**
- * Wudang Prologue Director — 「国风破云 × 实时 3D 飞掠五境 → 落回玄岳门」 Orchestrator.
- * Coordinates streaming anime plates, dual-slot WebGL2 compositor stage, 3 live-3D fly-through cuts
- * (Zixiao Hall, Xuanwu Golden Summit, Xuanyue 1:1 landing), theater HUD, and audio choreography.
+ * Wudang Prologue Director — 「破卷入山 × 实时 3D 玄岳门落地」 Orchestrator.
+ * Coordinates the 14.8s Rift cinema film (`VideoFilmController`), fallback plates,
+ * single-pass WebGL2 compositor stage, live 3D Xuanyue 1:1 landing (`Cinema3DCutRenderer`),
+ * theater HUD, and synchronized dawn-mist audio crossfade into Terrace 1.
  */
 
 import type * as THREE from 'three';
@@ -12,6 +13,7 @@ import {
   MOTION_QUERY,
   clamp01,
   cutAt,
+  ramp,
 } from './edit-timeline';
 import { createFilmStage, type FilmStage } from './film-stage';
 import { createPlateStore } from './plate-store';
@@ -21,26 +23,26 @@ import type {
   PrologueDirector,
   PrologueDirectorOptions,
   PrologueDirectorState,
+  PrologueEdit,
   ProloguePlayOptions,
 } from './types';
+import { createVideoFilmController, type VideoFilmController } from './video-film';
 
 function detectReducedMotion(fallback: boolean): boolean {
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    return Boolean(fallback) || window.matchMedia(MOTION_QUERY).matches;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return fallback;
   }
-  return Boolean(fallback);
+  return Boolean(window.matchMedia(MOTION_QUERY).matches);
 }
 
-function detectSoftwareGL(renderer: THREE.WebGLRenderer | null | undefined): boolean {
+function detectSoftwareGL(renderer: THREE.WebGLRenderer | null): boolean {
+  if (!renderer || typeof renderer.getContext !== 'function') return false;
   try {
-    const gl = renderer?.getContext();
+    const gl = renderer.getContext();
     if (!gl) return false;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const rawInfo = ext
-      ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
-      : gl.getParameter(gl.RENDERER);
-    const info = String(rawInfo ?? '');
-    return /swiftshader|llvmpipe|software|mesa offscreen|subzero/i.test(info);
+    const info = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    return /swiftshader|llvmpipe|software|mesa offscreen|subzero/i.test(String(info ?? ''));
   } catch {
     return false;
   }
@@ -61,6 +63,10 @@ export function createPrologueDirector({
   const media = createPlateStore({ manifestUrl, shots });
   const audio = createInterludeAudio(audioPort);
 
+  let videoFilm: VideoFilmController | null = null;
+  let videoSpecSrc = '';
+  let stage: FilmStage | null = null;
+  let ui: InterludeHUD | null = null;
   let active = false;
   let paused = false;
   let crossingStarted = false;
@@ -71,27 +77,44 @@ export function createPrologueDirector({
   let elapsed = 0;
   let lastTs = 0;
   let rafId = 0;
+  let playGen = 0;
   let scrubPauseUntil = 0;
   let revealFired = false;
   let completeFired = false;
-  let playGen = 0;
-  let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
   let currentShotIdx = 0;
-  let stage: FilmStage | null = null;
-  let ui: InterludeHUD | null = null;
+  let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
 
   function resolveGateLayer(): HTMLElement | null {
     if (gateLayer) return gateLayer;
-    if (typeof document !== 'undefined') return document.getElementById('gateLayer');
-    return null;
+    if (typeof document === 'undefined') return null;
+    return document.getElementById('gateLayer');
   }
 
   function hasUsableGL(): boolean {
-    return Boolean(
-      renderer &&
-      typeof renderer.render === 'function' &&
-      typeof renderer.getPixelRatio === 'function',
-    );
+    if (!renderer || typeof renderer.getContext !== 'function') return false;
+    try {
+      const gl = renderer.getContext();
+      return Boolean(gl && !gl.isContextLost());
+    } catch {
+      return false;
+    }
+  }
+
+  function ensureVideoFilm(edit: PrologueEdit | null): VideoFilmController | null {
+    const spec = edit?.video;
+    if (!spec) return null;
+    if (videoFilm && videoSpecSrc === spec.src && !videoFilm.hasFailed()) {
+      return videoFilm;
+    }
+    if (videoFilm && videoSpecSrc !== spec.src) {
+      videoFilm.dispose();
+      videoFilm = null;
+    }
+    if (!videoFilm) {
+      videoFilm = createVideoFilmController(spec);
+      videoSpecSrc = spec.src;
+    }
+    return videoFilm.hasFailed() ? null : videoFilm;
   }
 
   function clearCleanupTimer(): void {
@@ -105,13 +128,17 @@ export function createPrologueDirector({
     clearCleanupTimer();
     cleanupTimer = setTimeout(() => {
       cleanupTimer = null;
-      if (!active) media.release();
-    }, 700);
+      if (!active) {
+        videoFilm?.dispose();
+        videoFilm = null;
+        videoSpecSrc = '';
+        media.release();
+      }
+    }, 9000);
   }
 
   function handleResize(): void {
-    if (!active) return;
-    media.resize(currentShotIdx);
+    media.resize(Math.max(0, currentShotIdx));
     stage?.resize();
   }
 
@@ -127,12 +154,36 @@ export function createPrologueDirector({
     }
   }
 
+  function syncVideoVolumeTail(curPos: number, edit: PrologueEdit): void {
+    if (!videoFilm || videoFilm.hasFailed() || !edit.video) return;
+    const vidDur = videoFilm.getDuration();
+    const curSec = clamp01(curPos / DISSOLVE_START) * edit.duration;
+    // Smooth 1.5s tail volume crossfade (13.2s..14.7s) into Terrace 1 Act 1 stream & Daoist qing
+    const fadeStart = Math.max(0, vidDur - 1.6);
+    const tailScale = 1 - ramp(fadeStart, vidDur - 0.08, curSec);
+    videoFilm.setVolumeScale(crossingStarted ? 0 : tailScale);
+  }
+
+  function syncVideoSeekToPos(nextPos: number, edit: PrologueEdit): void {
+    if (!videoFilm || videoFilm.hasFailed() || !edit.video) return;
+    const sec = clamp01(nextPos / DISSOLVE_START) * edit.duration;
+    if (sec >= videoFilm.getDuration() - 0.06) {
+      videoFilm.setPaused(true);
+    } else {
+      videoFilm.seekSeconds(sec);
+      if (!paused) videoFilm.setPaused(false);
+    }
+    syncVideoVolumeTail(nextPos, edit);
+  }
+
   function teardownStageAndUI(): void {
     if (rafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(rafId);
     }
     rafId = 0;
     detachWindowEvents();
+    videoFilm?.setPaused(true);
+    videoFilm?.setVolumeScale(0);
     stage?.dispose();
     stage = null;
     ui?.dispose();
@@ -188,6 +239,8 @@ export function createPrologueDirector({
     pos = Math.max(DISSOLVE_START, pos);
     target = pos;
 
+    videoFilm?.setVolumeScale(0);
+    videoFilm?.setPaused(true);
     ui?.crossing();
     stage?.homeDpr();
     if (typeof performance !== 'undefined') lastTs = performance.now();
@@ -206,6 +259,7 @@ export function createPrologueDirector({
     );
     if (cut.primary >= 0) currentShotIdx = cut.primary;
 
+    syncVideoVolumeTail(pos, edit);
     stage.render(cut, pos, elapsed, dt, crossingStarted ? crossingT : 0);
 
     if (!crossingStarted) {
@@ -240,19 +294,39 @@ export function createPrologueDirector({
     if (!paused) elapsed += simDt;
 
     if (!crossingStarted) {
+      const vidTime =
+        !reduced && videoFilm && !videoFilm.hasFailed() && videoFilm.isPlaying()
+          ? videoFilm.getCurrentTime()
+          : null;
+      const vidEndPos =
+        edit.video && edit.duration > 0
+          ? (edit.video.duration / edit.duration) * DISSOLVE_START
+          : 0;
+
       if (!paused && ts >= scrubPauseUntil) {
-        const storySpeed = 3.0 / Math.max(6, edit.duration || 20);
-        target = Math.min(DISSOLVE_START, target + storySpeed * clockDt);
+        if (vidTime !== null && pos < vidEndPos - 0.02) {
+          // Lock prologue progress cleanly to the video decoder clock while the Rift film plays
+          const vidPos = clamp01(vidTime / Math.max(1, edit.duration)) * DISSOLVE_START;
+          target = Math.max(target, Math.min(DISSOLVE_START, vidPos));
+          pos += (target - pos) * (1 - Math.exp(-12 * clockDt));
+        } else {
+          const storySpeed = 3.0 / Math.max(6, edit.duration || 16);
+          target = Math.min(DISSOLVE_START, target + storySpeed * clockDt);
+          const damp = 1 - Math.exp(-5.4 * clockDt);
+          pos += (target - pos) * damp;
+        }
+      } else {
+        const damp = 1 - Math.exp(-5.4 * clockDt);
+        pos += (target - pos) * damp;
       }
-      const damp = 1 - Math.exp(-5.4 * clockDt);
-      pos += (target - pos) * damp;
+
       if (Math.abs(target - pos) < 0.0005) pos = target;
 
       if (pos >= DISSOLVE_START - 0.003) {
         beginCrossing();
       }
     } else {
-      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 2.1);
+      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 2.0);
       crossingElapsed += Math.min(0.5, rawDt);
       crossingT = clamp01(crossingElapsed / handoffDur);
       pos = DISSOLVE_START + crossingT * (MAX_POS - DISSOLVE_START);
@@ -266,9 +340,14 @@ export function createPrologueDirector({
     }
   }
 
-  function preloadPass1(): Promise<void> {
+  async function preloadPass1(): Promise<void> {
     clearCleanupTimer();
-    return media.preload();
+    await media.preload();
+    const edit = media.getEdit();
+    if (edit?.video && !detectReducedMotion(prefersReduced)) {
+      // Warm metadata/buffer asynchronously after hero preload without blocking #heroVeil.ready
+      ensureVideoFilm(edit)?.warm();
+    }
   }
 
   function seek(nextPos: number): void {
@@ -280,6 +359,7 @@ export function createPrologueDirector({
     } else if (active && !crossingStarted) {
       const edit = media.getEdit();
       if (edit) {
+        syncVideoSeekToPos(clamped, edit);
         const cut = cutAt(
           edit,
           clamped,
@@ -296,6 +376,8 @@ export function createPrologueDirector({
     if (!active || crossingStarted) return;
     target = Math.max(0, Math.min(DISSOLVE_START, target + delta));
     scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 1150;
+    const edit = media.getEdit();
+    if (edit) syncVideoSeekToPos(target, edit);
     if (target >= DISSOLVE_START - 0.003) {
       beginCrossing();
     }
@@ -304,12 +386,14 @@ export function createPrologueDirector({
   function togglePause(): void {
     if (!active || crossingStarted) return;
     paused = !paused;
+    videoFilm?.setPaused(paused);
     audio.pause(paused);
     ui?.showPause(paused);
   }
 
   function setSound(on: boolean): void {
     const enabled = Boolean(on);
+    videoFilm?.setSound(enabled);
     audio.setSound(enabled);
     ui?.showSound(enabled);
     try {
@@ -351,7 +435,26 @@ export function createPrologueDirector({
     completeFired = false;
     currentShotIdx = 0;
 
-    audio.start(Boolean(withSound), Boolean(replay));
+    const reduced = detectReducedMotion(prefersReduced);
+    const cachedEdit = media.getEdit();
+
+    // Unlock Web Audio synchronously inside the user gesture callstack regardless of manifest cache state.
+    if (withSound) {
+      audioPort?.unlockFromGesture();
+    }
+
+    // Start video synchronously inside the user gesture callstack when manifest is already preloaded,
+    // guaranteeing Safari/iOS/Chrome unmuted playback permission without ever double-starting prologue.mp3.
+    let activeVideo = ensureVideoFilm(cachedEdit);
+    let audioStarted = false;
+    if (cachedEdit) {
+      if (activeVideo) {
+        activeVideo.start({ withSound: Boolean(withSound), reduced });
+      }
+      const useVideoAudio = Boolean(cachedEdit.video && activeVideo && !reduced);
+      audio.start(Boolean(withSound), Boolean(replay), useVideoAudio);
+      audioStarted = true;
+    }
     cinema3D?.warm();
 
     await media.preload();
@@ -360,12 +463,25 @@ export function createPrologueDirector({
     const edit = media.getEdit();
     const hostGateLayer = resolveGateLayer();
     if (!edit || !hostGateLayer) {
+      if (!audioStarted) {
+        audio.start(Boolean(withSound), Boolean(replay), Boolean(edit?.video && !reduced));
+      }
       finish({ handoff: true, fadeSec: 0.35, emitComplete: true });
       return;
     }
 
+    if (!activeVideo && edit.video) {
+      activeVideo = ensureVideoFilm(edit);
+      if (activeVideo) {
+        activeVideo.start({ withSound: Boolean(withSound), reduced });
+      }
+    }
+    if (!audioStarted) {
+      const useVideoAudio = Boolean(edit.video && activeVideo && !reduced);
+      audio.start(Boolean(withSound), Boolean(replay), useVideoAudio);
+    }
+
     media.stream(1);
-    const reduced = detectReducedMotion(prefersReduced);
     const glUsable = hasUsableGL();
     const software = glUsable ? detectSoftwareGL(renderer) : false;
 
@@ -373,6 +489,7 @@ export function createPrologueDirector({
       renderer: glUsable ? renderer : null,
       media,
       cinema3D,
+      videoFilm: activeVideo,
       reduced,
       software,
       gateLayer: hostGateLayer,
@@ -386,6 +503,7 @@ export function createPrologueDirector({
         target = clamped;
         pos = clamped;
         scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 600;
+        syncVideoSeekToPos(clamped, edit);
         const cut = cutAt(edit, clamped, (i) => Boolean(media.get(i)), reduced);
         media.stream(Math.max(0, cut.primary));
         renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);
@@ -432,6 +550,9 @@ export function createPrologueDirector({
     playGen += 1;
     active = false;
     teardownStageAndUI();
+    videoFilm?.dispose();
+    videoFilm = null;
+    videoSpecSrc = '';
     audio.stop(0.1, false);
     media.release();
   }

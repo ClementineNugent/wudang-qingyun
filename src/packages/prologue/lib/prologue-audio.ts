@@ -1,7 +1,11 @@
 /**
- * Cinema Audio Choreography for the 5-Cut Anime × 3D Prologue.
- * Drives synchronized temporal cues through the injected `PrologueAudioPort`
- * so `@wudang/prologue` stays decoupled from `@wudang/audio`.
+ * Cinema Audio Choreography for the Rift Film × Live 3D Xuanyue Prologue (and legacy 5-cut mode).
+ *
+ * - In `videoBacked` mode (`rift-film-3d`), the Rift video carries the beat-synced score (`0..14.8s`)
+ *   so we never layer `prologue.mp3` on top of it. Instead we unlock the Web Audio context on gesture,
+ *   silently warm `act1`, and fire the pure `mirror_drop` + `gate_qing` cues + mountain wind bed right
+ *   during the 1.5s mist-dissolve handoff into Terrace 1 (`180M` Xuanyue Gate).
+ * - In legacy `anime-cinema-3d` mode (or video-decode fallback), drives all 7 cues + `startPrologue`.
  */
 
 import { DISSOLVE_START, MAX_POS } from './edit-timeline';
@@ -24,7 +28,7 @@ const PROLOGUE_RATES = Object.freeze({
 } as const);
 
 export interface InterludeAudioController {
-  start(withSound: boolean, repeat: boolean): void;
+  start(withSound: boolean, repeat: boolean, videoBacked?: boolean): void;
   update(pos: number, scrubbing?: boolean): void;
   stop(fadeSec?: number, handoff?: boolean): void;
   isSoundOn(): boolean;
@@ -51,8 +55,10 @@ export function createInterludeAudio(
   let enabled = false;
   let held = false;
   let replay = false;
+  let videoBacked = false;
   let last = 0;
   let warmed = false;
+  let handoffWindStarted = false;
   let run = 0;
   const heard = new Set<string>();
 
@@ -70,46 +76,57 @@ export function createInterludeAudio(
   function update(pos: number, scrubbing = false): void {
     if (!playing) return;
     if (audio && enabled && !held) {
-      audio.updatePrologueMix(pos, DISSOLVE_START, MAX_POS);
+      if (!videoBacked) {
+        audio.updatePrologueMix(pos, DISSOLVE_START, MAX_POS);
+      } else if (pos >= 2.52 && !handoffWindStarted) {
+        // Begin gentle mountain wind crossfade ~1.5s before Act 1 Xuanyue landing
+        handoffWindStarted = true;
+        if (!hasAudioLoop(audio, 'wind')) {
+          void audio.ensurePrologueWind();
+        }
+      }
       if (pos > 0.45 && !warmed && !replay) {
         warmed = true;
         void audio.loadBuffer?.('act1');
       }
       if (!scrubbing && pos >= last) {
-        // Cut 1 (Peaks Dawn): deep bell opening
-        cue(
-          'bell_open',
-          PROLOGUE_AUDIO_CUES.bell_open,
-          pos,
-          () =>
-            audio.playTempleBell({
-              gain: 0.48,
-              rate: PROLOGUE_RATES.BELL_C3,
-              pan: 0.18,
-              duckDb: -2.8,
-            }),
-          'bell',
-        );
-        // Cut 1 -> Cut 2 Ink-Splash Wipe (Master): crisp silk wind slash
-        cue('wipe_master', PROLOGUE_AUDIO_CUES.wipe_master, pos, () =>
-          audio.playSilkWindSwish({ intensity: 0.74, pan: -0.35 }),
-        );
-        // Cut 2 Mid-Beat (Fly-Whisk Qi Arc): reverse silk rush + resonant qing
-        cue('qi_arc', PROLOGUE_AUDIO_CUES.qi_arc, pos, () => {
-          audio.playSilkWindSwish({ intensity: 0.64, pan: 0.4 });
-          audio.playDaoistQing({ gain: 0.24, rate: PROLOGUE_RATES.QING_E4, pan: 0.22 });
-        });
-        // Cut 2 -> Cut 3 Ink-Burst into Live 3D Zixiao Hall: grand Zixiao reveal chord
-        cue('zixiao_3d', PROLOGUE_AUDIO_CUES.zixiao_3d, pos, () => {
-          audio.playZixiaoRevealChord?.();
-          audio.playSilkWindSwish({ intensity: 0.56, pan: 0.0 });
-        });
-        // Cut 3 -> Cut 4 Golden Flare Climax (Tianzhu Summit & Xuanwu): summit climax + deep sub-breath
-        cue('summit_climax', PROLOGUE_AUDIO_CUES.summit_climax, pos, () => {
-          audio.playSummitCloudBreakClimax?.();
-          audio.playCelestialSubBreath?.({ intensity: 0.5, pan: 0.0 });
-        });
-        // Cut 5 (Mirror Lake & Xuanyue Gate): pure water drop + clear Daoist qing after breath pause
+        if (!videoBacked) {
+          // Legacy Cut 1 (Peaks Dawn): deep bell opening
+          cue(
+            'bell_open',
+            PROLOGUE_AUDIO_CUES.bell_open,
+            pos,
+            () =>
+              audio.playTempleBell({
+                gain: 0.48,
+                rate: PROLOGUE_RATES.BELL_C3,
+                pan: 0.18,
+                duckDb: -2.8,
+              }),
+            'bell',
+          );
+          // Legacy Cut 1 -> Cut 2 Ink-Splash Wipe (Master): crisp silk wind slash
+          cue('wipe_master', PROLOGUE_AUDIO_CUES.wipe_master, pos, () =>
+            audio.playSilkWindSwish({ intensity: 0.74, pan: -0.35 }),
+          );
+          // Legacy Cut 2 Mid-Beat (Fly-Whisk Qi Arc): reverse silk rush + resonant qing
+          cue('qi_arc', PROLOGUE_AUDIO_CUES.qi_arc, pos, () => {
+            audio.playSilkWindSwish({ intensity: 0.64, pan: 0.4 });
+            audio.playDaoistQing({ gain: 0.24, rate: PROLOGUE_RATES.QING_E4, pan: 0.22 });
+          });
+          // Legacy Cut 2 -> Cut 3 Live 3D Zixiao Hall: grand Zixiao reveal chord
+          cue('zixiao_3d', PROLOGUE_AUDIO_CUES.zixiao_3d, pos, () => {
+            audio.playZixiaoRevealChord?.();
+            audio.playSilkWindSwish({ intensity: 0.56, pan: 0.0 });
+          });
+          // Legacy Cut 3 -> Cut 4 Golden Flare Climax (Tianzhu Summit & Xuanwu)
+          cue('summit_climax', PROLOGUE_AUDIO_CUES.summit_climax, pos, () => {
+            audio.playSummitCloudBreakClimax?.();
+            audio.playCelestialSubBreath?.({ intensity: 0.5, pan: 0.0 });
+          });
+        }
+        // Xuanyue Gate Arrival (shared across both Rift video handoff and legacy 5-cut):
+        // pure mirror-water drop + clear Daoist qing gliding into Terrace 1
         cue('mirror_drop', PROLOGUE_AUDIO_CUES.mirror_drop, pos, () =>
           audio.playWaterDropChime(-0.8, -3.2),
         );
@@ -128,6 +145,19 @@ export function createInterludeAudio(
   function sync(first = false): void {
     const token = ++run;
     if (!playing || !audio) return;
+    if (videoBacked) {
+      if (enabled && !held) {
+        audio.unlockFromGesture();
+        if (first && !replay) {
+          warmed = true;
+          void audio.loadBuffer?.('act1');
+        }
+      } else if (!enabled && hasAudioLoop(audio, 'wind')) {
+        audio.stopLoop('wind', 0.25);
+      }
+      return;
+    }
+
     if (!enabled || held) {
       if (first) void audio.startPrologue({ withSound: false });
       else void audio.setSoundEnabled(false, 0.24);
@@ -155,12 +185,14 @@ export function createInterludeAudio(
     }
   }
 
-  function start(withSound: boolean, repeat: boolean): void {
+  function start(withSound: boolean, repeat: boolean, nextVideoBacked = false): void {
     replay = repeat;
+    videoBacked = nextVideoBacked;
     playing = true;
     enabled = withSound;
     held = false;
     warmed = false;
+    handoffWindStarted = false;
     last = 0;
     heard.clear();
     sync(true);

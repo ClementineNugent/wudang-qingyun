@@ -2,8 +2,9 @@
 /**
  * Local static server for Playwright E2E verification against `./dist`.
  * Parses and applies the exact HTTP headers from `dist/_headers` (including
- * strict Content-Security-Policy & Cache-Control rules) so E2E tests verify
- * real Cloudflare Workers Static Assets response semantics.
+ * strict Content-Security-Policy & Cache-Control rules) and supports HTTP Range
+ * requests for `<video>` media playback so E2E tests verify real Cloudflare
+ * Workers Static Assets response semantics.
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,6 +26,8 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.glb': 'model/gltf-binary',
   '.hdr': 'application/octet-stream',
   '.mp3': 'audio/mpeg',
@@ -82,6 +85,7 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(filePath).toLowerCase();
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
       'Content-Length': stat.size,
     };
     for (const rule of headerRules) {
@@ -89,6 +93,28 @@ const server = http.createServer((req, res) => {
         for (const [k, v] of rule.headers) headers[k] = v;
       }
     }
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader)) {
+      const [rawStart, rawEnd] = rangeHeader.replace(/^bytes=/, '').split('-');
+      const start = rawStart ? Number.parseInt(rawStart, 10) : 0;
+      const end = rawEnd ? Math.min(stat.size - 1, Number.parseInt(rawEnd, 10)) : stat.size - 1;
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= stat.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` });
+        res.end();
+        return;
+      }
+      headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
+      headers['Content-Length'] = end - start + 1;
+      res.writeHead(206, headers);
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();

@@ -236,12 +236,22 @@ export function createPlateStore({
       pair = urls(index, !tall);
     }
     const imgSrc = pair[0];
-    if (!imgSrc) return null;
+    if (!imgSrc) {
+      return shot.video ? { img: null, map: null, tall: false, live3d: false, video: true } : null;
+    }
     const img = images.get(imgSrc);
-    if (!img) return null;
+    if (!img) {
+      return shot.video ? { img: null, map: null, tall: false, live3d: false, video: true } : null;
+    }
 
     const map = pair[1] ? (images.get(pair[1]) ?? null) : null;
-    return { img, map, tall: imgSrc === shot.portrait, live3d: false };
+    return {
+      img,
+      map,
+      tall: imgSrc === shot.portrait,
+      live3d: false,
+      video: Boolean(shot.video),
+    };
   }
 
   function resize(index = 0): void {

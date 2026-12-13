@@ -59,8 +59,8 @@ function installInstantImageStub(): void {
   class StubImage {
     constructor() {
       const img = document.createElement('img');
-      Object.defineProperty(img, 'naturalWidth', { get: () => 1920 });
-      Object.defineProperty(img, 'naturalHeight', { get: () => 1080 });
+      Object.defineProperty(img, 'naturalWidth', { get: () => 1280 });
+      Object.defineProperty(img, 'naturalHeight', { get: () => 544 });
       Object.defineProperty(img, 'decode', { value: () => Promise.resolve() });
       let currentSrc = '';
       Object.defineProperty(img, 'src', {
@@ -90,9 +90,13 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders #wudangInterlude with CSSOM-only style updates, per-shot place/verse overrides, cues, quiet mode, keyboard controls, and dispose', async () => {
+  it('renders #wudangInterlude with CSSOM-only style updates, video-backed audio handoff without double music, per-shot Xuanyue override, quiet mode, keyboard controls, and dispose', async () => {
     vi.useFakeTimers();
     installInstantImageStub();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+
     const rawManifest = loadRealManifestJson();
     globalThis.fetch = vi.fn(async () => ({
       ok: true,
@@ -116,6 +120,7 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     const root = document.getElementById('wudangInterlude');
     expect(root).not.toBeNull();
     expect(root?.classList.contains('wdi-root')).toBe(true);
+    expect(root?.querySelector('.wdi-location')?.textContent).toContain('破卷序幕');
 
     // Strict CSP compliance: zero inline style="..." attributes in theater-hud.ts source
     const hudSource = fs.readFileSync(path.resolve(HERE, '../lib/theater-hud.ts'), 'utf8');
@@ -156,31 +161,34 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     soundBtn?.click();
     expect(director.getState().soundOn).toBe(true);
 
-    // Step through timeline via seek() to trigger all 7 synchronized prologue audio cues
-    for (let p = 0.08; p <= 2.86; p += 0.08) {
+    // Video-backed mode unlocks gesture & preloads act1 without double-playing prologue.mp3
+    expect(audioPort.unlockFromGesture).toHaveBeenCalled();
+    expect(audioPort.loadBuffer).toHaveBeenCalledWith('act1');
+    expect(audioPort.startPrologue).not.toHaveBeenCalled();
+
+    // Step through timeline via seek() to trigger Xuanyue handoff wind, water drop, and Daoist qing
+    for (let p = 0.08; p <= 2.9; p += 0.08) {
       director.seek(p);
     }
-    expect(audioPort.playTempleBell).toHaveBeenCalledTimes(1);
-    expect(audioPort.playSilkWindSwish).toHaveBeenCalledTimes(3);
-    expect(audioPort.playDaoistQing).toHaveBeenCalledTimes(2);
-    expect(audioPort.playZixiaoRevealChord).toHaveBeenCalledTimes(1);
-    expect(audioPort.playSummitCloudBreakClimax).toHaveBeenCalledTimes(1);
-    expect(audioPort.playCelestialSubBreath).toHaveBeenCalledTimes(2);
+    expect(audioPort.ensurePrologueWind).toHaveBeenCalledTimes(1);
     expect(audioPort.playWaterDropChime).toHaveBeenCalledTimes(1);
+    expect(audioPort.playDaoistQing).toHaveBeenCalledTimes(1);
+    expect(audioPort.playTempleBell).not.toHaveBeenCalled();
+    expect(audioPort.playSummitCloudBreakClimax).not.toHaveBeenCalled();
 
-    // Verify Chapter 4 default (Shot 3: live_summit_3d) vs per-shot place/verse override (Shot 4: live_xuanyue_3d)
+    // Verify Chapter 4 default (cranes over snowy Tianzhu) vs per-shot override (live_xuanyue_3d)
     const kicker = root?.querySelector<HTMLElement>('.wdi-story span');
     const verse = root?.querySelector<HTMLElement>('.wdi-subtitle');
     const credit = root?.querySelector<HTMLElement>('.wdi-shot-credit');
 
-    director.seek(2.45); // frame 392 -> live_summit_3d (chapter 'summit')
-    expect(kicker?.textContent).toBe('实时 3D · 1,612 m 天柱金顶');
-    expect(verse?.textContent).toBe('七十二峰朝大顶，玄武破雾照铜殿。');
-    expect(credit?.textContent).toBe('实时 3D · 玄武金顶');
+    director.seek(2.35); // frame 313 -> film_rift inside chapter 'gate'
+    expect(kicker?.textContent).toBe('鹤掠紫金 · 溶雾归山');
+    expect(verse?.textContent).toBe('群鹤穿云掠雪峰，轻岚化雾降玄岳。');
+    expect(credit?.textContent).toBe('破卷入山 · 序幕影片');
 
-    director.seek(2.92); // frame 467 -> live_xuanyue_3d (same chapter 'summit', overrides place & verse!)
+    director.seek(2.85); // frame 380 -> live_xuanyue_3d overrides place & verse cleanly
     expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
-    expect(verse?.textContent).toBe('归落玄岳叠水天镜，一念入山问道。');
+    expect(verse?.textContent).toBe('云散归落玄岳门，一念踏水入武当。');
     expect(credit?.textContent).toBe('实时 3D · 玄岳门');
 
     // Seeking past DISSOLVE_START starts live-3D Xuanyue landing crossing without premature onReveal3D

@@ -1,6 +1,6 @@
 # 0001: Single Shared WebGL2 Renderer and Framebuffer Aperture Crossing
 
-The Prologue Cinema (`src/packages/prologue`) and the five-act Sky-Mirror Terraces (`src/packages/sanctuary`, `src/packages/water`) share one `THREE.WebGLRenderer` instance rather than spawning separate WebGL contexts. Sharing the context avoids mobile WebGL context limits, keeps VRAM bounded, and enables the seamless framebuffer `Aperture Crossing` dissolve into Terrace 1 as well as the three live-3D fly-through cuts (Cut 3 Zixiao Hall, Cut 4 Xuanwu Golden Summit, and Cut 5 Xuanyue 1:1 landing) via dual-slot `WebGLRenderTarget` compositing and an injected `LiveCutPort`.
+The Prologue Cinema (`src/packages/prologue`) and the five-act Sky-Mirror Terraces (`src/packages/sanctuary`, `src/packages/water`) share one `THREE.WebGLRenderer` instance rather than spawning separate WebGL contexts. Sharing the context avoids mobile WebGL context limits, keeps VRAM bounded, and enables the single-pass WebGL2 compositor to blend the 14.8s `rift-film-3d` video (`THREE.VideoTexture`, served under `media-src 'self'`) through a luminous Act-1 dawn-mist dissolve straight into the live-3D `live_xuanyue_3d` landing (`Aperture Crossing` onto `p=0.00`, preserving the Golden Summit reveal for Act 4) via `WebGLRenderTarget` compositing and an injected `LiveCutPort`.
 
 ## Consequences
 

@@ -61,6 +61,11 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(PUBLIC_DIR, 'real_v7/prologue_mix/manifest.json'), 'utf8'),
     ) as {
+      video?: {
+        src?: string;
+        webm?: string;
+        poster?: string;
+      };
       shots: Array<{
         src?: string;
         portrait?: string;
@@ -72,6 +77,15 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     const mixDir = path.join(PUBLIC_DIR, 'real_v7/prologue_mix');
     const resolvePublic = (p: string): string =>
       p.startsWith('/') ? path.join(PUBLIC_DIR, p.replace(/^\/+/, '')) : path.join(mixDir, p);
+    if (manifest.video) {
+      for (const mediaPath of [manifest.video.src, manifest.video.webm, manifest.video.poster]) {
+        if (mediaPath) {
+          const full = resolvePublic(mediaPath);
+          expect(fs.existsSync(full), `missing prologue video asset ${mediaPath}`).toBe(true);
+          expect(fs.statSync(full).size).toBeGreaterThan(10_000);
+        }
+      }
+    }
     for (const shot of manifest.shots) {
       for (const f of [shot.src, shot.portrait, shot.field, shot.portraitField]) {
         if (f) expect(fs.existsSync(resolvePublic(f)), `missing prologue ${f}`).toBe(true);
@@ -101,6 +115,7 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     expect(headers).not.toContain('Access-Control-Allow-Origin: *');
     expect(headers).toContain("script-src 'self' 'wasm-unsafe-eval'");
     expect(headers).toContain("style-src 'self'");
+    expect(headers).toContain("media-src 'self'");
     expect(headers).not.toContain("'unsafe-inline'");
     expect(headers).toContain('/assets/*');
     expect(headers).toContain('Cache-Control: public, max-age=31536000, immutable');
