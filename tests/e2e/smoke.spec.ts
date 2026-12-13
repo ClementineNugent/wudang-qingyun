@@ -84,17 +84,39 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     await page.waitForTimeout(300);
 
     // 4. Traverse all 5 acts via Altitude Ruler stops (Taizipo -> Zixiao -> Nanyan -> Golden Summit)
-    for (const [stopP, expectedAlt] of [
-      ['0.16', '600M'],
-      ['0.44', '780M'],
-      ['0.66', '1050M'],
-      ['0.855', '1612M'],
+    let prevAltM = 180;
+    for (const [stopP, expectedAltM, expectedPlace] of [
+      ['0.16', 600, '太子坡'],
+      ['0.44', 780, '紫霄宫'],
+      ['0.66', 1050, '南岩绝壁'],
+      ['0.855', 1612, '天柱金顶'],
     ] as const) {
-      await page.locator(`.alt-stop[data-p="${stopP}"]`).click();
-      await page.waitForTimeout(700);
-      const readout = await page.locator('#altReadoutNum').textContent();
-      expect(readout).toBeTruthy();
-      expect(expectedAlt.length).toBeGreaterThan(0);
+      const stopBtn = page.locator(`.alt-stop[data-p="${stopP}"]`);
+      await stopBtn.click();
+      await expect(stopBtn).toHaveClass(/\bactive\b/);
+      await expect(page.locator('#altReadoutPlace')).toContainText(expectedPlace);
+      // Route camera damping approaches targetP asymptotically under SwiftShader (~1-10 fps),
+      // so verify the numeric readout climbs monotonically and converges within 15m of the stop.
+      let reachedAltM = 0;
+      await expect
+        .poll(
+          async () => {
+            const text = (await page.locator('#altReadoutNum').textContent())?.trim() ?? '';
+            const match = /^ALT\s+(\d+)M$/.exec(text);
+            reachedAltM = match ? Number(match[1]) : NaN;
+            return (
+              Number.isFinite(reachedAltM) &&
+              reachedAltM > prevAltM &&
+              Math.abs(reachedAltM - expectedAltM) <= 15
+            );
+          },
+          {
+            timeout: 25_000,
+            message: `expected #altReadoutNum to converge near ${expectedAltM}M at stop ${stopP}`,
+          },
+        )
+        .toBe(true);
+      prevAltM = reachedAltM;
     }
 
     // At Golden Summit arrival (0.855 VIEW), Taiji seal stays hidden until phantoms dissolve (>= 0.96)

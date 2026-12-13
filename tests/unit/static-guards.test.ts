@@ -19,8 +19,15 @@ function collectFiles(dir: string, ext: string): string[] {
   return results;
 }
 
+function normalizePosix(filePath: string): string {
+  return filePath.replace(/\\/g, '/');
+}
+
 describe('repository static zero-regression invariants', () => {
-  const tsFiles = collectFiles(SRC_DIR, '.ts').filter((f) => !f.includes('/tests/'));
+  const tsFiles = collectFiles(SRC_DIR, '.ts').filter((f) => {
+    const norm = normalizePosix(f);
+    return !norm.includes('/tests/') && !norm.endsWith('.test.ts');
+  });
   const cssFiles = collectFiles(path.join(SRC_DIR, 'styles'), '.css');
 
   it('has zero GLSL smoothstep(a, b, x) calls with inverted edges (a >= b)', () => {

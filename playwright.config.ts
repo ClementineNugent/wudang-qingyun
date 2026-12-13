@@ -1,8 +1,12 @@
+import fs from 'node:fs';
 import { defineConfig } from '@playwright/test';
+
+const systemChrome = process.env.PLAYWRIGHT_CHROME_PATH ?? '/usr/bin/google-chrome';
+const executablePath = fs.existsSync(systemChrome) ? systemChrome : undefined;
 
 export default defineConfig({
   testDir: './tests/e2e',
-  timeout: 120_000,
+  timeout: 180_000,
   expect: { timeout: 25_000 },
   fullyParallel: false,
   workers: 1,
@@ -12,7 +16,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4177',
     viewport: { width: 1440, height: 900 },
     launchOptions: {
-      executablePath: '/usr/bin/google-chrome',
+      ...(executablePath ? { executablePath } : {}),
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',

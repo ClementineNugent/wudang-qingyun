@@ -353,7 +353,9 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
   });
 
   it('enforces zero inline style= HTML attributes, zero ?v= URLs, and exact cultural copy', () => {
-    const tsFiles = collectTsFiles(EPILOGUE_ROOT).filter((f) => !f.includes('/tests/'));
+    const tsFiles = collectTsFiles(EPILOGUE_ROOT).filter(
+      (f) => !f.replace(/\\/g, '/').includes('/tests/'),
+    );
     expect(tsFiles.length).toBeGreaterThanOrEqual(8);
 
     for (const file of tsFiles) {

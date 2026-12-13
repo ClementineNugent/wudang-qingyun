@@ -1,0 +1,14 @@
+# Enforce LF line endings across all text files (matches .prettierrc endOfLine: "lf")
+* text=auto eol=lf
+
+# Explicitly mark binary assets so Git never modifies bytes
+*.glb binary
+*.hdr binary
+*.mp3 binary
+*.mp4 binary
+*.webm binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.woff2 binary
