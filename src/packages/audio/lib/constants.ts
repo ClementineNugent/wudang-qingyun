@@ -12,9 +12,71 @@ import type {
   PentatonicRates,
   PrologueMixCurve,
   Scene3DMixWeights,
+  SceneMode,
   SfxTrackKey,
   ZeroDeadAirGuardResult,
 } from './types';
+
+export const MUSIC_TRACK_KEYS: readonly MusicTrackKey[] = [
+  'prologue',
+  'act1',
+  'act23',
+  'act3',
+  'act4',
+];
+
+export function isMusicTrackKey(key: AudioTrackKey | null | undefined): key is MusicTrackKey {
+  return (
+    key === 'prologue' || key === 'act1' || key === 'act23' || key === 'act3' || key === 'act4'
+  );
+}
+
+/**
+ * Determine which heavy long-form BGM AudioBuffers must stay resident in RAM for the current
+ * scene mode and route progress. Keeps active + immediate crossfade neighbor (<= 2 tracks during
+ * ascent, 1 track at Summit / Epilogue) while releasing distant ~40–90 MB decoded PCM buffers.
+ */
+export function getRetainedMusicBuffers(
+  sceneMode: SceneMode,
+  currentP: number,
+  targetMusicKey: AudioTrackKey | null,
+): ReadonlySet<MusicTrackKey> {
+  const keep = new Set<MusicTrackKey>();
+  if (isMusicTrackKey(targetMusicKey)) {
+    keep.add(targetMusicKey);
+  }
+  if (sceneMode === 'idle') {
+    for (const k of MUSIC_TRACK_KEYS) keep.add(k);
+    return keep;
+  }
+  if (sceneMode === 'prologue') {
+    keep.add('prologue');
+    keep.add('act1');
+    return keep;
+  }
+  if (sceneMode === 'epilogue') {
+    if (keep.size === 0) {
+      keep.add(currentP >= 0.76 ? 'act4' : 'act23');
+    }
+    return keep;
+  }
+  // scene3d: strictly bounded to active act + immediate crossfade neighbor
+  if (currentP < 0.16) {
+    keep.add('act1');
+  } else if (currentP < 0.48) {
+    keep.add('act1');
+    keep.add('act23');
+  } else if (currentP < 0.65) {
+    keep.add('act23');
+    keep.add('act3');
+  } else if (currentP < 0.86) {
+    keep.add('act3');
+    keep.add('act4');
+  } else {
+    keep.add('act4');
+  }
+  return keep;
+}
 
 export const SOUNDTRACK_URLS: Readonly<Record<MusicTrackKey, string>> = {
   prologue: '/soundtrack/oss_prologue_meditation01_62s.mp3',

@@ -297,8 +297,10 @@ export function buildMirrorWaterShaderConfig({
 
           // Expanding frost-cyan & subtle antique-gold double shockwave sweeping all 44m to the stone rim
           float edgeD = dist - sweepR;
-          float mainRing = exp(-pow(edgeD / 0.55, 2.0));
-          float echoRing = exp(-pow((edgeD + 1.9) / 0.75, 2.0)) * 0.42;
+          float mainRingD = edgeD / 0.55;
+          float echoRingD = (edgeD + 1.9) / 0.75;
+          float mainRing = exp(-(mainRingD * mainRingD));
+          float echoRing = exp(-(echoRingD * echoRingD)) * 0.42;
           float centerFlash = exp(-dist * dist * 0.32) * (1.0 - smoothstep(0.0, 0.72, phase));
           float waveFade = (1.0 - smoothstep(0.55, 1.85, phase)) * poolMask;
           vec3 frostCol = vec3(0.76, 0.94, 1.0);

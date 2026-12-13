@@ -16,9 +16,6 @@ export function createOpeningAudioAdapter({
   getInterlude = () => null,
 }: CreateOpeningAudioAdapterOptions): OpeningAudioAdapter {
   let scene3DAudioStarted = false;
-  let midHydrated = false;
-  let act3Hydrated = false;
-  let summitHydrated = false;
   let lastEpilogueAudioFrac = 0;
 
   const hasDoc = typeof document !== 'undefined';
@@ -38,17 +35,27 @@ export function createOpeningAudioAdapter({
 
   function syncAudioStemsForProgress(progress = 0, inEpilogue = false): void {
     if (!scene3DAudioStarted || !state.audioOn || wudangAudio.bootstrappingScene3D) return;
-    const atSummitDirectly = !inEpilogue && progress >= 0.8;
-    if (!midHydrated && ((progress >= 0.16 && !atSummitDirectly) || inEpilogue)) {
-      midHydrated = true;
-      wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+    if (inEpilogue) {
+      const preferSummit =
+        progress >= 0.76 ||
+        wudangAudio.targetMusicKey === 'act4' ||
+        Boolean(wudangAudio.loops.act4 || wudangAudio.buffers.act4);
+      if (preferSummit) {
+        if (!wudangAudio.buffers.act4) {
+          wudangAudio.ensureSummitTrack();
+        }
+      } else if (!wudangAudio.buffers.act23) {
+        wudangAudio.ensureMidTracks({ inEpilogue: true, epilogueFrac: lastEpilogueAudioFrac });
+      }
+      return;
     }
-    if (!act3Hydrated && progress >= 0.38 && !atSummitDirectly) {
-      act3Hydrated = true;
+    if (progress >= 0.16 && progress < 0.65 && !wudangAudio.buffers.act23) {
+      wudangAudio.ensureMidTracks({ inEpilogue: false, epilogueFrac: lastEpilogueAudioFrac });
+    }
+    if (progress >= 0.48 && progress < 0.8 && !wudangAudio.buffers.act3) {
       wudangAudio.ensureAct3Track();
     }
-    if (!summitHydrated && (progress >= 0.6 || inEpilogue)) {
-      summitHydrated = true;
+    if (progress >= 0.65 && !wudangAudio.buffers.act4) {
       wudangAudio.ensureSummitTrack();
     }
   }
@@ -56,7 +63,7 @@ export function createOpeningAudioAdapter({
   function updateEpilogueAudio(frac: number): void {
     lastEpilogueAudioFrac = frac;
     if (!state.audioOn) return;
-    if (frac > 0.02) syncAudioStemsForProgress(1.0, true);
+    if (frac > 0.02) syncAudioStemsForProgress(state.currentP || 0, true);
     wudangAudio.updateEpilogueMix(frac);
   }
 
@@ -173,9 +180,7 @@ export function createOpeningAudioAdapter({
       if (audioBtn) {
         audioBtn.removeEventListener('click', toggleAudio);
       }
-      midHydrated = false;
-      act3Hydrated = false;
-      summitHydrated = false;
+      scene3DAudioStarted = false;
     },
   };
 }

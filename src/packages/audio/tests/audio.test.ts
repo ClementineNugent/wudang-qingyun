@@ -672,4 +672,159 @@ describe('@wudang/audio SpatialAudioEngine', () => {
 
     engine.dispose();
   });
+
+  it('evicts distant long-form BGM AudioBuffers across acts and reloads cleanly on backtrack', async () => {
+    const fetchedUrls: string[] = [];
+    const handle = createFakeAudioContext(44100);
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn: createFakeFetch(fetchedUrls),
+    });
+
+    const flushStoppedSources = () => {
+      for (const src of handle.bufferSources) {
+        if (src.stopped && src.onended) {
+          const cb = src.onended;
+          src.onended = null;
+          cb();
+        }
+      }
+    };
+
+    // 1. Start Prologue -> transition into Act 1 -> prologue PCM buffer evicted after fade-out ends
+    await engine.startPrologue({ withSound: true, playWelcomeQing: false });
+    expect(engine.getDiagnostics().loadedBuffers).toContain('prologue');
+
+    await engine.startScene3D({ fadeSec: 0.4, playEntryBell: false, currentP: 0.05 });
+    flushStoppedSources();
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act1');
+    expect(engine.getDiagnostics().loadedBuffers).not.toContain('prologue');
+
+    // 2. Climb through Act 2 -> Act 3 -> Act 4 Summit: older BGM buffers evict, keeping only summit act4
+    const flushAsync = async () => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+    engine.updateScene3DMix({ currentP: 0.44, altitudeM: 780, elapsedSec: 2 });
+    await flushAsync();
+    flushStoppedSources();
+    engine.updateScene3DMix({ currentP: 0.68, altitudeM: 1050, elapsedSec: 4 });
+    await flushAsync();
+    flushStoppedSources();
+    engine.updateScene3DMix({ currentP: 0.9, altitudeM: 1612, elapsedSec: 6 });
+    await flushAsync();
+    flushStoppedSources();
+    engine.updateScene3DMix({ currentP: 0.9, altitudeM: 1612, elapsedSec: 6.5 });
+    await flushAsync();
+    flushStoppedSources();
+
+    const summitBuffers = engine.getDiagnostics().loadedBuffers;
+    expect(summitBuffers).toContain('act4');
+    expect(summitBuffers).not.toContain('prologue');
+    expect(summitBuffers).not.toContain('act1');
+    expect(summitBuffers).not.toContain('act23');
+    expect(summitBuffers).not.toContain('act3');
+    // Lightweight SFX & ambience buffers stay resident for zero-latency foley
+    expect(summitBuffers).toContain('bell');
+    expect(summitBuffers).toContain('qing');
+
+    // 3. Backtrack to Act 2 (0.44): evicted act23 cleanly re-hydrates & plays, while distant act4 evicts
+    const fetchesBeforeBacktrack = fetchedUrls.length;
+    engine.updateScene3DMix({ currentP: 0.44, altitudeM: 780, elapsedSec: 8 });
+    await flushAsync();
+    flushStoppedSources();
+    engine.updateScene3DMix({ currentP: 0.44, altitudeM: 780, elapsedSec: 8.5 });
+    await flushAsync();
+    flushStoppedSources();
+
+    expect(fetchedUrls.slice(fetchesBeforeBacktrack)).toContain(
+      '/soundtrack/oss_act23_meditation02.mp3',
+    );
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act23');
+    expect(engine.getDiagnostics().activeLoops).toContain('act23');
+    expect(engine.getDiagnostics().loadedBuffers).not.toContain('act4');
+
+    engine.dispose();
+  });
+
+  it('does not eagerly fetch unused act23/act3 stems when entering Epilogue at Summit', async () => {
+    const fetchedUrls: string[] = [];
+    const handle = createFakeAudioContext(44100);
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn: createFakeFetch(fetchedUrls),
+    });
+
+    const state = {
+      audioOn: false,
+      preferredSound: true,
+      interludeActive: false,
+      currentP: 0.9,
+      targetP: 0.9,
+      inEpilogue: false,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: engine,
+      state,
+      camera: { position: { x: 0, z: -206 } },
+      getInterlude: () => null,
+    });
+
+    await adapter.initAudio({ fadeSec: 0.4, playEntryBell: false });
+    state.inEpilogue = true;
+    adapter.updateEpilogueAudio(0.85);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(fetchedUrls).toContain('/soundtrack/oss_act4_waterlily.mp3');
+    expect(fetchedUrls).not.toContain('/soundtrack/oss_act23_meditation02.mp3');
+    expect(fetchedUrls).not.toContain('/soundtrack/oss_act3_eastern_thought.mp3');
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act4');
+    expect(engine.getDiagnostics().loadedBuffers).not.toContain('act23');
+
+    adapter.dispose();
+    engine.dispose();
+  });
+
+  it('drops stale in-flight BGM decode if track was evicted before decode resolved', async () => {
+    let resolveAct23!: () => void;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      if (url.includes('oss_act23_meditation02')) {
+        await new Promise<void>((resolve) => {
+          resolveAct23 = resolve;
+        });
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+
+    await engine.startScene3D({ fadeSec: 0.2, playEntryBell: false, currentP: 0.3 });
+    // Kick off slow act23 load, then immediately jump to summit (0.92) before act23 resolves
+    const pendingMid = engine.ensureMidTracks({ inEpilogue: false });
+    await engine.loadBuffer('act4');
+    engine.updateScene3DMix({ currentP: 0.92, altitudeM: 1612, elapsedSec: 5 });
+    for (const src of handle.bufferSources) {
+      if (src.stopped && src.onended) {
+        const cb = src.onended;
+        src.onended = null;
+        cb();
+      }
+    }
+
+    // Now resolve the stale act23 fetch — it must not resurrect act23 in buffers at summit
+    resolveAct23();
+    await pendingMid;
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act4');
+    expect(engine.getDiagnostics().loadedBuffers).not.toContain('act23');
+
+    engine.dispose();
+  });
 });

@@ -89,7 +89,8 @@ export function createSummitStarfall({
       varying float vFrac;
       void main() {
         float distCenter = abs(vFrac - 0.54);
-        float wave = exp(-pow((distCenter - (1.0 - uPulse) * 0.65) * 7.5, 2.0));
+        float waveD = (distCenter - (1.0 - uPulse) * 0.65) * 7.5;
+        float wave = exp(-(waveD * waveD));
         float baseLine = 0.30 + 0.70 * wave;
         float shimmer = 0.85 + 0.15 * sin(uTime * 5.0 + vFrac * 18.0);
         vec3 col = mix(vec3(0.62, 0.89, 1.0), vec3(0.97, 0.91, 0.72), wave * 0.55);

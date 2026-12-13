@@ -75,6 +75,26 @@ const server = http.createServer((req, res) => {
   const filePath = path.join(DIST_DIR, rel);
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
+      const notFoundPath = path.join(DIST_DIR, '404.html');
+      if (fs.existsSync(notFoundPath)) {
+        const nfBody = fs.readFileSync(notFoundPath);
+        const nfHeaders = {
+          'Content-Type': MIME['.html'],
+          'Content-Length': nfBody.length,
+        };
+        for (const rule of headerRules) {
+          if (matchesPattern('/404.html', rule.pattern)) {
+            for (const [k, v] of rule.headers) nfHeaders[k] = v;
+          }
+        }
+        res.writeHead(404, nfHeaders);
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        res.end(nfBody);
+        return;
+      }
       res.writeHead(404);
       res.end(`Not Found: ${urlPath}`);
       return;

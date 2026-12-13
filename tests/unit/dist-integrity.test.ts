@@ -120,7 +120,7 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     const stripped = wranglerRaw.replace(/^\s*\/\/.*$/gm, '');
     const wrangler = JSON.parse(stripped) as {
       name: string;
-      assets: { directory: string };
+      assets: { directory: string; not_found_handling?: string };
       observability: {
         enabled: boolean;
         logs?: { enabled: boolean };
@@ -129,9 +129,22 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     };
     expect(wrangler.name).toBe('wudang-qingyun');
     expect(wrangler.assets.directory).toBe('./dist');
+    expect(wrangler.assets.not_found_handling).toBe('404-page');
     expect(wrangler.observability.enabled).toBe(true);
     expect(wrangler.observability.logs?.enabled).toBe(true);
     expect(wrangler.observability.traces?.enabled).toBe(true);
+
+    const notFoundHtmlPath = path.join(PUBLIC_DIR, '404.html');
+    const notFoundCssPath = path.join(PUBLIC_DIR, '404.css');
+    expect(fs.existsSync(notFoundHtmlPath), 'missing public/404.html').toBe(true);
+    expect(fs.existsSync(notFoundCssPath), 'missing public/404.css').toBe(true);
+    const notFoundHtml = fs.readFileSync(notFoundHtmlPath, 'utf8');
+    expect(notFoundHtml).toContain('href="/404.css"');
+    expect(notFoundHtml).toContain('href="/"');
+    expect(notFoundHtml).not.toMatch(/\sstyle="/);
+    expect(notFoundHtml).not.toContain('<style');
+    expect(notFoundHtml).not.toContain('<script');
+    expect(headers).toContain('/404.html');
   });
 
   it('keeps official external links synchronized without dead hosts and validates all markdown relative links', () => {

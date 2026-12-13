@@ -7,12 +7,14 @@ import { computeRouteAudioState, sampleRoute } from '../../topography';
 import {
   EPS_FLOOR,
   MASTER_NOMINAL_GAIN,
+  MUSIC_TRACK_KEYS,
   PENTATONIC_RATES,
   applyZeroDeadAirGuard,
   clamp,
   computePanFrom3D,
   computePrologueMixCurve,
   computeScene3DMixWeights,
+  getRetainedMusicBuffers,
   lerp,
 } from './constants';
 import {
@@ -142,6 +144,37 @@ function ensureLoop(
   }
 }
 
+function releaseMusicBuffer(state: AudioEngineInternalState, key: MusicTrackKey): void {
+  if (state.loops[key]) return;
+  const hadEntry = Boolean(state.buffers[key] || state.loadPromises[key]);
+  delete state.buffers[key];
+  delete state.loadPromises[key];
+  if (!hadEntry) return;
+  if (key === 'act23') {
+    state.midRequested = false;
+    state.midRetryAfter = 0;
+  } else if (key === 'act3') {
+    state.act3Requested = false;
+    state.act3RetryAfter = 0;
+  } else if (key === 'act4') {
+    state.summitRequested = false;
+    state.summitRetryAfter = 0;
+  }
+}
+
+function evictDistantMusicBuffers(state: AudioEngineInternalState): void {
+  const retained = getRetainedMusicBuffers(
+    state.sceneMode,
+    state.currentProgress,
+    state.targetMusicKey,
+  );
+  for (const key of MUSIC_TRACK_KEYS) {
+    if (!retained.has(key) && !state.loops[key]) {
+      releaseMusicBuffer(state, key);
+    }
+  }
+}
+
 function stopLoop(state: AudioEngineInternalState, key: AudioTrackKey, fadeSec = 0.6): void {
   const entry = state.loops[key];
   if (!entry || !state.ctx) return;
@@ -155,6 +188,7 @@ function stopLoop(state: AudioEngineInternalState, key: AudioTrackKey, fadeSec =
 
   if (fadeSec <= 0) {
     disconnectLoopEntry(entry, true);
+    evictDistantMusicBuffers(state);
     return;
   }
 
@@ -178,6 +212,7 @@ function stopLoop(state: AudioEngineInternalState, key: AudioTrackKey, fadeSec =
       delete state.loops[key];
     }
     disconnectLoopEntry(entry, false);
+    evictDistantMusicBuffers(state);
   };
 
   try {
@@ -435,10 +470,12 @@ export function createSpatialAudioEngine(
   function endPrologue({ fadeSec = 0.85, keepStream = true }: EndPrologueOptions = {}): void {
     cancelPendingCues(state, { stopActiveVoices: true });
     clearPrologueWarmTimer(state);
+    if (state.sceneMode === 'prologue') state.sceneMode = 'scene3d';
+    if (state.targetMusicKey === 'prologue') state.targetMusicKey = 'act1';
     if (state.loops.prologue) stopLoop(state, 'prologue', fadeSec);
     if ((!keepStream || !state.soundOn) && state.loops.stream) stopLoop(state, 'stream', fadeSec);
     if (!state.soundOn && state.loops.wind) stopLoop(state, 'wind', fadeSec);
-    if (state.sceneMode === 'prologue') state.sceneMode = 'scene3d';
+    evictDistantMusicBuffers(state);
   }
 
   function ensureMidTracks({
@@ -652,6 +689,7 @@ export function createSpatialAudioEngine(
       if ((inEpilogue || currentP >= 0.45) && state.loops.stream) {
         stopLoop(state, 'stream', Math.min(0.6, fadeSec));
       }
+      evictDistantMusicBuffers(state);
 
       if (mainLoop) {
         setSmoothParam(
@@ -722,9 +760,9 @@ export function createSpatialAudioEngine(
     state.sceneMode = 'scene3d';
 
     if (!state.bootstrappingScene3D) {
-      if (currentP >= 0.24 && currentP < 0.8) ensureMidTracks({ inEpilogue: false });
-      if (currentP >= 0.42 && currentP < 0.8) ensureAct3Track();
-      if (currentP >= 0.56) ensureSummitTrack();
+      if (currentP >= 0.2 && currentP < 0.65) ensureMidTracks({ inEpilogue: false });
+      if (currentP >= 0.48 && currentP < 0.8) ensureAct3Track();
+      if (currentP >= 0.65) ensureSummitTrack();
     }
 
     const hasAct3 = Boolean(state.buffers.act3 || state.loops.act3);
@@ -813,7 +851,7 @@ export function createSpatialAudioEngine(
     }
 
     if (
-      currentP > 0.45 &&
+      currentP > 0.48 &&
       state.loops.act1 &&
       outAct1 <= 0.004 &&
       (state.loops.act23 || state.loops.act3 || state.loops.act4)
@@ -821,7 +859,7 @@ export function createSpatialAudioEngine(
       stopLoop(state, 'act1', 0.8);
     }
     if (
-      currentP > 0.72 &&
+      currentP > 0.66 &&
       state.loops.act23 &&
       outAct23 <= 0.004 &&
       (state.loops.act3 || state.loops.act4)
@@ -831,6 +869,7 @@ export function createSpatialAudioEngine(
     if (currentP >= 0.86 && state.loops.act3 && outAct3 <= 0.004 && state.loops.act4) {
       stopLoop(state, 'act3', 0.8);
     }
+    evictDistantMusicBuffers(state);
 
     if (state.loops.act1) {
       setSmoothParam(
@@ -1042,6 +1081,9 @@ export function createSpatialAudioEngine(
     }
     quietLoop('wind', true, 0.65, 0.45);
     quietLoop('stream', true, 0.65, 0.45);
+    if (frac >= 0.5) {
+      evictDistantMusicBuffers(state);
+    }
   }
 
   function getDiagnostics(): AudioDiagnostics {

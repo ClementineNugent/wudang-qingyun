@@ -191,4 +191,40 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     expect(telemetry.failedResponses).toEqual([]);
     await context.close();
   });
+
+  test('serves branded strict-CSP 404.html on unknown routes with zero CSP violations', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    const telemetry = attachTelemetry(page);
+
+    const res = await page.goto('/nonexistent-wudang-route', { waitUntil: 'networkidle' });
+    expect(res?.status()).toBe(404);
+    const cspHeader = res?.headers()['content-security-policy'] ?? '';
+    expect(cspHeader).toContain("style-src 'self'");
+    expect(cspHeader).not.toContain('unsafe-inline');
+    expect(res?.headers()['cache-control'] ?? '').toContain('no-store');
+    await expect(page.locator('h1')).toContainText('山雾遮石阶');
+    await expect(page.locator('a[href="/"]')).toBeVisible();
+
+    const styles404 = await page.evaluate(() => ({
+      htmlBg: getComputedStyle(document.documentElement).backgroundColor,
+      bodyBgImage: getComputedStyle(document.body).backgroundImage,
+    }));
+    expect(styles404.htmlBg).toBe('rgb(9, 12, 16)');
+    expect(styles404.bodyBgImage).toContain('radial-gradient');
+
+    expect(telemetry.cspViolations).toEqual([]);
+    expect(telemetry.pageErrors).toEqual([]);
+    const unexpectedFailedResponses = telemetry.failedResponses.filter(
+      (entry) => !entry.endsWith('/nonexistent-wudang-route'),
+    );
+    expect(unexpectedFailedResponses).toEqual([]);
+    const unexpectedConsoleErrors = telemetry.consoleErrors.filter(
+      (msg) => !msg.includes('status of 404'),
+    );
+    expect(unexpectedConsoleErrors).toEqual([]);
+    await context.close();
+  });
 });

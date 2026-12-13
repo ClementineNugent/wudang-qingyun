@@ -1,0 +1,133 @@
+@font-face {
+  font-family: "WudangSerif";
+  src: url("/fonts/wudang-serif-regular.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ink-deep: #090c10;
+  --paper: #f6f1e7;
+  --paper-muted: rgba(246, 241, 231, 0.72);
+  --cinnabar: #8c2d23;
+  --gold: #d4af6a;
+  --gold-line: rgba(212, 175, 106, 0.34);
+  --serif: "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--ink-deep);
+  color: var(--paper);
+  font-family: var(--serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 75% 60% at 50% 32%, #131c26 0%, var(--ink-deep) 74%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.lost-stage {
+  width: 100%;
+  max-width: 560px;
+}
+
+.lost-card {
+  border: 1px solid var(--gold-line);
+  background: rgba(12, 17, 24, 0.82);
+  padding: clamp(28px, 5vw, 48px);
+  text-align: center;
+}
+
+.lost-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  color: var(--paper-muted);
+  font-size: 13px;
+  letter-spacing: 0.24em;
+}
+
+.lost-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: var(--cinnabar);
+  color: var(--paper);
+  font-size: 13px;
+  letter-spacing: 0;
+  border-radius: 3px;
+}
+
+.lost-code {
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.26em;
+  color: var(--gold);
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lost-title {
+  font-size: clamp(22px, 3.6vw, 30px);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-wrap: balance;
+  margin-bottom: 16px;
+}
+
+.lost-desc {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--paper-muted);
+  text-wrap: pretty;
+  margin-bottom: 30px;
+}
+
+.lost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 26px;
+  border: 1px solid var(--gold-line);
+  color: var(--paper);
+  text-decoration: none;
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  touch-action: manipulation;
+  transition: border-color 0.25s ease, color 0.25s ease, background-color 0.25s ease;
+}
+
+.lost-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background-color: rgba(212, 175, 106, 0.08);
+}
+
+.lost-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}

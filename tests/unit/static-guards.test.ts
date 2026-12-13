@@ -104,6 +104,71 @@ describe('repository static zero-regression invariants', () => {
     }
   });
 
+  it('has zero GLSL pow(signed, ...) calls vulnerable to WebGL2/Metal NaN on negative bases', () => {
+    const violations: string[] = [];
+    // Known non-negative GLSL base wrappers or safe unit-interval expressions
+    const SAFE_BASE_RE =
+      /^(?:max\(|abs\(|clamp\(|smoothstep\(|0\.5\s*\+\s*0\.5\s*\*|1\.0\s*-\s*(?:ndv|smoothstep\(|clamp\()|v?noise\d?\(|noise3\(|fine\b|sparkN\b|fresnel\b|ridge\b|ovalBase\b|an\b|y\b)/;
+
+    for (const file of tsFiles) {
+      const rel = path.relative(ROOT, file);
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        const trimmed = line.trimStart();
+        if (
+          trimmed.startsWith('//') ||
+          trimmed.startsWith('*') ||
+          !line.includes('pow(') ||
+          line.includes('Math.pow(')
+        ) {
+          return;
+        }
+        // Scan every `pow(` call on this line with balanced-parenthesis argument extraction
+        let cursor = 0;
+        while (cursor < line.length) {
+          const hit = line.indexOf('pow(', cursor);
+          if (hit === -1) break;
+          const prevChar = hit > 0 ? (line[hit - 1] ?? '') : '';
+          if (/[a-zA-Z0-9_.]/.test(prevChar)) {
+            cursor = hit + 4;
+            continue;
+          }
+          let depth = 0;
+          let commaIdx = -1;
+          let endIdx = -1;
+          for (let i = hit + 4; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '(') depth += 1;
+            else if (ch === ')') {
+              if (depth === 0) {
+                endIdx = i;
+                break;
+              }
+              depth -= 1;
+            } else if (ch === ',' && depth === 0 && commaIdx === -1) {
+              commaIdx = i;
+            }
+          }
+          if (commaIdx !== -1 && endIdx !== -1) {
+            const baseExpr = line.slice(hit + 4, commaIdx).trim();
+            const expExpr = line.slice(commaIdx + 1, endIdx).trim();
+            const isGaussianSquare =
+              /exp\(\s*-\s*pow\(/.test(line.slice(Math.max(0, hit - 8), hit + 4)) &&
+              /^2(?:\.0+)?$/.test(expExpr);
+            const hasUnsafeSignedBase = !SAFE_BASE_RE.test(baseExpr);
+            if (isGaussianSquare || hasUnsafeSignedBase) {
+              violations.push(`${rel}:${idx + 1} pow(${baseExpr}, ${expExpr})`);
+            }
+            cursor = endIdx + 1;
+          } else {
+            cursor = hit + 4;
+          }
+        }
+      });
+    }
+    expect(violations).toEqual([]);
+  });
+
   it('enforces WebGL2 shader edge-case invariants across sanctuary', () => {
     const materialsPath = path.join(SRC_DIR, 'packages/sanctuary/lib/craft/materials.ts');
     const materialsTxt = fs.readFileSync(materialsPath, 'utf8');

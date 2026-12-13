@@ -17,7 +17,7 @@
 6. **终章雅集与 3D 文创展馆（`src/packages/epilogue`, `src/packages/shichen` · 懒加载独立分包）**：
    - 1.2s 蓄气朱砂落印仪式与 **111°E 武当真太阳时 × 明《大统历》百刻制**「武当云海时辰笺」（360° 盘玩、双面明信片与 9:16 锁屏壁纸导出）。
    - 三十四景实拍 3D 透视长卷与海拔梳尺、五卷行旅手札、五件 3D 武当文创概念展馆（独立懒挂载 WebGL2 暗棚转台）。
-7. **单一 `AudioContext` 五幕空间声景（`src/packages/audio`）**：3.2s 山谷/殿宇脉冲混响、十二平均律五声音阶量化、全站 0ms 静音切幕隔离（#22）。
+7. **单一 `AudioContext` 五幕空间声景（`src/packages/audio`）**：3.2s 山谷/殿宇脉冲混响、十二平均律五声音阶量化、全站 0ms 静音切幕隔离（#22），并按幕区间自动淘汰远距离长配乐 PCM 缓冲以控峰移动端内存。
 
 ---
 
@@ -40,6 +40,7 @@
 │       └── epilogue/                 # [Layer 3 懒加载] 蓄气落印、34 景透视画廊、5 卷手札、5 件 3D 文创展馆
 ├── public/
 │   ├── _headers                      # /assets/* 1 年 immutable 缓存 + 零 unsafe-inline 严格 CSP
+│   ├── 404.html / 404.css            # 严格 CSP 合规的品牌定制 404 引导页
 │   ├── data/                         # wudang-figurines.json, wudang-routes.json
 │   ├── fonts/                        # Noto Serif CJK SC (OFL 1.1) & AR PL UKai CN (Arphic)
 │   ├── models/                       # 13 枚场景/展馆 Meshopt GLB（含 twelve_beams_baked.glb、wudang_feishu_ground.glb）
@@ -47,7 +48,7 @@
 │   └── real_v7/ real_v3/ gallery_real/ soundtrack/ opening_candidates/
 ├── scripts/                          # bake_pbr_textures.mjs + 21 个离线 Python/Blender 资产烘焙与媒体处理脚本
 ├── tests/                            # 静态契约守卫、产物完整性与 Playwright 真浏览器端到端验收
-└── wrangler.jsonc                    # Cloudflare Workers Static Assets (./dist)
+└── wrangler.jsonc                    # Cloudflare Workers Static Assets (./dist, not_found_handling: 404-page；亦支持 Nginx 静态托管)
 ```
 
 ---

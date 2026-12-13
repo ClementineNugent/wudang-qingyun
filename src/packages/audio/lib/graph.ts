@@ -320,6 +320,7 @@ export function connectLoopChain({
 
 export function disconnectLoopEntry(entry: LoopEntry | null | undefined, stopSource = false): void {
   if (!entry) return;
+  entry.src.onended = null;
   if (stopSource) {
     try {
       entry.src.stop();
@@ -509,11 +510,16 @@ export function loadBuffer(
 
   const p: Promise<AudioBufferLike | null> = fetcher(url)
     .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && state.ctx ? state.ctx.decodeAudioData(arr) : null))
+    .then((arr) =>
+      arr && state.ctx && state.loadPromises[key] === p ? state.ctx.decodeAudioData(arr) : null,
+    )
     .then((buf) => {
+      if (state.loadPromises[key] !== p) {
+        return null;
+      }
       if (buf) {
         state.buffers[key] = buf;
-      } else if (state.loadPromises[key] === p) {
+      } else {
         delete state.loadPromises[key];
       }
       return buf ?? null;
