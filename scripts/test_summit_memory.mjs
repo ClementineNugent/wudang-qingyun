@@ -1,6 +1,7 @@
 // Run with: node scripts/test_summit_memory.mjs
 import assert from 'node:assert/strict';
 import { createSummitWalk, selectMemory, VIEW, HIT, CLEAR, SEAL } from '../web/js/opening/summit-walk.js';
+import { buildSummitRecallProfile } from '../web/js/opening/summit-ink.js';
 
 function fixture(p, reduced = false) {
   const s = { currentP: p, targetP: p };
@@ -110,4 +111,16 @@ assert.equal(pick({taizipo_wall:3,zixiao_plaque:13}).kind,'roof');
 assert.equal(pick({twelve_beams:6,zixiao_plaque:30},{beamsOpened:true,beamsExploded:false}).kind,'beams');
 assert.equal(pick({}, {}, ['taiji_cloud']).kind,'cloud');
 assert.equal(pick({taiji_master:10,twelve_beams:3},{masterSeen:true,beamsOpened:true}).kind,'sleeve');
-console.log('[PASS] landing, decaying wheel, reverse, suspension, stations, reduced motion and memory selection');
+{
+  const mBeams = selectMemory({ stops, dwellByWindow: { twelve_beams: 8, zixiao_plaque: 12 }, unlockedWonders: ['feishu_nanyan'] }, { beamsOpened: true });
+  const prof = buildSummitRecallProfile({ stops, dwellByWindow: { twelve_beams: 8, zixiao_plaque: 12 }, unlockedWonders: ['feishu_nanyan'] }, { beamsOpened: true }, mBeams);
+  assert.equal(prof.left.kind, 'beams');
+  assert.notEqual(prof.right.kind, prof.left.kind);
+  assert.ok(prof.epigraph.includes('十二梁') && prof.epigraph.includes('灵鼯'));
+  const mDefault = selectMemory({ stops, dwellByWindow: {}, unlockedWonders: [] }, {});
+  const profDef = buildSummitRecallProfile({ stops, dwellByWindow: {}, unlockedWonders: [] }, {}, mDefault);
+  assert.equal(profDef.left.kind, 'steps');
+  assert.ok(Array.isArray(profDef.left.uvCrop) && profDef.left.uvCrop.length === 4);
+  assert.equal(profDef.right.kind, 'cloudsea');
+}
+console.log('[PASS] landing, decaying wheel, reverse, suspension, stations, reduced motion, memory selection & dual-wing recall profile');

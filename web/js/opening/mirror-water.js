@@ -242,38 +242,62 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
         if (uMemory.x >= 0.0) {
           vec2 local = p - uLanding;
           float phase = uMemory.x;
-          vec2 uv = vec2(local.x / uMemory.y, -local.y * 0.103);
-          float r = length(uv);
-          float radius = 0.018 + phase * 0.73;
-          float edge = r - radius;
-          float ring = 1.0 - smoothstep(0.002, 0.012, abs(edge));
-          ring += 0.38 * (1.0 - smoothstep(0.0, 0.018, abs(edge + 0.026)));
-          waterCol += vec3(1.28, 0.79, 0.27) * (ring + exp(-r * 25.0)) * (1.0 - smoothstep(0.0, 0.95, phase));
-          if (uMemory.z >= 0.0 && r < 0.75 && phase > 0.0) {
-            float alpha = smoothstep(0.0, 0.64, phase) * (1.0 - smoothstep(1.0, 2.0, phase));
-            alpha *= 1.0 - smoothstep(radius - 0.12, radius + 0.025, r);
-            vec2 st = uv + 0.5;
-            if (uMemory.w >= 0.0) {
-              st += distort * mix(1.3, 0.26, smoothstep(-0.45, 0.3, uv.y));
-              st.x += sin(local.y * 13.0 + t * 1.3) * 0.006 * (1.0 - st.y);
-            }
-            float slide = 0.086 * (1.0 - smoothstep(0.15, 1.07, phase));
-            vec4 ink = texture2D(uInk, vec2(st.x + slide * uMemory.z, 0.5 + clamp(st.y, 0.01, 0.99) * 0.5));
-            if (uMemory.z > 0.5) {
-              vec4 rightHalf = texture2D(uInk, vec2(st.x - slide, clamp(st.y, 0.02, 0.82) * 0.5));
-              ink = mix(ink, rightHalf, rightHalf.a);
-            }
-            if (uMemory.w > 0.5) {
-              vec2 wing = st - vec2(0.15 + 0.38 * phase, 0.66 + 0.08 * sin(phase * 3.14));
-              if (abs(wing.y) < 0.064) {
-                vec4 animal = texture2D(uInk, vec2(wing.x + 0.5, 0.467 + wing.y * 0.5));
-                ink = mix(ink, animal, animal.a);
-              }
-            }
-            // Broken ribbons of reflection show through the near edge.
-            float strand = uMemory.w < 0.0 ? 0.0 : smoothstep(0.6, 1.0, nMix.x + 0.45 * sin(local.y * 38.0 + nMix.y * 6.0));
-            float veil = 1.0 - (0.25 + 0.45 * (1.0 - st.y)) * strand;
-            waterCol = mix(waterCol, ink.rgb, 0.64 * alpha * ink.a * veil);
+          float sweepR = uMemory.y;
+          float abyssEnv = uMemory.z;
+          float mot = uMemory.w;
+          float dist = length(local);
+          float poolR = length(p - vec2(0.0, -206.2));
+          float poolMask = 1.0 - smoothstep(18.5, 22.0, poolR);
+          float insideWave = 1.0 - smoothstep(sweepR - 1.6, sweepR + 0.6, dist);
+
+          // Expanding frost-cyan & subtle antique-gold double shockwave sweeping all 44m to the stone rim
+          float edgeD = dist - sweepR;
+          float mainRing = exp(-pow(edgeD / 0.55, 2.0));
+          float echoRing = exp(-pow((edgeD + 1.9) / 0.75, 2.0)) * 0.42;
+          float centerFlash = exp(-dist * dist * 0.32) * (1.0 - smoothstep(0.0, 0.72, phase));
+          float waveFade = (1.0 - smoothstep(0.55, 1.85, phase)) * poolMask;
+          vec3 frostCol = vec3(0.76, 0.94, 1.0);
+          vec3 paleGold = vec3(0.95, 0.85, 0.60);
+          waterCol += mix(frostCol, paleGold, 0.34 + 0.35 * centerFlash) * (mainRing * 0.85 + echoRing + centerFlash * 1.15) * waveFade;
+
+          // Full-44m View-Ray Parallax Underwater Star-Abyss (depth 1.6m & 4.0m beneath real reflection!)
+          if (abyssEnv > 0.005 && insideWave > 0.005) {
+            float abyssMask = insideWave * abyssEnv * poolMask;
+            float rt = t * mot;
+            vec2 viewPar = -V.xz / max(V.y, 0.28);
+
+            // Layer 1 (depth 1.8m): Full-pool rotating celestial astrolabe & Song mountain ridges from uInk
+            vec2 p1 = (p - vec2(0.0, -206.2)) + viewPar * 1.85 + distort * 1.6;
+            float ang = rt * 0.028;
+            float ca = cos(ang), sa = sin(ang);
+            vec2 rotP1 = vec2(ca * p1.x - sa * p1.y, sa * p1.x + ca * p1.y);
+            vec2 astUv = rotP1 / 42.0 + 0.5;
+            vec4 astTex = (astUv.x > 0.01 && astUv.x < 0.99 && astUv.y > 0.01 && astUv.y < 0.99)
+              ? texture2D(uInk, astUv) : vec4(0.0);
+
+            // Layer 2 (depth 4.2m): Razor-crisp Makoto Shinkai pinprick starlight across all 44m
+            vec2 starCell = (p + viewPar * 4.2 + distort * 0.7) * 0.66;
+            vec2 sid = floor(starCell);
+            vec2 sf = fract(starCell) - 0.5;
+            float sh = fract(sin(dot(sid, vec2(127.1, 311.7))) * 43758.5453);
+            vec2 sOff = vec2(fract(sh * 17.3) - 0.5, fract(sh * 31.7) - 0.5) * 0.62;
+            vec2 sDelta = sf - sOff;
+            float sd = length(sDelta);
+            float starOn = step(0.74, sh);
+            float twinkle = 0.55 + 0.45 * sin(rt * (2.6 + sh * 3.4) + sh * 42.0);
+            float nearCalm = smoothstep(3.0, 8.5, camDist);
+            float glintCross = exp(-abs(sDelta.x) * 42.0) * exp(-abs(sDelta.y) * 14.0) + exp(-abs(sDelta.y) * 42.0) * exp(-abs(sDelta.x) * 14.0);
+            float starPt = (exp(-sd * sd * 560.0) + glintCross * 0.28) * starOn * twinkle * (0.35 + 0.65 * nearCalm);
+
+            // Surface frost-cyan caustic web brightening near the expanding wave crest
+            float caustic = smoothstep(0.22, 0.56, length(n1 - n2)) * (0.28 + 0.72 * mainRing);
+
+            // Deep celadon-indigo star-abyss fusion preserving live Golden Hall & Dual Water-Veil reflections
+            vec3 abyssBase = mix(vec3(0.06, 0.16, 0.24), vec3(0.14, 0.30, 0.40), smoothstep(0.0, 18.0, dist));
+            waterCol = mix(waterCol, abyssBase + waterCol * 0.58, abyssMask * 0.42);
+            waterCol += mix(frostCol, paleGold, astTex.r * 0.45) * astTex.a * abyssMask * 0.74;
+            waterCol += mix(frostCol, paleGold, step(0.88, sh)) * starPt * abyssMask * 1.25;
+            waterCol += frostCol * caustic * abyssMask * 0.28;
           }
         }
         ` : ''}
@@ -302,8 +326,8 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   // Assign shared waterNormalTex AFTER UniformsUtils.clone inside Reflector (prevents cloning unloaded Texture!)
   refl.material.uniforms.uNormalMap.value = waterNormalTex;
   if (circleRadius) Object.assign(refl.material.uniforms, {
-    uInk: { value: null }, uMemory: { value: new THREE.Vector4(-1, 1, 0, 0) },
-    uLanding: { value: new THREE.Vector2(0.56, -222.5) }
+    uInk: { value: null }, uMemory: { value: new THREE.Vector4(-1, 0, 0, 1) },
+    uLanding: { value: new THREE.Vector2(0.20, -221.8) }
   });
   if (enableAncientMap && refl.material.uniforms.uAncientMap) {
     refl.material.uniforms.uAncientMap.value = blankAncientTex;
