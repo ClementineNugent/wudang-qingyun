@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SanctuaryMaterials } from '../craft/materials';
+import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
 import { buildMingCourtyardLantern } from './zixiao-craft';
 
 export interface BuildZixiaoMountainGateFacadeOptions {
@@ -198,17 +199,30 @@ export function buildZixiaoMountainGateFacade({
     const brace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), darkBronzeMat);
     brace.position.set(bx, by + 0.26, ARCH_FRONT_Z + 0.12);
     brace.rotation.x = 0.58;
+    const lanHeadFallback = new THREE.Group();
+    lanHeadFallback.position.set(bx, by, bz);
     const lanCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 0.12, 6), darkBronzeMat);
-    lanCap.position.set(bx, by + 0.34, bz);
+    lanCap.position.y = 0.34;
     const lanRim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.04, 6), bronzeMat);
-    lanRim.position.set(bx, by + 0.26, bz);
+    lanRim.position.y = 0.26;
     const lanCore = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.5, 6), amberLanternMat);
-    lanCore.position.set(bx, by, bz);
     const lanBot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.13, 0.09, 6), darkBronzeMat);
-    lanBot.position.set(bx, by - 0.28, bz);
+    lanBot.position.y = -0.28;
     const lanTas = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.048, 0.3, 6), redWallMat);
-    lanTas.position.set(bx, by - 0.46, bz);
-    grp.add(arm, brace, lanCap, lanRim, lanCore, lanBot, lanTas);
+    lanTas.position.y = -0.46;
+    lanHeadFallback.add(lanCap, lanRim, lanCore, lanBot, lanTas);
+    grp.add(arm, brace, lanHeadFallback);
+
+    onMingArchKitReady((kit) => {
+      lanHeadFallback.visible = false;
+      const sculptedHead = new THREE.Group();
+      sculptedHead.position.set(bx, by + 0.02, bz);
+      sculptedHead.scale.setScalar(1.38);
+      const frameMesh = new THREE.Mesh(kit.palaceLanternFrame, darkBronzeMat);
+      const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberLanternMat);
+      sculptedHead.add(frameMesh, coreMesh);
+      grp.add(sculptedHead);
+    });
   }
 
   const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.24, 0.96), timberMat);
@@ -216,11 +230,36 @@ export function buildZixiaoMountainGateFacade({
   const eaveGold = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.036, 1.0), bronzeMat);
   eaveGold.position.set(0, TERRACE2_Y + 5.98, ARCH_MID_Z);
   grp.add(eaveBeam, eaveGold);
-  for (let i = -5; i <= 5; i++) {
-    const brk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.3), darkBronzeMat);
-    brk.position.set(i * 1.18, TERRACE2_Y + 6.02, ARCH_FRONT_Z + 0.12);
-    grp.add(brk);
-  }
+
+  const gateDougongXs: number[] = [];
+  for (let i = -5; i <= 5; i++) gateDougongXs.push(i * 1.18);
+  const instGateDougong = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.28, 0.22, 0.3),
+    darkBronzeMat,
+    gateDougongXs.length,
+  );
+  const gateDummy = new THREE.Object3D();
+  gateDougongXs.forEach((gx, idx) => {
+    gateDummy.position.set(gx, TERRACE2_Y + 6.02, ARCH_FRONT_Z + 0.12);
+    gateDummy.rotation.set(0, 0, 0);
+    gateDummy.scale.set(1, 1, 1);
+    gateDummy.updateMatrix();
+    instGateDougong.setMatrixAt(idx, gateDummy.matrix);
+  });
+  instGateDougong.instanceMatrix.needsUpdate = true;
+  grp.add(instGateDougong);
+
+  onMingArchKitReady((kit) => {
+    swapGeometrySafe(instGateDougong, kit.dougong);
+    gateDougongXs.forEach((gx, idx) => {
+      gateDummy.position.set(gx, TERRACE2_Y + 6.02, ARCH_FRONT_Z + 0.16);
+      gateDummy.rotation.set(0, 0, 0);
+      gateDummy.scale.set(0.96, 1.08, 1.08);
+      gateDummy.updateMatrix();
+      instGateDougong.setMatrixAt(idx, gateDummy.matrix);
+    });
+    instGateDougong.instanceMatrix.needsUpdate = true;
+  });
 
   const plaqueTex = makeGatePlaqueTex();
   const plaqueMat = new THREE.MeshStandardMaterial({
@@ -284,6 +323,7 @@ export function buildZixiaoMountainGateFacade({
     balGold.position.set(balMidX, balY + 0.655, RETAIN_FRONT_Z - 0.16);
     grp.add(balPanel, balTop, balGold);
 
+    const balFinialCoords: Array<readonly [number, number, number]> = [];
     for (let k = 0; k <= 3; k++) {
       const px = sd * (7.15 + k * 2.75);
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.22), basaltMat);
@@ -291,7 +331,34 @@ export function buildZixiaoMountainGateFacade({
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.048, 0.26), bronzeMat);
       cap.position.set(px, balY + 0.8, RETAIN_FRONT_Z - 0.16);
       grp.add(post, cap);
+      balFinialCoords.push([px, balY + 0.824, RETAIN_FRONT_Z - 0.16]);
     }
+    const instBalFinial = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.06, 8, 6),
+      bronzeMat,
+      balFinialCoords.length,
+    );
+    balFinialCoords.forEach(([fx, fy, fz], idx) => {
+      gateDummy.position.set(fx, fy + 0.05, fz);
+      gateDummy.rotation.set(0, 0, 0);
+      gateDummy.scale.set(1, 1, 1);
+      gateDummy.updateMatrix();
+      instBalFinial.setMatrixAt(idx, gateDummy.matrix);
+    });
+    instBalFinial.instanceMatrix.needsUpdate = true;
+    grp.add(instBalFinial);
+
+    onMingArchKitReady((kit) => {
+      swapGeometrySafe(instBalFinial, kit.lotusFinial);
+      balFinialCoords.forEach(([fx, fy, fz], idx) => {
+        gateDummy.position.set(fx, fy, fz);
+        gateDummy.rotation.set(0, 0, 0);
+        gateDummy.scale.set(0.86, 0.86, 0.86);
+        gateDummy.updateMatrix();
+        instBalFinial.setMatrixAt(idx, gateDummy.matrix);
+      });
+      instBalFinial.instanceMatrix.needsUpdate = true;
+    });
 
     const cornerLan = buildMingCourtyardLantern({
       darkBronzeMat,

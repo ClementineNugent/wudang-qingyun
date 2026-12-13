@@ -23,6 +23,9 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 - `blender_build_zixiao_censer.py`: Builds `public/models/zixiao_censer.glb`.
 - `blender_build_zixiao_cliff_island.py`: Builds `public/models/zixiao_cliff_island.glb` & quartzite PBR maps.
 - `blender_build_zixiao_hall.py`: Builds `public/models/zixiao_main_hall.glb`.
+- `blender_build_ming_arch_kit.py`: Builds `public/models/ming_arch_kit.glb` (shared instancing-ready Ming dougong, coiled-tail chiwen, lotus finial, hexagonal palace lantern & chamfered cloud-bridge stone step).
+- `blender_build_xuanyue_paifang.py`: Builds `public/models/xuanyue_paifang.glb` (Ming Jiajing 1552 Four-Pillar Five-Roof 「治世玄岳」 stone paifang).
+- `blender_build_act1_valley_cliffs.py`: Builds `public/models/act1_valley_cliffs.glb` (3-chain sculpted 3D Wudang quartzite valley cliffs & cliff pines).
 
 ## Offline Media & Audio Remastering (Python — Retained As-Is)
 - `remaster_audio.py`: EBU-R128 mastering & pitch-unification for `public/soundtrack/*.mp3` + physical-modeling DSP SFX generation for `public/opening_candidates/audio_lite/*.mp3`.

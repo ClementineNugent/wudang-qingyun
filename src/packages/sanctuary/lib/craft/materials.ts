@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WINDOWS } from '../../../topography';
+import { onMingArchKitReady, swapGeometrySafe } from './ming-arch-kit';
 
 export type SanctuaryTexLoader = (
   url: string,
@@ -1100,12 +1101,22 @@ export function createOpeningMaterials({
     ridgeGold.position.y = rise + 0.15;
     grp.add(ridgeMain, ridgeGold);
 
+    const chiwenPairs: Array<{ mesh: THREE.Mesh; sd: -1 | 1 }> = [];
     for (const sd of [-1, 1] as const) {
       const chiwen = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.16), bronzeMat);
       chiwen.position.set(sd * (width * 0.5 + 0.02), rise + 0.24, 0);
       chiwen.rotation.z = sd * -0.26;
       grp.add(chiwen);
+      chiwenPairs.push({ mesh: chiwen, sd });
     }
+    onMingArchKitReady((kit) => {
+      for (const { mesh, sd } of chiwenPairs) {
+        swapGeometrySafe(mesh, kit.chiwen);
+        mesh.position.set(sd * (width * 0.5 - 0.04), rise + 0.14, 0);
+        mesh.rotation.set(0, sd === 1 ? 0 : Math.PI, 0);
+        mesh.scale.set(1.12, 1.12, 1.12);
+      }
+    });
 
     parent.add(grp);
     return grp;

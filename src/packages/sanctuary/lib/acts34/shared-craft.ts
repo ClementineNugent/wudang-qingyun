@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onMingArchKitReady } from '../craft/ming-arch-kit';
 
 /**
  * acts34/shared-craft.ts — Shared Song-Ink Materials, Karst Cliff Shaders,
@@ -870,10 +871,20 @@ export function createActs34SharedCraft({
         },
       );
     }
-    addBox(grp, 0.28 * scale, 0.04 * scale, 0.28 * scale, darkBronzeMat, 0, ly + 0.16 * scale, 0);
-    addBox(grp, 0.18 * scale, 0.26 * scale, 0.18 * scale, amberLanternMat, 0, ly, 0);
+    const headFallback = new THREE.Group();
     addBox(
-      grp,
+      headFallback,
+      0.28 * scale,
+      0.04 * scale,
+      0.28 * scale,
+      darkBronzeMat,
+      0,
+      ly + 0.16 * scale,
+      0,
+    );
+    addBox(headFallback, 0.18 * scale, 0.26 * scale, 0.18 * scale, amberLanternMat, 0, ly, 0);
+    addBox(
+      headFallback,
       0.24 * scale,
       0.04 * scale,
       0.24 * scale,
@@ -882,6 +893,18 @@ export function createActs34SharedCraft({
       ly - 0.15 * scale,
       0,
     );
+    grp.add(headFallback);
+
+    onMingArchKitReady((kit) => {
+      headFallback.visible = false;
+      const sculpted = new THREE.Group();
+      sculpted.position.y = ly + (onPost ? 0.04 * scale : 0);
+      sculpted.scale.setScalar(scale * 1.05);
+      const frameMesh = new THREE.Mesh(kit.palaceLanternFrame, darkBronzeMat);
+      const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberLanternMat);
+      sculpted.add(frameMesh, coreMesh);
+      grp.add(sculpted);
+    });
     parent.add(grp);
     return grp;
   }

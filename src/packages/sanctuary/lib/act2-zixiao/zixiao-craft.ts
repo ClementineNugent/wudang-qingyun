@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LandmarkInfo } from '../../../topography';
 import type { SanctuaryMaterials } from '../craft/materials';
+import { onMingArchKitReady } from '../craft/ming-arch-kit';
 
 /**
  * Museum-Grade Procedural PBR Maps & Sculptural Ming Craftsmanship for Act 2 (紫霄崇台):
@@ -908,6 +909,7 @@ export function buildMingCourtyardLantern({
   const stem = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.78, 0.11), darkBronzeMat);
   stem.position.y = 0.52;
   stem.castShadow = true;
+  const headFallback = new THREE.Group();
   const tray = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.036, 0.26), bronzeMat);
   tray.position.y = 0.92;
   const core = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.18), amberMat);
@@ -916,7 +918,7 @@ export function buildMingCourtyardLantern({
     for (const sz of [-1, 1] as const) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.3, 0.022), darkBronzeMat);
       m.position.set(sx * 0.095, 1.075, sz * 0.095);
-      grp.add(m);
+      headFallback.add(m);
     }
   }
   const capLower = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.32), darkBronzeMat);
@@ -925,7 +927,19 @@ export function buildMingCourtyardLantern({
   capUpper.position.y = 1.268;
   const capFinial = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.024, 0.08), bronzeMat);
   capFinial.position.y = 1.295;
-  grp.add(plinth, stem, tray, core, capLower, capUpper, capFinial);
+  headFallback.add(tray, core, capLower, capUpper, capFinial);
+  grp.add(plinth, stem, headFallback);
+
+  onMingArchKitReady((kit) => {
+    headFallback.visible = false;
+    const sculpted = new THREE.Group();
+    sculpted.position.y = 1.1;
+    sculpted.scale.setScalar(1.06);
+    const frameMesh = new THREE.Mesh(kit.palaceLanternFrame, darkBronzeMat);
+    const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberMat);
+    sculpted.add(frameMesh, coreMesh);
+    grp.add(sculpted);
+  });
   return grp;
 }
 

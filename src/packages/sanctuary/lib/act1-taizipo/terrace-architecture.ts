@@ -11,6 +11,12 @@ import {
   type CorridorWindow,
 } from '../../../topography';
 import type { SanctuaryMaterials } from '../craft/materials';
+import {
+  XUANYUE_PAIFANG_URL,
+  loadSanctuaryGlb,
+  onMingArchKitReady,
+  swapGeometrySafe,
+} from '../craft/ming-arch-kit';
 
 export interface FloatingStepEntry {
   readonly grp: THREE.Group;
@@ -364,7 +370,14 @@ export function buildTerrace12Architecture({
     const ridgePos: number[] = [];
     const ridgeIdx: number[] = [];
     const timberPos: number[] = [];
+    const timberUvs: number[] = [];
     const timberIdx: number[] = [];
+    const timberUvScale = 0.65;
+    const timberSideLen = Math.hypot(0.04, 0.18);
+    const timberV0 = 0.0;
+    const timberV1 = timberSideLen * timberUvScale;
+    const timberV2 = (timberSideLen + 0.88) * timberUvScale;
+    const timberV3 = (timberSideLen * 2 + 0.88) * timberUvScale;
     let accArc = 0;
     let prevX = redWallCenterX(4.2);
     let prevZ = 4.2;
@@ -403,19 +416,53 @@ export function buildTerrace12Architecture({
         z - nz * 0.055,
       );
       const ty = WALL_H - 0.12;
+      const uTimber = accArc * timberUvScale;
+      const tInBotX = cx - nx * 0.44;
+      const tInBotZ = z - nz * 0.44;
+      const tOutBotX = cx + nx * 0.44;
+      const tOutBotZ = z + nz * 0.44;
+      const tOutTopX = cx + nx * 0.48;
+      const tOutTopZ = z + nz * 0.48;
+      const tInTopX = cx - nx * 0.48;
+      const tInTopZ = z - nz * 0.48;
+      const tBotY = ty - 0.12;
+      const tTopY = ty + 0.06;
+
+      // Split inner fascia, soffit bottom, and outer fascia into 3 vertex pairs so each face
+      // keeps crisp carpentry normals and distortion-free world-metric wood-grain UVs.
       timberPos.push(
-        cx - nx * 0.44,
-        ty - 0.12,
-        z - nz * 0.44,
-        cx + nx * 0.44,
-        ty - 0.12,
-        z + nz * 0.44,
-        cx + nx * 0.48,
-        ty + 0.06,
-        z + nz * 0.48,
-        cx - nx * 0.48,
-        ty + 0.06,
-        z - nz * 0.48,
+        tInBotX,
+        tBotY,
+        tInBotZ,
+        tInTopX,
+        tTopY,
+        tInTopZ,
+        tInBotX,
+        tBotY,
+        tInBotZ,
+        tOutBotX,
+        tBotY,
+        tOutBotZ,
+        tOutBotX,
+        tBotY,
+        tOutBotZ,
+        tOutTopX,
+        tTopY,
+        tOutTopZ,
+      );
+      timberUvs.push(
+        uTimber,
+        timberV0,
+        uTimber,
+        timberV1,
+        uTimber,
+        timberV1,
+        uTimber,
+        timberV2,
+        uTimber,
+        timberV2,
+        uTimber,
+        timberV3,
       );
     }
 
@@ -449,25 +496,27 @@ export function buildTerrace12Architecture({
         r1 + 1,
         r1 + 2,
       );
+      const t0 = i * 6;
+      const t1 = (i + 1) * 6;
       timberIdx.push(
-        r0 + 0,
-        r0 + 3,
-        r1 + 3,
-        r0 + 0,
-        r1 + 3,
-        r1 + 0,
-        r0 + 0,
-        r1 + 0,
-        r1 + 1,
-        r0 + 0,
-        r1 + 1,
-        r0 + 1,
-        r0 + 2,
-        r0 + 1,
-        r1 + 1,
-        r0 + 2,
-        r1 + 1,
-        r1 + 2,
+        t0 + 0,
+        t0 + 1,
+        t1 + 1,
+        t0 + 0,
+        t1 + 1,
+        t1 + 0,
+        t0 + 2,
+        t1 + 2,
+        t1 + 3,
+        t0 + 2,
+        t1 + 3,
+        t0 + 3,
+        t0 + 5,
+        t0 + 4,
+        t1 + 4,
+        t0 + 5,
+        t1 + 4,
+        t1 + 5,
       );
     }
 
@@ -515,6 +564,7 @@ export function buildTerrace12Architecture({
 
     const tGeo = new THREE.BufferGeometry();
     tGeo.setAttribute('position', new THREE.Float32BufferAttribute(timberPos, 3));
+    tGeo.setAttribute('uv', new THREE.Float32BufferAttribute(timberUvs, 2));
     tGeo.setIndex(timberIdx);
     tGeo.computeVertexNormals();
     const tMesh = new THREE.Mesh(tGeo, timberMat);
@@ -624,6 +674,48 @@ export function buildTerrace12Architecture({
   instLotusBud.instanceMatrix.needsUpdate = true;
   scene.add(instMidPost, instLotusBud);
 
+  // Upgrade Act 1 colonnade dougong brackets & balustrade finials in-place via shared InstancedMesh GLB geometries
+  onMingArchKitReady((kit) => {
+    swapGeometrySafe(instBracketCap, kit.dougong);
+    colZList.forEach((z, idx) => {
+      colDummy.position.set(-5.96, 4.3, z);
+      colDummy.rotation.set(0, Math.PI / 2, 0);
+      colDummy.scale.set(1.06, 1.06, 1.06);
+      colDummy.updateMatrix();
+      instBracketCap.setMatrixAt(idx, colDummy.matrix);
+    });
+    instBracketCap.instanceMatrix.needsUpdate = true;
+
+    swapGeometrySafe(instLotusBud, kit.lotusFinial);
+    midPostZList.forEach((mz, idx) => {
+      colDummy.position.set(-6.05, 1.05, mz);
+      colDummy.rotation.set(0, 0, 0);
+      colDummy.scale.set(1.08, 1.08, 1.08);
+      colDummy.updateMatrix();
+      instLotusBud.setMatrixAt(idx, colDummy.matrix);
+    });
+    instLotusBud.instanceMatrix.needsUpdate = true;
+  });
+
+  // Ming Jiajing (1552) Four-Pillar Five-Roof 「治世玄岳」 Stone Paifang at Act 0 entry (z = -5.8)
+  loadSanctuaryGlb(XUANYUE_PAIFANG_URL, (paifangModel) => {
+    paifangModel.name = 'XuanyueStonePaifang3D';
+    paifangModel.position.set(0.0, TERRACE1_Y, -5.8);
+    paifangModel.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial) {
+          m.fog = true;
+          m.envMapIntensity = obj.name === 'xuanyue_gilt_accents' ? 1.25 : 0.72;
+        }
+      }
+    });
+    scene.add(paifangModel);
+  });
+
   const colBeam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 51.0), timberMat);
   colBeam.position.set(-6.05, 4.435, -23.0);
   colBeam.castShadow = true;
@@ -657,6 +749,13 @@ export function buildTerrace12Architecture({
   const stepRise = (TERRACE2_Y - TERRACE1_Y) / CLOUD_STEP_COUNT;
   const floatingSteps: FloatingStepEntry[] = [];
 
+  const bridgeStepRefs: Array<{
+    slab: THREE.Mesh;
+    under: THREE.Mesh;
+    slabW: number;
+    slabD: number;
+  }> = [];
+
   for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
     const u = (i + 0.5) / CLOUD_STEP_COUNT;
     const yBase = TERRACE1_Y + (i + 1) * stepRise;
@@ -685,7 +784,19 @@ export function buildTerrace12Architecture({
 
     scene.add(stepGrp);
     floatingSteps.push({ grp: stepGrp, baseY: yBase, phase: i * 0.45 });
+    bridgeStepRefs.push({ slab, under, slabW, slabD });
   }
+
+  onMingArchKitReady((kit) => {
+    for (const ref of bridgeStepRefs) {
+      swapGeometrySafe(ref.slab, kit.cloudBridgeStep);
+      ref.slab.position.y = 0.0;
+      ref.slab.scale.set(ref.slabW, 1.0, ref.slabD);
+      ref.slab.castShadow = true;
+      ref.slab.receiveShadow = true;
+      ref.under.visible = false;
+    }
+  });
 
   const bridgeRailCollarGeo = new THREE.TorusGeometry(0.152, 0.022, 8, 16);
   const bridgeCapSeatGeo = new THREE.CylinderGeometry(0.145, 0.155, 0.05, 14);

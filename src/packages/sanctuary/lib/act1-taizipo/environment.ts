@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STAIR_Z1, TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from '../../../topography';
 import type { SanctuaryTexLoader } from '../craft/materials';
+import { ACT1_VALLEY_CLIFFS_URL, loadSanctuaryGlb } from '../craft/ming-arch-kit';
 import type { ArchPortalUniforms, TypedShaderMat } from './terrace-architecture';
 
 export interface CurtainSpec {
@@ -732,6 +733,8 @@ export function buildMountainEnvironment({
 
   let xianshanPanoramaMat: MountainAtmosphereShaderMat | null = null;
   const distantPeakPhotos: DistantPeakPhotoEntry[] = [];
+  const distantPeakPhotoMeshes: THREE.Mesh[] = [];
+  let has3DValleyCliffs = false;
   const deferredEnvTexLoader = new THREE.TextureLoader();
   const blankPeakTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
   blankPeakTex.needsUpdate = true;
@@ -847,6 +850,7 @@ export function buildMountainEnvironment({
       pMesh.rotation.y = rotY;
       pMesh.renderOrder = -2;
       scene.add(pMesh);
+      distantPeakPhotoMeshes.push(pMesh);
       mountainMats.push(pMat);
       distantPeakPhotos.push({
         mat: pMat,
@@ -859,7 +863,32 @@ export function buildMountainEnvironment({
     }
   }
 
+  // Replace flat 2D PlaneGeometry valley cliffs & photo billboards with true 3D sculpted Wudang karst massifs
+  loadSanctuaryGlb(ACT1_VALLEY_CLIFFS_URL, (cliffModel) => {
+    cliffModel.name = 'Act1ValleyKarstCliffs3D';
+    cliffModel.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      obj.castShadow = false;
+      obj.receiveShadow = true;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial) {
+          m.fog = true;
+          m.envMapIntensity = 0.42;
+        }
+      }
+    });
+    scene.add(cliffModel);
+    has3DValleyCliffs = true;
+    nearCliffL.visible = false;
+    midCliffL.visible = false;
+    for (const pm of distantPeakPhotoMeshes) {
+      pm.visible = false;
+    }
+  });
+
   function ensureDistantPeakPhotos(maxTier = 1): void {
+    if (has3DValleyCliffs) return;
     for (const dp of distantPeakPhotos) {
       if (dp.loaded || dp.actTier > maxTier) continue;
       dp.loaded = true;
