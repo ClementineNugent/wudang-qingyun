@@ -629,6 +629,7 @@ export function createSongInkCloudMaterial({
         vUv = uv;
         vUv1 = uv1;
         vec3 p = position;
+        vec3 nrm = normal;
 
         if (uIsSash > 0.5) {
           // Monotonic-phase silken mountain breeze along waist sashes (never snaps backward on pulse decay!)
@@ -637,18 +638,39 @@ export function createSongInkCloudMaterial({
           p.y += sin(w) * (0.095 + uPulse * 0.035) * flex;
           p.z += cos(w * 0.78 + 0.7) * (0.075 + uPulse * 0.025) * flex;
         } else if (uIsCliff < 0.5) {
-          // Subtle living Daoist breath + gentle sleeve breeze sway
+          // Authentic Wudang Taiji Yunshou motion ("腰为车轴 · 沉坠起落 · 宽袖随风"):
+          // Grounded feet stay locked while waist twists smoothly, arms/sleeves float in counter-phase silk arcs.
           float h = clamp(p.y / 3.7, 0.0, 1.0);
-          float sleeveFlex = smoothstep(0.35, 1.15, abs(p.x)) * smoothstep(0.45, 0.85, h);
-          p.x += sin(uTime * 1.25 + p.y * 1.4) * (0.018 * h + 0.055 * sleeveFlex);
-          p.z += cos(uTime * 0.95 + p.x * 1.6) * (0.014 * h + 0.042 * sleeveFlex);
-          p.y += sin(uTime * 0.85) * 0.018 * smoothstep(0.2, 0.9, h);
+          float footLock = smoothstep(0.14, 0.44, h);
+          float torsoWeight = smoothstep(0.28, 0.78, h);
+          float armReach = smoothstep(0.26, 1.08, length(p.xz)) * smoothstep(0.42, 0.84, h);
+          float yunPhase = uTime * 0.68;
+
+          // Smooth waist axial rotation (腰为车轴) driving upper torso & sleeves together
+          float yaw = sin(yunPhase) * (0.105 + uPulse * 0.085) * torsoWeight;
+          float cY = cos(yaw);
+          float sY = sin(yaw);
+          p.xz = vec2(cY * p.x - sY * p.z, sY * p.x + cY * p.z);
+          nrm.xz = vec2(cY * nrm.x - sY * nrm.z, sY * nrm.x + cY * nrm.z);
+
+          // Gentle bow-stance weight shift + vertical Taiji breathing sink/rise (虚实转换)
+          float shiftX = sin(yunPhase * 0.5) * 0.052 * footLock;
+          float breathY = (cos(yunPhase) - 0.5) * 0.036 * footLock;
+          p.x += shiftX;
+          p.y += breathY;
+
+          // Counter-balanced silk sleeve wave trailing gracefully behind waist turn
+          float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
+          float sleeveWave = sin(yunPhase - 0.65 + sideSign * 1.15);
+          p.y += sleeveWave * (0.068 + uPulse * 0.045) * armReach;
+          p.z += cos(yunPhase * 1.15 + p.x * 1.35) * (0.055 + uPulse * 0.032) * armReach;
+          p.x += sin(uTime * 1.45 + p.y * 1.55) * 0.038 * armReach;
         }
 
         vLocalPos = p;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorldPos = wp.xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vWorldNormal = normalize(mat3(modelMatrix) * nrm);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,

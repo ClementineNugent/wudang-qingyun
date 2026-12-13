@@ -20,6 +20,16 @@ export {
 export { PROLOGUE_AUDIO_CUES } from './lib/prologue-audio';
 export { bindFullscreen } from './lib/theater-hud';
 export { createCinema3DCutRenderer, sampleCinema3DCutCurve } from './lib/cinema-3d-cut';
+export {
+  createGinkgoPrologue3DRenderer,
+  type GinkgoPrologue3DOptions,
+  type GinkgoPrologue3DRenderer,
+} from './lib/ginkgo-prologue-3d';
+export {
+  createGinkgoTaijiMasterRig,
+  type GinkgoTaijiMasterRig,
+  type TaijiMasterUpdateArgs,
+} from './lib/ginkgo-taiji-master';
 export { createPrologueDirector } from './lib/prologue-director';
 
 export type {
@@ -42,6 +52,7 @@ export type {
   PrologueEdit,
   PrologueLayerRef,
   PrologueLayers,
+  PrologueLive3DMode,
   PrologueManifestRaw,
   PrologueMode,
   ProloguePlayOptions,

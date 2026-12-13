@@ -90,12 +90,9 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders #wudangInterlude with CSSOM-only style updates, video-backed audio handoff without double music, per-shot Xuanyue override, quiet mode, keyboard controls, and dispose', async () => {
+  it('renders #wudangInterlude with CSSOM-only style updates, serene ginkgo-cinema-3d audio cues, per-shot Xuanyue override, quiet mode, keyboard controls, and dispose', async () => {
     vi.useFakeTimers();
     installInstantImageStub();
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
-    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 
     const rawManifest = loadRealManifestJson();
     globalThis.fetch = vi.fn(async () => ({
@@ -120,7 +117,7 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     const root = document.getElementById('wudangInterlude');
     expect(root).not.toBeNull();
     expect(root?.classList.contains('wdi-root')).toBe(true);
-    expect(root?.querySelector('.wdi-location')?.textContent).toContain('破卷序幕');
+    expect(root?.querySelector('.wdi-location')?.textContent).toContain('听风序幕');
 
     // Strict CSP compliance: zero inline style="..." attributes in theater-hud.ts source
     const hudSource = fs.readFileSync(path.resolve(HERE, '../lib/theater-hud.ts'), 'utf8');
@@ -138,6 +135,12 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
 
     const bars = root?.querySelectorAll('.wdi-bar-item');
     expect(bars?.length).toBe(4);
+    expect(Array.from(bars ?? []).map((b) => b.textContent)).toEqual([
+      '壹 · 听风',
+      '贰 · 松间',
+      '叁 · 画圆',
+      '肆 · 入山',
+    ]);
 
     // Auto-quiet triggers after 2200ms of inactivity while playing well before crossing
     expect(root?.classList.contains('is-quiet')).toBe(false);
@@ -161,35 +164,39 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     soundBtn?.click();
     expect(director.getState().soundOn).toBe(true);
 
-    // Video-backed mode unlocks gesture & preloads act1 without double-playing prologue.mp3
+    // Pure real-time 3D ginkgo mode activates Web Audio prologue stream + act1 preload
     expect(audioPort.unlockFromGesture).toHaveBeenCalled();
-    expect(audioPort.loadBuffer).toHaveBeenCalledWith('act1');
-    expect(audioPort.startPrologue).not.toHaveBeenCalled();
+    expect(audioPort.startPrologue).toHaveBeenCalledWith({
+      withSound: true,
+      playWelcomeQing: false,
+    });
 
-    // Step through timeline via seek() to trigger Xuanyue handoff wind, water drop, and Daoist qing
+    // Step through timeline via seek() to trigger bronze bell, silk swish, water drop, and Daoist qing
     for (let p = 0.08; p <= 2.9; p += 0.08) {
       director.seek(p);
     }
-    expect(audioPort.ensurePrologueWind).toHaveBeenCalledTimes(1);
+    expect(audioPort.loadBuffer).toHaveBeenCalledWith('act1');
+    expect(audioPort.playTempleBell).toHaveBeenCalledTimes(1);
+    expect(audioPort.playSilkWindSwish).toHaveBeenCalled();
     expect(audioPort.playWaterDropChime).toHaveBeenCalledTimes(1);
-    expect(audioPort.playDaoistQing).toHaveBeenCalledTimes(1);
-    expect(audioPort.playTempleBell).not.toHaveBeenCalled();
+    expect(audioPort.playDaoistQing).toHaveBeenCalled();
+    expect(audioPort.playZixiaoRevealChord).not.toHaveBeenCalled();
     expect(audioPort.playSummitCloudBreakClimax).not.toHaveBeenCalled();
 
-    // Verify Chapter 4 default (cranes over snowy Tianzhu) vs per-shot override (live_xuanyue_3d)
+    // Verify Chapter 4 ginkgo dive vs per-shot override (live_xuanyue_3d)
     const kicker = root?.querySelector<HTMLElement>('.wdi-story span');
     const verse = root?.querySelector<HTMLElement>('.wdi-subtitle');
     const credit = root?.querySelector<HTMLElement>('.wdi-shot-credit');
 
-    director.seek(2.35); // frame 313 -> film_rift inside chapter 'gate'
-    expect(kicker?.textContent).toBe('鹤掠紫金 · 溶雾归山');
-    expect(verse?.textContent).toBe('群鹤穿云掠雪峰，轻岚化雾降玄岳。');
-    expect(credit?.textContent).toBe('破卷入山 · 序幕影片');
+    director.seek(2.35); // frame 282 -> live_ginkgo_3d inside chapter 'gate'
+    expect(kicker?.textContent).toBe('一叶点水 · 镜开玄岳');
+    expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
+    expect(credit?.textContent).toBe('实时 3D · 听风画圆');
     expect(root?.classList.contains('is-landing')).toBe(false);
 
-    director.seek(2.85); // frame 380 -> live_xuanyue_3d overrides place & verse cleanly and dissolves cinema chrome
+    director.seek(2.85); // frame 342 -> live_xuanyue_3d overrides place & dissolves cinema chrome
     expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
-    expect(verse?.textContent).toBe('云散归落玄岳门，一念踏水入武当。');
+    expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
     expect(credit?.textContent).toBe('实时 3D · 玄岳门');
     expect(root?.classList.contains('is-landing')).toBe(true);
 
@@ -209,16 +216,66 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     director.dispose();
   });
 
-  it('stops active 3D scene loops when replaying Rift film prologue so video audio never overlaps scene BGM', async () => {
+  it('stops active 3D scene loops when replaying legacy Rift film prologue so video audio never overlaps scene BGM', async () => {
     installInstantImageStub();
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 
-    const rawManifest = loadRealManifestJson();
+    const baseManifest = loadRealManifestJson() as Record<string, unknown>;
+    const legacyRiftManifest = {
+      ...baseManifest,
+      mode: 'rift-film-3d',
+      timelineFrames: 400,
+      video: {
+        src: '/real_v7/prologue_mix/prologue-rift.mp4',
+        poster: '/real_v7/prologue_mix/rift-poster.webp',
+        duration: 14.8,
+        aspect: 2.352941,
+      },
+      chapters: [
+        {
+          id: 'scroll',
+          startFrame: 0,
+          title: '启卷',
+          place: '宣纸太极',
+          verse: '云纸泼墨起太极。',
+        },
+        { id: 'fan', startFrame: 100, title: '合扇', place: '青衣执扇', verse: '折扇收云风骨立。' },
+        {
+          id: 'rift',
+          startFrame: 200,
+          title: '破卷',
+          place: '破卷穿云',
+          verse: '一扇挥开宣纸境。',
+        },
+        {
+          id: 'gate',
+          startFrame: 300,
+          title: '入山',
+          place: '溶雾归山',
+          verse: '轻岚化雾降玄岳。',
+        },
+      ],
+      shots: [
+        {
+          ...(baseManifest.shots as Array<Record<string, unknown>>)[0],
+          id: 'film_rift',
+          video: true,
+          live3d: undefined,
+          startFrame: 0,
+          endFrame: 369,
+        },
+        {
+          ...(baseManifest.shots as Array<Record<string, unknown>>)[1],
+          startFrame: 352,
+          endFrame: 399,
+        },
+      ],
+    };
     globalThis.fetch = vi.fn(async () => ({
       ok: true,
-      json: async () => rawManifest,
+      json: async () => legacyRiftManifest,
     })) as unknown as typeof fetch;
 
     const gateLayer = createGateLayerFixture();

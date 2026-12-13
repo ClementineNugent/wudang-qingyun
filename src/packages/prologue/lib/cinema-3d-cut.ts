@@ -65,12 +65,14 @@ export function sampleCinema3DCutCurve(
   }
 
   if (mode === 'xuanyue') {
+    // Low water-skimming vista matching the ginkgo leaf mirror-water touchdown horizon,
+    // gliding smoothly forward and rising into exact Act 0 p=0.00!
     const s = easeOut(clampedU);
     return {
       s,
-      pos: [0.0, THREE.MathUtils.lerp(5.2, 1.42, s), THREE.MathUtils.lerp(14.8, 5.4, s)],
-      look: [0.0, THREE.MathUtils.lerp(1.25, 1.72, s), THREE.MathUtils.lerp(-22.0, -26.0, s)],
-      fov: THREE.MathUtils.lerp(51.5, 44.5, s),
+      pos: [0.0, THREE.MathUtils.lerp(0.96, 1.42, s), THREE.MathUtils.lerp(10.6, 5.4, s)],
+      look: [0.0, THREE.MathUtils.lerp(1.5, 1.72, s), THREE.MathUtils.lerp(-23.0, -26.0, s)],
+      fov: THREE.MathUtils.lerp(49.5, 44.5, s),
       sunElev: 0.5,
     };
   }

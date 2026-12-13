@@ -11,6 +11,8 @@ import {
   PROLOGUE_AUDIO_CUES,
   cinemaBarHeight,
   createCinema3DCutRenderer,
+  createGinkgoPrologue3DRenderer,
+  createGinkgoTaijiMasterRig,
   createPrologueDirector,
   cutAt,
   lens,
@@ -115,32 +117,26 @@ describe('@wudang/prologue public contract', () => {
       });
     });
 
-    it('parses the rift-film-3d (14.8s Rift film -> live 3D Xuanyue landing) manifest cleanly', () => {
+    it('parses the ginkgo-cinema-3d (16.5s real-time 3D Wind Bell -> Taiji -> Ripple -> Xuanyue) manifest cleanly', () => {
       const raw = loadRealManifestJson();
       const edit = readEdit(raw);
       expect(edit).not.toBeNull();
       if (!edit) return;
 
-      expect(edit.mode).toBe('rift-film-3d');
+      expect(edit.mode).toBe('ginkgo-cinema-3d');
       expect(edit.fps).toBe(25);
-      expect(edit.timelineFrames).toBe(400);
-      expect(edit.duration).toBe(16);
-      expect(edit.handoffSeconds).toBe(2.2);
-      expect(edit.video).toEqual({
-        src: '/real_v7/prologue_mix/prologue-rift.mp4',
-        webm: '/real_v7/prologue_mix/prologue-rift.webm',
-        poster: '/real_v7/prologue_mix/rift-poster.webp',
-        duration: 14.8,
-        aspect: 2.352941,
-      });
+      expect(edit.timelineFrames).toBe(360);
+      expect(edit.duration).toBeCloseTo(14.4, 5);
+      expect(edit.handoffSeconds).toBe(2.1);
+      expect(edit.video).toBeUndefined();
       expect(edit.chapters).toHaveLength(4);
-      expect(edit.chapters.map((c) => c.id)).toEqual(['scroll', 'fan', 'rift', 'gate']);
+      expect(edit.chapters.map((c) => c.id)).toEqual(['wind', 'pine', 'circle', 'gate']);
       expect(edit.shots).toHaveLength(2);
-      expect(edit.shots.map((s) => s.id)).toEqual(['film_rift', 'live_xuanyue_3d']);
-      expect(edit.shots[0]?.video).toBe(true);
+      expect(edit.shots.map((s) => s.id)).toEqual(['live_ginkgo_3d', 'live_xuanyue_3d']);
+      expect(edit.shots[0]?.live3d).toBe('ginkgo');
       expect(edit.shots[1]?.live3d).toBe('xuanyue');
       expect(edit.shots[1]?.place).toBe('实时 3D · 180 m 玄岳第一山门');
-      expect(edit.shots[1]?.verse).toBe('云散归落玄岳门，一念踏水入武当。');
+      expect(edit.shots[1]?.verse).toBe('一叶点天镜，涟漪散处见玄岳。');
       expect(edit.layers.breath.src).toBe('/real_v7/prologue_mix/breath.webp');
       expect(edit.layers.fgPine.src).toBe('/real_v7/prologue_mix/anime-fg-pine.webp');
       expect(edit.layers.fgPetals.src).toBe('/real_v7/prologue_mix/anime-fg-petals.webp');
@@ -152,11 +148,12 @@ describe('@wudang/prologue public contract', () => {
       expect(readEdit(null)).toBeNull();
       expect(readEdit({ ...raw, mode: 'other' })).toBeNull();
       expect(readEdit({ ...raw, chapters: [] })).toBeNull();
-      expect(readEdit({ ...raw, video: undefined })).toBeNull();
+      expect(readEdit({ ...raw, mode: 'rift-film-3d', video: undefined })).toBeNull();
 
       const badVideo = {
-        ...(raw.video as Record<string, unknown>),
         src: 'https://evil.example/rift.mp4',
+        duration: 14.8,
+        aspect: 2.352941,
       };
       expect(readEdit({ ...raw, video: badVideo })).toBeNull();
 
@@ -175,35 +172,35 @@ describe('@wudang/prologue public contract', () => {
   describe('cutAt, lens, and cinemaBarHeight', () => {
     const edit = readEdit(loadRealManifestJson()) as PrologueEdit;
 
-    it('resolves cuts across Rift film, dawn-mist overlap, live 3D Xuanyue landing, and reduced motion', () => {
-      // Chapter 0 (scroll): film_rift
+    it('resolves cuts across Ginkgo 3D chapters, radial ripple overlap, live 3D Xuanyue landing, and reduced motion', () => {
+      // Chapter 0 (wind): live_ginkgo_3d
       const s0 = cutAt(edit, 0.0);
       expect(s0).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 0 });
 
-      // Chapter 2 (rift): film_rift stays active even if static image plates report unloaded
+      // Chapter 2 (circle): live_ginkgo_3d stays active even if static image plates report unloaded
       const s2 = cutAt(edit, 1.8, () => false);
       expect(s2).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 2 });
 
-      // Chapter 3 cranes before overlap (frame = 320 -> pos = 2.4)
-      const sCranes = cutAt(edit, 2.4, () => false);
-      expect(sCranes).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 3 });
+      // Chapter 3 before ripple wipe (frame = 288 -> pos = 2.4)
+      const sPreRipple = cutAt(edit, 2.4, () => false);
+      expect(sPreRipple).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 3 });
 
-      // Dawn-mist dissolve overlap (frame = 360, overlap 352..369 -> 18 frames)
-      const overlapPos = (360 / 400) * 3;
+      // Radial water-ripple overlap (frame = 324, overlap 314..344 -> 31 frames)
+      const overlapPos = (324 / 360) * 3;
       const sOverlap = cutAt(edit, overlapPos, () => false);
       expect(sOverlap.a).toBe(0);
       expect(sOverlap.b).toBe(1);
-      expect(sOverlap.blend).toBeCloseTo(8 / 18, 5);
+      expect(sOverlap.blend).toBeCloseTo(10 / 31, 5);
       expect(sOverlap.primary).toBe(0);
 
-      // Past midpoint (frame = 364) primary hands over to live_xuanyue_3d
-      const sOverlapPast = cutAt(edit, (364 / 400) * 3, () => false);
+      // Past midpoint (frame = 332) primary hands over to live_xuanyue_3d
+      const sOverlapPast = cutAt(edit, (332 / 360) * 3, () => false);
       expect(sOverlapPast.a).toBe(0);
       expect(sOverlapPast.b).toBe(1);
       expect(sOverlapPast.primary).toBe(1);
 
       // Reduced motion snaps transition blend to 0 or 1
-      const sOverlapReduced = cutAt(edit, (364 / 400) * 3, () => true, true);
+      const sOverlapReduced = cutAt(edit, (332 / 360) * 3, () => true, true);
       expect(sOverlapReduced.blend).toBe(1);
       expect(sOverlapReduced.primary).toBe(1);
 
@@ -212,18 +209,19 @@ describe('@wudang/prologue public contract', () => {
       expect(sEnd).toMatchObject({ a: 1, b: -1, primary: 1, blend: 0, chapter: 3 });
     });
 
-    it('returns full-frame crop for video and live3d shots and computes speed-ramped crops for still plates', () => {
-      expect(lens(edit.shots[0]!, 100, 16 / 9, 2.35, false)).toEqual([0, 0, 1, 1]);
-      expect(lens(edit.shots[1]!, 380, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
+    it('returns full-frame crop for live3d shots and computes speed-ramped crops for still plates', () => {
+      expect(lens(edit.shots[0]!, 100, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
+      expect(lens(edit.shots[1]!, 350, 16 / 9, 16 / 9, false)).toEqual([0, 0, 1, 1]);
 
       const stillShot = {
         ...edit.shots[0]!,
         id: 'anime_peaks' as const,
+        live3d: false,
         video: false,
         zoom: [1.03, 1.3] as const,
       };
       const startCrop = lens(stillShot, 0, 16 / 9, 16 / 9, false, false);
-      const endCrop = lens(stillShot, 369, 16 / 9, 16 / 9, false, false);
+      const endCrop = lens(stillShot, 344, 16 / 9, 16 / 9, false, false);
       expect(startCrop[2]).toBeCloseTo(1 / 1.03, 4);
       expect(endCrop[2]).toBeCloseTo(1 / 1.3, 4);
       expect(endCrop[2]).toBeLessThan(startCrop[2]);
@@ -346,12 +344,12 @@ describe('@wudang/prologue public contract', () => {
       expect(sEnd.look).toEqual([-0.4, 23.2, -239.0]);
       expect(sEnd.fov).toBeCloseTo(45, 5);
 
-      // Xuanyue aerial cloud-break swoop landing 1:1 onto Act 0 p=0.00!
+      // Xuanyue water-skimming vista landing 1:1 onto Act 0 p=0.00!
       const xStart = sampleCinema3DCutCurve(0, 'xuanyue');
       const xEnd = sampleCinema3DCutCurve(1, 'xuanyue');
-      expect(xStart.pos).toEqual([0.0, 5.2, 14.8]);
-      expect(xStart.look).toEqual([0.0, 1.25, -22.0]);
-      expect(xStart.fov).toBeCloseTo(51.5, 5);
+      expect(xStart.pos).toEqual([0.0, 0.96, 10.6]);
+      expect(xStart.look).toEqual([0.0, 1.5, -23.0]);
+      expect(xStart.fov).toBeCloseTo(49.5, 5);
 
       expect(xEnd.pos).toEqual([0.0, 1.42, 5.4]);
       expect(xEnd.look).toEqual([0.0, 1.72, -26.0]);
@@ -488,11 +486,78 @@ describe('@wudang/prologue public contract', () => {
       prevTarget.dispose();
     });
 
-    it('applies ACESFilmicToneMapping + sRGBTransferOETF to linear live-3D RTs in film-shader.ts', () => {
+    it('applies ACESFilmicToneMapping + sRGBTransferOETF and radial water-ripple refraction in film-shader.ts', () => {
       const shaderSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-shader.ts'), 'utf8');
       expect(shaderSrc).toContain('vec3 acesFilmic(');
       expect(shaderSrc).toContain('vec3 linearToSRGB(');
       expect(shaderSrc).toContain('linearToSRGB(acesFilmic(linearCol, uExposure))');
+      expect(shaderSrc).toContain('uniform vec2 uRippleCenter;');
+      expect(shaderSrc).toContain('uLiveModeA > 3.5 && uLiveModeB > 2.5');
+    });
+
+    it('animates the articulated 3D Taiji Master rig and renders the Ginkgo 3D prologue with projected ripple UV', () => {
+      const rig = createGinkgoTaijiMasterRig();
+      const circleCenter = new THREE.Vector3(8.22, 0.86, -1.55);
+      const palmStart = new THREE.Vector3();
+      const palmMid = new THREE.Vector3();
+
+      rig.update({
+        t: 2.0,
+        actPhase: 0.25,
+        leafWorldPos: new THREE.Vector3(6.8, 0.5, -0.9),
+        circleCenter,
+        circleRadius: 1.44,
+        visibility: 1,
+      });
+      rig.getRightPalmWorld(palmStart);
+
+      rig.update({
+        t: 5.2,
+        actPhase: 0.65,
+        leafWorldPos: new THREE.Vector3(9.4, 1.6, -1.3),
+        circleCenter,
+        circleRadius: 1.44,
+        visibility: 1,
+      });
+      rig.getRightPalmWorld(palmMid);
+      expect(palmStart.distanceTo(palmMid)).toBeGreaterThan(0.12);
+      rig.dispose();
+
+      const savedViewport = new THREE.Vector4(0, 0, 1280, 720);
+      const savedScissor = new THREE.Vector4(0, 0, 1280, 720);
+      let activeTarget: THREE.WebGLRenderTarget | null = null;
+      const mockRenderer = {
+        capabilities: { isWebGL2: true },
+        extensions: { has: vi.fn(() => true) },
+        getDrawingBufferSize: vi.fn((out: THREE.Vector2) => out.set(1440, 900)),
+        getRenderTarget: vi.fn(() => activeTarget),
+        setRenderTarget: vi.fn((rt: THREE.WebGLRenderTarget | null) => {
+          activeTarget = rt;
+        }),
+        getViewport: vi.fn((out: THREE.Vector4) => out.copy(savedViewport)),
+        setViewport: vi.fn(),
+        getScissor: vi.fn((out: THREE.Vector4) => out.copy(savedScissor)),
+        setScissor: vi.fn(),
+        getScissorTest: vi.fn(() => false),
+        setScissorTest: vi.fn(),
+        clear: vi.fn(),
+        render: vi.fn(),
+      } as unknown as THREE.WebGLRenderer;
+
+      const ginkgo = createGinkgoPrologue3DRenderer({
+        renderer: mockRenderer,
+        isSoftwareWebGL: false,
+      });
+      ginkgo.warm();
+      const tex = ginkgo.render({ u: 0.91, t: 13.1, dt: 0.016, pointerX: 0, pointerY: 0 });
+      expect(tex).not.toBeNull();
+      expect(activeTarget).toBeNull();
+      const uv = ginkgo.getRippleOriginUv(new THREE.Vector2());
+      expect(uv.x).toBeGreaterThan(0.1);
+      expect(uv.x).toBeLessThan(0.9);
+      expect(uv.y).toBeGreaterThan(0.1);
+      expect(uv.y).toBeLessThan(0.9);
+      ginkgo.dispose();
     });
   });
 });

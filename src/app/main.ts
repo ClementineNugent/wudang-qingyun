@@ -623,7 +623,7 @@ function createCinemaLiveCutPort({
 
         const clampedU = THREE.MathUtils.clamp(u, 0, 1);
         const mistClear = 1.0 - Math.pow(1.0 - clampedU, 2.2);
-        const xuanyueFogDensity = THREE.MathUtils.lerp(0.036, 0.0044, mistClear);
+        const xuanyueFogDensity = THREE.MathUtils.lerp(0.013, 0.0044, mistClear);
 
         zixiaoDiorama?.update({
           t,
@@ -697,12 +697,12 @@ function createCinemaLiveCutPort({
           state: winBeamsState,
         });
 
-        // Graceful touchdown ripple on Xuanyue mirror pool ("一念踏水入武当")
-        if (clampedU < 0.15) {
+        // Graceful touchdown ripple on Xuanyue mirror pool continuing the ginkgo leaf water ring ("一叶点水 · 镜开玄岳")
+        if (clampedU < 0.1) {
           xuanyueTouchdownRippled = false;
-        } else if (!xuanyueTouchdownRippled && clampedU >= 0.72) {
+        } else if (!xuanyueTouchdownRippled && clampedU >= 0.24) {
           xuanyueTouchdownRippled = true;
-          mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 0.0, -3.2, 0.62, t);
+          mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 0.0, -2.6, 0.72, t);
         }
         mirrorWater.updateWaterClickRings(t, camera, renderer.getPixelRatio());
 

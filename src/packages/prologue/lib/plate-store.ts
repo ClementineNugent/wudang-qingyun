@@ -229,7 +229,11 @@ export function createPlateStore({
     if (!edit || index < 0 || index >= edit.shots.length) return null;
     const shot = edit.shots[index];
     if (!shot) return null;
-    if (shot.live3d) return { img: null, map: null, tall: false, live3d: true };
+    if (shot.live3d) {
+      const imgSrc = urls(index)[0];
+      const img = imgSrc ? (images.get(imgSrc) ?? null) : null;
+      return { img, map: null, tall: false, live3d: true };
+    }
 
     let pair = urls(index);
     if (!pair[0] || !images.has(pair[0])) {

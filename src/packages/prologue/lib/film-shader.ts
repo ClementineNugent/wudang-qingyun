@@ -23,9 +23,10 @@ export const fragmentShader = /* glsl */ `
   uniform vec4 uGesture; // centre xy, age in seconds, strength
   uniform float uTime, uAspect, uMix, uFrom, uTo, uUA, uUB, uExit, uBars;
   uniform float uHasLiveA, uHasLiveB;
-  uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue
+  uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue, 4=ginkgo
   uniform float uHasVideoA, uHasVideoB, uVideoAspect;
   uniform float uExposure, uMistOpen;
+  uniform vec2 uRippleCenter;
 
   float sat(float s) { return clamp(s, 0.0, 1.0); }
   float hash21(vec2 p) {
@@ -296,7 +297,32 @@ export const fragmentShader = /* glsl */ `
       );
       float inkNoise = (cloud.g - 0.5) * 0.56 + (cloud.r - 0.5) * 0.32 + (cloud.b - 0.5) * 0.16;
 
-      if (uHasVideoA > 0.5 && uLiveModeB > 2.5) {
+      if (uLiveModeA > 3.5 && uLiveModeB > 2.5) {
+        // Expanding radial water-ripple refraction mask anchored at exact sub-pixel ginkgo leaf touchdown UV!
+        vec2 dRip = (p - uRippleCenter) * ratio;
+        float dist = length(dRip);
+        vec2 ripDir = dRip / max(0.001, dist);
+        float maxRad = length(max(uRippleCenter, vec2(1.0) - uRippleCenter) * ratio) + 0.24;
+        float waveRad = smoothstep(0.0, 1.0, uMix) * maxRad;
+        float organic = (cloud.r - 0.5) * 0.045 + (cloud.g - 0.5) * 0.028;
+        float signedD = dist + organic - waveRad;
+        float reveal = 1.0 - smoothstep(-0.085, 0.065, signedD);
+        float mixEnv = 4.0 * uMix * (1.0 - uMix);
+        float ringBand = (1.0 - smoothstep(0.0, 0.14, abs(signedD))) * mixEnv;
+        float trailRip = (1.0 - smoothstep(0.0, 0.28, max(0.0, -signedD))) * ringBand;
+        float refractAmt = sin(signedD * 58.0 - uTime * 4.5) * (0.011 * ringBand + 0.005 * trailRip);
+        vec2 refractedP = clamp(p + ripDir * refractAmt, 0.001, 0.999);
+        vec3 refractedIn = expose(
+          uPhotoB, uFieldB, uLiveB, uHasLiveB, uLiveModeB, uHasVideoB,
+          uCropB, uTo, uUB, uSunB, refractedP, cloud, trail, gradeAmt
+        );
+        col = mix(col, refractedIn, reveal);
+        // Sunlit golden-celadon water-crest glint along the expanding ripple boundary
+        float crestGlint = (1.0 - smoothstep(0.0, 0.036, abs(signedD))) * mixEnv;
+        float secondaryRing = (1.0 - smoothstep(0.0, 0.022, abs(signedD + 0.095))) * mixEnv;
+        col += vec3(0.95, 0.86, 0.62) * crestGlint * 0.34;
+        col += vec3(0.76, 0.88, 0.92) * secondaryRing * 0.16;
+      } else if (uHasVideoA > 0.5 && uLiveModeB > 2.5) {
         // Silky Act-1 dawn-mist cloud-parting dissolve from Rift video's #cddae3 mist tail into Live 3D Xuanyue!
         float centerGlow = length((p - vec2(0.5, 0.46)) * vec2(0.82, 1.08));
         float mistField = centerGlow * 0.48 + p.y * 0.24;
@@ -334,23 +360,24 @@ export const fragmentShader = /* glsl */ `
       }
     }
 
-    float xuanyueWeight = mix(
-      uHasLiveA * step(2.5, uLiveModeA),
-      uHasLiveB * step(2.5, uLiveModeB),
-      uMix
-    );
+    float isXuanyueA = uHasLiveA * step(2.5, uLiveModeA) * step(uLiveModeA, 3.5);
+    float isXuanyueB = uHasLiveB * step(2.5, uLiveModeB) * step(uLiveModeB, 3.5);
+    float xuanyueWeight = mix(isXuanyueA, isXuanyueB, uMix);
+    float isGinkgoA = uHasLiveA * step(3.5, uLiveModeA);
+    float isGinkgoB = uHasLiveB * step(3.5, uLiveModeB);
+    float ginkgoWeight = mix(isGinkgoA, isGinkgoB, uMix);
     float sheen = (max(0.0, wave) * 0.16 + trail * 0.11) * (1.0 - xuanyueWeight);
     col += vec3(1.0, 0.82, 0.46) * sheen;
 
     float videoWeight = mix(uHasVideoA, uHasVideoB, uMix);
     float r2 = dot(p - 0.5, p - 0.5);
     // Smoothly converge vignette & grain from cinema print onto exact postfx.ts parameters (vig 0.055, grain 0.0055)
-    float cinemaVig = 1.0 - (0.17 - 0.09 * videoWeight) * smoothstep(0.18, 0.64, r2) * gradeAmt;
+    float cinemaVig = 1.0 - (0.17 - 0.09 * max(videoWeight, ginkgoWeight)) * smoothstep(0.18, 0.64, r2) * gradeAmt;
     float postfxVig = 1.0 - smoothstep(0.32, 0.86, r2) * 0.055;
     col *= mix(cinemaVig, postfxVig, xuanyueWeight);
 
     float grainVal = hash21(gl_FragCoord.xy + floor(18.0 * uTime)) - 0.5;
-    float cinemaGrain = grainVal * (0.014 * (1.0 - 0.65 * videoWeight)) * gradeAmt;
+    float cinemaGrain = grainVal * (0.014 * (1.0 - 0.62 * max(videoWeight, ginkgoWeight))) * gradeAmt;
     float postfxGrain = grainVal * 0.0055;
     col += mix(cinemaGrain, postfxGrain, xuanyueWeight);
 

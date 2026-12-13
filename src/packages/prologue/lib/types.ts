@@ -5,6 +5,7 @@
 import type * as THREE from 'three';
 
 export type PrologueShotId =
+  | 'live_ginkgo_3d'
   | 'film_rift'
   | 'anime_peaks'
   | 'anime_master'
@@ -12,9 +13,10 @@ export type PrologueShotId =
   | 'live_summit_3d'
   | 'live_xuanyue_3d';
 
-export type PrologueMode = 'rift-film-3d' | 'anime-cinema-3d';
+export type PrologueMode = 'ginkgo-cinema-3d' | 'rift-film-3d' | 'anime-cinema-3d';
 
 export type CinemaLiveCutMode = 'zixiao' | 'summit' | 'xuanyue';
+export type PrologueLive3DMode = CinemaLiveCutMode | 'ginkgo';
 
 export type CropRect = readonly [number, number, number, number];
 export type Vec2Tuple = readonly [number, number];
@@ -39,7 +41,7 @@ export interface PrologueShot {
   readonly id: PrologueShotId;
   readonly chapter: string;
   readonly video?: boolean;
-  readonly live3d?: CinemaLiveCutMode | boolean;
+  readonly live3d?: PrologueLive3DMode | boolean;
   readonly startFrame: number;
   readonly endFrame: number;
   readonly src: string;

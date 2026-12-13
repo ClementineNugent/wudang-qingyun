@@ -66,11 +66,11 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     });
     expect(hasDiagnostics).toBe(true);
 
-    // 2. Enter muted -> Rift film prologue launches under strict CSP -> skip cleanly into Act 1 Terrace 1
+    // 2. Enter muted -> Real-time 3D Ginkgo-Taiji prologue launches under strict CSP -> skip cleanly into Act 1 Terrace 1
     await enterMutedBtn.click();
     const interludeRoot = page.locator('#wudangInterlude');
     await expect(interludeRoot).toBeVisible({ timeout: 8_000 });
-    await expect(interludeRoot.locator('.wdi-location')).toContainText('破卷序幕');
+    await expect(interludeRoot.locator('.wdi-location')).toContainText('听风序幕');
     await expect(interludeRoot.locator('.wdi-bar-item')).toHaveCount(4);
     await page.waitForTimeout(450);
     await page.locator('.wdi-btn-skip').click();

@@ -23,6 +23,7 @@ export const HEAD_FRAMES = 48;
 export const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const EXPECTED_IDS_BY_MODE: Readonly<Record<PrologueMode, readonly PrologueShotId[]>> = {
+  'ginkgo-cinema-3d': ['live_ginkgo_3d', 'live_xuanyue_3d'],
   'rift-film-3d': ['film_rift', 'live_xuanyue_3d'],
   'anime-cinema-3d': [
     'anime_peaks',
@@ -33,7 +34,7 @@ const EXPECTED_IDS_BY_MODE: Readonly<Record<PrologueMode, readonly PrologueShotI
   ],
 };
 
-const VALID_LIVE3D_MODES = new Set<string>(['zixiao', 'summit', 'xuanyue']);
+const VALID_LIVE3D_MODES = new Set<string>(['ginkgo', 'zixiao', 'summit', 'xuanyue']);
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 export const mix = (a: number, b: number, x: number): number => a + (b - a) * x;
@@ -159,13 +160,16 @@ function isValidShot(
 
 /**
  * Validate and normalize an incoming prologue cinema manifest JSON payload.
- * Supports `'rift-film-3d'` (14.8s Rift film -> live 3D Xuanyue landing) and legacy `'anime-cinema-3d'`.
+ * Supports `'ginkgo-cinema-3d'` (16.5s real-time 3D Wind Bell -> Taiji Master -> Ginkgo Ripple -> Xuanyue),
+ * `'rift-film-3d'`, and legacy `'anime-cinema-3d'`.
  * Returns `null` if any structural, frame-continuity, or local asset invariant fails.
  */
 export function readEdit(data: unknown): PrologueEdit | null {
   if (!isRecord(data)) return null;
   const { mode, fps, timelineFrames, chapters, shots, layers, handoffSeconds, video } = data;
-  if (mode !== 'rift-film-3d' && mode !== 'anime-cinema-3d') return null;
+  if (mode !== 'ginkgo-cinema-3d' && mode !== 'rift-film-3d' && mode !== 'anime-cinema-3d') {
+    return null;
+  }
 
   const expectedIds = EXPECTED_IDS_BY_MODE[mode];
   if (

@@ -1,81 +1,74 @@
 {
-  "title": "青云问道 · 武当｜序 · 破卷入山",
-  "mode": "rift-film-3d",
+  "title": "青云问道 · 武当｜序 · 听风入山",
+  "mode": "ginkgo-cinema-3d",
   "fps": 25,
-  "timelineFrames": 400,
+  "timelineFrames": 360,
   "shotCount": 2,
-  "handoffSeconds": 2.2,
-  "video": {
-    "src": "/real_v7/prologue_mix/prologue-rift.mp4",
-    "webm": "/real_v7/prologue_mix/prologue-rift.webm",
-    "poster": "/real_v7/prologue_mix/rift-poster.webp",
-    "duration": 14.8,
-    "aspect": 2.352941
-  },
+  "handoffSeconds": 2.1,
   "chapters": [
     {
-      "id": "scroll",
+      "id": "wind",
       "startFrame": 0,
-      "title": "启卷",
-      "place": "水墨丹青 · 宣纸太极",
-      "verse": "云纸泼墨起太极，一卷山河待启封。"
+      "title": "听风",
+      "place": "武当晓风 · 青铜太极铃",
+      "verse": "铜铃振晓风，一叶金杏掠云来。"
     },
     {
-      "id": "fan",
-      "startFrame": 100,
-      "title": "合扇",
-      "place": "青衣执扇 · 挥墨收云",
-      "verse": "折扇收云风骨立，一挥墨浪破尘烟。"
+      "id": "pine",
+      "startFrame": 90,
+      "title": "松间",
+      "place": "孤崖古松 · 云手接叶",
+      "verse": "孤崖古松立，云手接叶蓄清风。"
     },
     {
-      "id": "rift",
-      "startFrame": 200,
-      "title": "破卷",
-      "place": "破卷穿云 · 墨裂乾坤",
-      "verse": "一扇挥开宣纸境，漫天云色映寒山。"
+      "id": "circle",
+      "startFrame": 180,
+      "title": "画圆",
+      "place": "以腰带臂 · 朝阳太极",
+      "verse": "腰转太极圆，朝阳金叶入墨痕。"
     },
     {
       "id": "gate",
-      "startFrame": 300,
+      "startFrame": 270,
       "title": "入山",
-      "place": "鹤掠紫金 · 溶雾归山",
-      "verse": "群鹤穿云掠雪峰，轻岚化雾降玄岳。"
+      "place": "一叶点水 · 镜开玄岳",
+      "verse": "一叶点天镜，涟漪散处见玄岳。"
     }
   ],
   "shots": [
     {
-      "id": "film_rift",
-      "chapter": "scroll",
-      "video": true,
+      "id": "live_ginkgo_3d",
+      "chapter": "wind",
+      "live3d": "ginkgo",
       "startFrame": 0,
-      "endFrame": 369,
-      "src": "/real_v7/prologue_mix/rift-poster.webp",
+      "endFrame": 344,
+      "src": "/real_v7/prologue_mix/ginkgo-dawn-bg.webp",
       "field": "/real_v7/prologue_mix/anime-peaks-field.webp",
-      "portrait": "/real_v7/prologue_mix/rift-poster.webp",
+      "portrait": "/real_v7/prologue_mix/ginkgo-dawn-bg.webp",
       "portraitField": "/real_v7/prologue_mix/anime-peaks-tall-field.webp",
-      "credit": "破卷入山 · 水墨太极折扇破界精剪序幕",
-      "byline": "破卷入山 · 序幕影片",
-      "caption": "宣纸水墨太极合扇破卷，仙鹤掠过雪覆天柱紫金城，推近溶入武当晨雾。",
+      "credit": "实时 WebGL2 3D · 听风松间画圆入山序幕",
+      "byline": "实时 3D · 听风画圆",
+      "caption": "青铜太极风铃起晓风，金杏叶掠过云海松崖，太极宗师以腰带臂云手画圆，落叶点水涟漪化开玄岳山门。",
       "focus": [0.5, 0.5],
       "tallFocus": [0.5, 0.5],
       "zoom": [1.0, 1.0],
-      "sun": [0.48, 0.34]
+      "sun": [0.68, 0.3]
     },
     {
       "id": "live_xuanyue_3d",
       "chapter": "gate",
       "live3d": "xuanyue",
-      "startFrame": 352,
-      "endFrame": 399,
+      "startFrame": 314,
+      "endFrame": 359,
       "src": "/real_v7/prologue_mix/anime-mirror.webp",
       "field": "/real_v7/prologue_mix/anime-mirror-field.webp",
-      "credit": "实时 WebGL2 3D · 归落 180M 玄岳叠水天镜",
+      "credit": "实时 WebGL2 3D · 涟漪散处落回 180M 玄岳叠水天镜",
       "byline": "实时 3D · 玄岳门",
       "place": "实时 3D · 180 m 玄岳第一山门",
-      "verse": "云散归落玄岳门，一念踏水入武当。",
-      "caption": "晨雾散尽，实时三维镜头平缓落回海拔 180 米玄岳门叠水天镜，启程入山。",
+      "verse": "一叶点天镜，涟漪散处见玄岳。",
+      "caption": "金叶点水荡开涟漪，实时三维镜头掠水推近，稳稳落回海拔 180 米玄岳门叠水天镜。",
       "focus": [0.5, 0.55],
-      "zoom": [1.08, 1.0],
+      "zoom": [1.06, 1.0],
       "sun": [0.5, 0.42]
     }
   ],

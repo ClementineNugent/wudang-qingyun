@@ -76,19 +76,30 @@ export function createInterludeRootDOM(
   const chSpan = 3.0 / chCount;
   const numerals = '壹贰叁肆伍';
 
+  const isGinkgo3D = edit.mode === 'ginkgo-cinema-3d';
   const isRiftFilm = edit.mode === 'rift-film-3d';
+  const ariaTitle = isGinkgo3D
+    ? '序幕 · 听风入山'
+    : isRiftFilm
+      ? '序幕 · 破卷入山'
+      : '序幕 · 青绿破云';
+  const locationTitle = isGinkgo3D
+    ? '青云问道 · 听风序幕'
+    : isRiftFilm
+      ? '青云问道 · 破卷序幕'
+      : '青云问道 · 动画序幕';
   const root = document.createElement('section');
   root.id = 'wudangInterlude';
   root.className = 'wdi-root';
   root.tabIndex = -1;
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', isRiftFilm ? '序幕 · 破卷入山' : '序幕 · 青绿破云');
+  root.setAttribute('aria-label', ariaTitle);
   root.setAttribute('aria-describedby', 'filmKeyGuide');
   root.innerHTML = `
     <div class="wdi-hud">
       <header class="wdi-top wdi-chrome">
-        <div class="wdi-location"><span class="wdi-stamp">序</span>${isRiftFilm ? '青云问道 · 破卷序幕' : '青云问道 · 动画序幕'}</div>
+        <div class="wdi-location"><span class="wdi-stamp">序</span>${locationTitle}</div>
         <div class="wdi-controls">
           <button type="button" class="wdi-btn-sound wdi-toggle" aria-label="切换序幕声景">
             <svg width="23" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/><path d="M2 12h20"/></svg>

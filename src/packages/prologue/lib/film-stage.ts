@@ -8,13 +8,17 @@
 import * as THREE from 'three';
 import { cinemaBarHeight, lens, ramp } from './edit-timeline';
 import { fragmentShader, vertexShader } from './film-shader';
+import {
+  createGinkgoPrologue3DRenderer,
+  type GinkgoPrologue3DRenderer,
+} from './ginkgo-prologue-3d';
 import type { PlateStore } from './plate-store';
 import type {
   Cinema3DCutRenderer,
-  CinemaLiveCutMode,
   CutState,
   PlateCell,
   PrologueEdit,
+  PrologueLive3DMode,
 } from './types';
 import type { VideoFilmController } from './video-film';
 
@@ -70,6 +74,7 @@ interface FilmStageUniforms {
   readonly uVideoAspect: THREE.IUniform<number>;
   readonly uExposure: THREE.IUniform<number>;
   readonly uMistOpen: THREE.IUniform<number>;
+  readonly uRippleCenter: THREE.IUniform<THREE.Vector2>;
   readonly uCamera: THREE.IUniform<THREE.Vector2>;
   readonly uSunA: THREE.IUniform<THREE.Vector2>;
   readonly uSunB: THREE.IUniform<THREE.Vector2>;
@@ -87,17 +92,20 @@ interface FilmStageGpu {
 }
 
 function resolveLiveCutMode(
-  flag: CinemaLiveCutMode | boolean | undefined,
-): CinemaLiveCutMode | null {
-  if (flag === 'zixiao' || flag === 'summit' || flag === 'xuanyue') return flag;
+  flag: PrologueLive3DMode | boolean | undefined,
+): PrologueLive3DMode | null {
+  if (flag === 'ginkgo' || flag === 'zixiao' || flag === 'summit' || flag === 'xuanyue') {
+    return flag;
+  }
   if (flag === true) return 'zixiao';
   return null;
 }
 
-function liveCutModeCode(mode: CinemaLiveCutMode | null): number {
+function liveCutModeCode(mode: PrologueLive3DMode | null): number {
   if (mode === 'zixiao') return 1;
   if (mode === 'summit') return 2;
   if (mode === 'xuanyue') return 3;
+  if (mode === 'ginkgo') return 4;
   return 0;
 }
 
@@ -124,6 +132,7 @@ export function createFilmStage({
   const pulse = new THREE.Vector4(0.5, 0.5, 9, 0);
 
   let videoTexture: THREE.VideoTexture | null = null;
+  let ginkgo3D: GinkgoPrologue3DRenderer | null = null;
   let useGL = Boolean(renderer && !reduced);
   let lost = false;
   let fallback = false;
@@ -191,6 +200,7 @@ export function createFilmStage({
       uVideoAspect: { value: videoFilm?.getAspect() ?? 2.352941 },
       uExposure: { value: renderer?.toneMappingExposure ?? 0.96 },
       uMistOpen: { value: 0 },
+      uRippleCenter: { value: new THREE.Vector2(0.54, 0.56) },
       uCamera: { value: new THREE.Vector2() },
       uSunA: { value: new THREE.Vector2(0.82, 0.22) },
       uSunB: { value: new THREE.Vector2(0.67, 0.37) },
@@ -291,7 +301,35 @@ export function createFilmStage({
     sunUniform.value.set(sun[0], sun[1]);
 
     const liveMode = resolveLiveCutMode(shot?.live3d);
-    if (liveMode && cinema3D) {
+    if (liveMode === 'ginkgo' && renderer) {
+      if (!ginkgo3D) {
+        ginkgo3D = createGinkgoPrologue3DRenderer({
+          renderer,
+          backdropUrl: shot?.src,
+          isSoftwareWebGL: software,
+        });
+        ginkgo3D.warm(media.get(idx)?.img ?? null);
+      }
+      const ginkgoTex = ginkgo3D.render({
+        u: shotU,
+        t: time,
+        dt,
+        pointerX: cx,
+        pointerY: cy,
+        backdropImage: media.get(idx)?.img ?? null,
+      });
+      if (ginkgoTex) {
+        ginkgo3D.getRippleOriginUv(u.uRippleCenter.value);
+        liveUniform.value = ginkgoTex;
+        hasLiveUniform.value = 1.0;
+        liveModeUniform.value = liveCutModeCode('ginkgo');
+        hasVideoUniform.value = 0.0;
+        photoUniform.value = activeGpu.neutral;
+        fieldUniform.value = activeGpu.neutral;
+        cropUniform.value.set(0, 0, 1, 1);
+        return idx;
+      }
+    } else if (liveMode && liveMode !== 'ginkgo' && cinema3D) {
       if (liveMode === 'xuanyue') {
         // Restore native Act 0 DPR as soon as Xuanyue cloud-break starts so landing has zero sharpness pop
         homeDpr();
@@ -501,11 +539,11 @@ export function createFilmStage({
 
   function render(cut: CutState, pos: number, time: number, dt: number, crossing = 0): void {
     const edit = media.getEdit();
-    const isVideoMode = edit?.mode === 'rift-film-3d';
-    gateLayer.classList.toggle('has-video', isVideoMode);
+    const isFullBleedCinema = edit?.mode === 'rift-film-3d' || edit?.mode === 'ginkgo-cinema-3d';
+    gateLayer.classList.toggle('has-video', isFullBleedCinema);
 
     if (birds) {
-      const bird = isVideoMode ? '0' : (1 - ramp(0.28, 0.56, pos)).toFixed(3);
+      const bird = isFullBleedCinema ? '0' : (1 - ramp(0.28, 0.56, pos)).toFixed(3);
       if (bird !== lastBird) {
         birds.style.opacity = bird;
         lastBird = bird;
@@ -581,6 +619,8 @@ export function createFilmStage({
     }
     videoTexture?.dispose();
     videoTexture = null;
+    ginkgo3D?.dispose();
+    ginkgo3D = null;
     for (const tx of textures.values()) tx.dispose();
     textures.clear();
     gpu?.neutral.dispose();

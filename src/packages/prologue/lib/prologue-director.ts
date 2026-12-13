@@ -452,7 +452,7 @@ export function createPrologueDirector({
         activeVideo.start({ withSound: Boolean(withSound), reduced });
       }
       const useVideoAudio = Boolean(cachedEdit.video && activeVideo && !reduced);
-      audio.start(Boolean(withSound), Boolean(replay), useVideoAudio);
+      audio.start(Boolean(withSound), Boolean(replay), useVideoAudio, cachedEdit.mode);
       audioStarted = true;
     }
     cinema3D?.warm();
@@ -464,7 +464,12 @@ export function createPrologueDirector({
     const hostGateLayer = resolveGateLayer();
     if (!edit || !hostGateLayer) {
       if (!audioStarted) {
-        audio.start(Boolean(withSound), Boolean(replay), Boolean(edit?.video && !reduced));
+        audio.start(
+          Boolean(withSound),
+          Boolean(replay),
+          Boolean(edit?.video && !reduced),
+          edit?.mode,
+        );
       }
       finish({ handoff: true, fadeSec: 0.35, emitComplete: true });
       return;
@@ -478,7 +483,7 @@ export function createPrologueDirector({
     }
     if (!audioStarted) {
       const useVideoAudio = Boolean(edit.video && activeVideo && !reduced);
-      audio.start(Boolean(withSound), Boolean(replay), useVideoAudio);
+      audio.start(Boolean(withSound), Boolean(replay), useVideoAudio, edit.mode);
     }
 
     media.stream(1);

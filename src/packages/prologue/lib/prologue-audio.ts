@@ -9,7 +9,7 @@
  */
 
 import { DISSOLVE_START, MAX_POS } from './edit-timeline';
-import type { PrologueAudioPort } from './types';
+import type { PrologueAudioPort, PrologueMode } from './types';
 
 export const PROLOGUE_AUDIO_CUES = Object.freeze({
   bell_open: 0.09,
@@ -38,7 +38,7 @@ const VIDEO_REPLAY_STOP_LOOPS = [
 ] as const;
 
 export interface InterludeAudioController {
-  start(withSound: boolean, repeat: boolean, videoBacked?: boolean): void;
+  start(withSound: boolean, repeat: boolean, videoBacked?: boolean, mode?: PrologueMode): void;
   update(pos: number, scrubbing?: boolean): void;
   stop(fadeSec?: number, handoff?: boolean): void;
   isSoundOn(): boolean;
@@ -66,6 +66,7 @@ export function createInterludeAudio(
   let held = false;
   let replay = false;
   let videoBacked = false;
+  let activeMode: PrologueMode = 'anime-cinema-3d';
   let last = 0;
   let warmed = false;
   let handoffWindStarted = false;
@@ -124,16 +125,23 @@ export function createInterludeAudio(
             audio.playSilkWindSwish({ intensity: 0.64, pan: 0.4 });
             audio.playDaoistQing({ gain: 0.24, rate: PROLOGUE_RATES.QING_E4, pan: 0.22 });
           });
-          // Legacy Cut 2 -> Cut 3 Live 3D Zixiao Hall: grand Zixiao reveal chord
-          cue('zixiao_3d', PROLOGUE_AUDIO_CUES.zixiao_3d, pos, () => {
-            audio.playZixiaoRevealChord?.();
-            audio.playSilkWindSwish({ intensity: 0.56, pan: 0.0 });
-          });
-          // Legacy Cut 3 -> Cut 4 Golden Flare Climax (Tianzhu Summit & Xuanwu)
-          cue('summit_climax', PROLOGUE_AUDIO_CUES.summit_climax, pos, () => {
-            audio.playSummitCloudBreakClimax?.();
-            audio.playCelestialSubBreath?.({ intensity: 0.5, pan: 0.0 });
-          });
+          // Legacy Cut 2 -> Cut 3 Live 3D Zixiao Hall & Cut 4 Summit Climax (skipped in serene ginkgo-cinema-3d)
+          if (activeMode !== 'ginkgo-cinema-3d') {
+            cue('zixiao_3d', PROLOGUE_AUDIO_CUES.zixiao_3d, pos, () => {
+              audio.playZixiaoRevealChord?.();
+              audio.playSilkWindSwish({ intensity: 0.56, pan: 0.0 });
+            });
+            cue('summit_climax', PROLOGUE_AUDIO_CUES.summit_climax, pos, () => {
+              audio.playSummitCloudBreakClimax?.();
+              audio.playCelestialSubBreath?.({ intensity: 0.5, pan: 0.0 });
+            });
+          } else {
+            // Ch 3 (叁 · 画圆) Taiji circle brush-arc silk swoosh & subtle sub-breath
+            cue('taiji_circle_swish', 1.62, pos, () => {
+              audio.playSilkWindSwish({ intensity: 0.58, pan: 0.14 });
+              audio.playCelestialSubBreath?.({ intensity: 0.34, pan: 0.0 });
+            });
+          }
         }
         // Xuanyue Gate Arrival (shared across both Rift video handoff and legacy 5-cut):
         // pure mirror-water drop + clear Daoist qing gliding into Terrace 1
@@ -203,9 +211,15 @@ export function createInterludeAudio(
     }
   }
 
-  function start(withSound: boolean, repeat: boolean, nextVideoBacked = false): void {
+  function start(
+    withSound: boolean,
+    repeat: boolean,
+    nextVideoBacked = false,
+    mode: PrologueMode = 'anime-cinema-3d',
+  ): void {
     replay = repeat;
     videoBacked = nextVideoBacked;
+    activeMode = mode;
     playing = true;
     enabled = withSound;
     held = false;
