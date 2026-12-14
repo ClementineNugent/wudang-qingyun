@@ -152,16 +152,32 @@ def generate_censer_textures(tex_dir: Path):
     orm_img.save(p_orm, quality=90)
     nor_img.save(p_nor, quality=92)
 
-    # Pale weathered Hanbaiyu warm limestone for octagonal Sumeru plinth (matches terrace marble!)
-    SW = 512
-    sg = _tileable_fbm(SW, SW, seed=101)
-    sr = 186.0 + (sg - 0.5) * 34.0
-    sgg = 179.0 + (sg - 0.5) * 32.0
-    sb = 166.0 + (sg - 0.5) * 30.0
+    # Real weathered dark-grey Wudang bluestone texture for carved octagonal Sumeru plinth (ZERO smooth cream clay!)
+    src_stone_d = REPO_ROOT / "public" / "pbr" / "baked" / "bluestone_diff.webp"
+    src_stone_n = REPO_ROOT / "public" / "pbr" / "baked" / "bluestone_nor.webp"
     p_stone_b = tex_dir / "stone_base.jpg"
     p_stone_n = tex_dir / "stone_nor.jpg"
-    Image.fromarray(np.uint8(np.clip(np.stack([sr, sgg, sb], axis=-1), 0, 255)), mode="RGB").save(p_stone_b, quality=90)
-    _height_to_normal(sg, strength=2.6).save(p_stone_n, quality=90)
+    if src_stone_d.exists() and src_stone_n.exists():
+        im_sd = Image.open(src_stone_d).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+        im_sn = Image.open(src_stone_n).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+        s_arr = np.asarray(im_sd, dtype=np.float32)
+        s_grain = _tileable_fbm(512, 512, seed=101)
+        s_yy = np.linspace(0.0, 1.0, 512, dtype=np.float32)[:, None]
+        # Damp moss-darkened base gradient + weathered grey Wudang bluestone mineral grain
+        damp = 0.72 + 0.28 * np.clip(s_yy / 0.35, 0.0, 1.0)
+        s_arr[:, :, 0] = s_arr[:, :, 0] * 0.56 * damp * (0.88 + 0.24 * s_grain)
+        s_arr[:, :, 1] = s_arr[:, :, 1] * 0.59 * damp * (0.88 + 0.24 * s_grain)
+        s_arr[:, :, 2] = s_arr[:, :, 2] * 0.58 * damp * (0.88 + 0.24 * s_grain)
+        Image.fromarray(np.uint8(np.clip(s_arr, 0, 255)), mode="RGB").save(p_stone_b, quality=92)
+        im_sn.save(p_stone_n, quality=92)
+    else:
+        SW = 512
+        sg = _tileable_fbm(SW, SW, seed=101)
+        sr = 108.0 + (sg - 0.5) * 32.0
+        sgg = 112.0 + (sg - 0.5) * 30.0
+        sb = 110.0 + (sg - 0.5) * 28.0
+        Image.fromarray(np.uint8(np.clip(np.stack([sr, sgg, sb], axis=-1), 0, 255)), mode="RGB").save(p_stone_b, quality=90)
+        _height_to_normal(sg, strength=3.4).save(p_stone_n, quality=90)
 
     return {
         "bronze_base": str(p_base),
@@ -378,37 +394,65 @@ def add_swept_tube_bmesh(bm, points_and_radii, ring_segs=10, cap_ends=True):
 
 
 # ---------------------------------------------------------------------------
-# 3. PART 1: PALE CARVED HANBAIYU OCTAGONAL SUMERU STONE PLINTH (Z = 0 -> 0.54m)
+# 3. PART 1: CARVED WEATHERED BLUESTONE OCTAGONAL SUMERU PLINTH (Z = 0 -> 0.54m)
+#    (Stepped Square Base + 16 Sculpted Upward Lotus Petals + Deeply Recessed
+#     Sumeru Waist with 8 Corner Pilasters & Framed Niche Panels + Inverted
+#     Lotus Collar + Beveled Octagonal Capstone — ZERO smooth cream clay!)
 # ---------------------------------------------------------------------------
 def build_plinth(mat_stone, mat_stone_trim):
     objs = []
     bm = bmesh.new()
+    # Core octagonal Sumeru profile with deep crisp waist shadow undercut
     plinth_profile = [
         (0.01, 0.00),
-        (0.84, 0.00),
-        (0.84, 0.10),
-        (0.76, 0.14),
-        (0.74, 0.18),
-        (0.64, 0.22),
-        (0.64, 0.36),
-        (0.75, 0.41),
-        (0.80, 0.45),
-        (0.80, 0.52),
-        (0.74, 0.54),
-        (0.01, 0.54),
+        (0.86, 0.00),
+        (0.86, 0.09),
+        (0.79, 0.12),
+        (0.76, 0.17),
+        (0.68, 0.21),
+        (0.61, 0.23),
+        (0.61, 0.37),
+        (0.70, 0.40),
+        (0.78, 0.45),
+        (0.83, 0.48),
+        (0.83, 0.53),
+        (0.75, 0.545),
+        (0.01, 0.545),
     ]
     add_lathe_bmesh(bm, plinth_profile, segs=8, uv_cyl=True)
     bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 8.0, 3, "Z"))
+
+    # 8 Carved Sumeru Waist Recessed Niche Panels (壶门) & 8 Bold Corner Pilasters (角柱)
     for k in range(8):
-        ang = (k + 0.5) * (math.tau / 8.0)
-        for sub in (-0.16, 0.0, 0.16):
-            local_m = Matrix.Rotation(ang, 4, "Z") @ Matrix.Translation((0.625, sub, 0.29))
-            bmesh.ops.create_cube(bm, size=1.0, matrix=local_m @ Matrix.Diagonal((0.05, 0.12, 0.12, 1.0)))
+        ang_face = (k + 0.5) * (math.tau / 8.0)
+        ang_corner = k * (math.tau / 8.0) + math.pi / 8.0
+        # Corner vertical pilaster column framing each octagonal face
+        pil_m = Matrix.Rotation(ang_corner, 4, "Z") @ Matrix.Translation((0.635, 0.0, 0.30))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=pil_m @ Matrix.Diagonal((0.068, 0.068, 0.165, 1.0)))
+        # Raised carved lotus-scroll medallion & upper/lower molding frame inside each waist panel
+        face_m = Matrix.Rotation(ang_face, 4, "Z")
+        bmesh.ops.create_cube(bm, size=1.0, matrix=face_m @ Matrix.Translation((0.585, 0.0, 0.30)) @ Matrix.Diagonal((0.042, 0.24, 0.075, 1.0)))
+        for sub_y in (-0.145, 0.145):
+            bmesh.ops.create_cube(bm, size=1.0, matrix=face_m @ Matrix.Translation((0.592, sub_y, 0.30)) @ Matrix.Diagonal((0.036, 0.042, 0.125, 1.0)))
+
+    # 16 Sculpted 3D Upward Lotus Petals (仰莲瓣, Z=0.14..0.22) + 16 Inverted Lotus Petals (覆莲瓣, Z=0.38..0.45)
+    for p_i in range(16):
+        ang_p = (p_i + 0.5) * (math.tau / 16.0)
+        rot_p = Matrix.Rotation(ang_p, 4, "Z")
+        # Lower upward-flaring carved lotus petal
+        lo_m = rot_p @ Matrix.Translation((0.735, 0.0, 0.178)) @ Matrix.Rotation(math.radians(-22.0), 4, "Y")
+        bmesh.ops.create_cube(bm, size=1.0, matrix=lo_m @ Matrix.Diagonal((0.045, 0.135, 0.088, 1.0)))
+        # Upper downward-flaring carved lotus petal
+        hi_m = rot_p @ Matrix.Translation((0.728, 0.0, 0.415)) @ Matrix.Rotation(math.radians(22.0), 4, "Y")
+        bmesh.ops.create_cube(bm, size=1.0, matrix=hi_m @ Matrix.Diagonal((0.045, 0.132, 0.082, 1.0)))
+
     objs.append(create_mesh_obj("Plinth_Stone", bm, mat_stone, smooth=False))
 
+    # Darker damp-weathered square foundation step + beveled upper capstone rim
     bm_b = bmesh.new()
-    add_lathe_bmesh(bm_b, [(0.86, 0.0), (0.86, 0.05), (0.83, 0.07), (0.83, 0.0)], segs=8)
-    add_lathe_bmesh(bm_b, [(0.74, 0.48), (0.82, 0.48), (0.82, 0.53), (0.72, 0.545), (0.01, 0.545)], segs=8)
+    bmesh.ops.create_cube(bm_b, size=1.0, matrix=Matrix.Translation((0.0, 0.0, 0.032)) @ Matrix.Diagonal((1.74, 1.74, 0.064, 1.0)))
+    add_lathe_bmesh(bm_b, [(0.88, 0.04), (0.88, 0.095), (0.82, 0.115), (0.82, 0.04)], segs=8)
+    add_lathe_bmesh(bm_b, [(0.74, 0.475), (0.85, 0.475), (0.85, 0.532), (0.74, 0.548), (0.01, 0.548)], segs=8)
     bmesh.ops.rotate(bm_b, verts=bm_b.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 8.0, 3, "Z"))
     objs.append(create_mesh_obj("Plinth_StoneTrim", bm_b, mat_stone_trim, smooth=False))
     return join_objects(objs, "Censer_Stone_Plinth")
@@ -608,13 +652,17 @@ def main():
     clear_scene()
     tex = ensure_textures(TEX_DIR)
 
-    # Pale weathered Hanbaiyu limestone plinth (matching terrace marble, ZERO dark black basalt!)
+    # Carved weathered dark-grey Wudang bluestone octagonal Sumeru plinth (with real bluestone diffuse & normal!)
     mat_stone = make_mat_pbr(
         "MAT_Censer_Stone", (1.0, 1.0, 1.0, 1.0),
-        metallic=0.0, roughness=0.90,
-        base_tex=tex["stone_base"], nor_tex=tex["stone_nor"], nor_strength=1.0
+        metallic=0.0, roughness=0.92,
+        base_tex=tex["stone_base"], nor_tex=tex["stone_nor"], nor_strength=1.55
     )
-    mat_stone_trim = make_mat_pbr("MAT_Censer_StoneTrim", srgb_to_lin("#9F988C"), metallic=0.0, roughness=0.88)
+    mat_stone_trim = make_mat_pbr(
+        "MAT_Censer_StoneTrim", (1.0, 1.0, 1.0, 1.0),
+        metallic=0.0, roughness=0.94,
+        base_tex=tex["stone_base"], nor_tex=tex["stone_nor"], nor_strength=1.65
+    )
     mat_bronze_inscribed = make_mat_pbr(
         "MAT_Censer_Bronze_Inscribed", (1.0, 1.0, 1.0, 1.0),
         metallic=1.0, roughness=1.0,

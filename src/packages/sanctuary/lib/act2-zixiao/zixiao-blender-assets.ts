@@ -178,6 +178,64 @@ export function attachZixiaoBlenderAssets({
       const model = gltf.scene;
       let validHall = false;
       const patchedGlazeMats = new Set<THREE.Material>();
+      const patchedBounceMats = new Set<THREE.Material>();
+      const patchedSunMats = new Set<THREE.Material>();
+      const patchEaveBounceMat = (
+        mat: THREE.MeshStandardMaterial,
+        cacheKey: string,
+        bounceGain: number,
+      ): void => {
+        if (patchedBounceMats.has(mat)) return;
+        patchedBounceMats.add(mat);
+        mat.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader
+            .replace(
+              '#include <common>',
+              '#include <common>\nvarying vec3 vEaveW;\nvarying vec3 vEaveWN;',
+            )
+            .replace(
+              '#include <beginnormal_vertex>',
+              `#include <beginnormal_vertex>
+               vEaveWN = normalize(mat3(modelMatrix) * objectNormal);`,
+            )
+            .replace(
+              '#include <worldpos_vertex>',
+              `#include <worldpos_vertex>
+               vEaveW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+            );
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              '#include <common>',
+              '#include <common>\nvarying vec3 vEaveW;\nvarying vec3 vEaveWN;',
+            )
+            .replace(
+              '#include <emissivemap_fragment>',
+              `#include <emissivemap_fragment>
+               // Physically grounded upward warm limestone-plaza bounce light revealing ornate dougong, Caihua & walnut rafters beneath both eaves!
+               vec3 ebN = normalize(vEaveWN);
+               float underFace = smoothstep(-0.35, 0.85, -ebN.y);
+               float frontFace = smoothstep(-0.20, 0.85, ebN.z);
+               float tierLift = 0.80 + 0.20 * smoothstep(2.0, 12.0, vEaveW.y);
+               totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.80, 0.62) * ((0.18 + 0.56 * underFace + 0.28 * frontFace) * tierLift * ${bounceGain.toFixed(2)});`,
+            );
+        };
+        mat.customProgramCacheKey = () => cacheKey;
+      };
+      const patchSunlitCinnabarMat = (mat: THREE.MeshStandardMaterial, cacheKey: string): void => {
+        if (patchedSunMats.has(mat)) return;
+        patchedSunMats.add(mat);
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <lights_fragment_end>',
+            `#include <lights_fragment_end>
+             // Crisp sunlit Ming cinnabar highlight vs deep overhanging eave shadow contrast!
+             reflectedLight.indirectDiffuse *= 0.78;
+             reflectedLight.directDiffuse *= 1.32;`,
+          );
+        };
+        mat.customProgramCacheKey = () => cacheKey;
+      };
+
       model.traverse((obj) => {
         const ownOrParent = obj.name || obj.parent?.name || '';
         if (ownOrParent.startsWith('Hall_')) validHall = true;
@@ -203,23 +261,29 @@ export function attachZixiaoBlenderAssets({
             mn.includes('HanbaiyuBase') ||
             mn.includes('Basalt')
           ) {
-            m.envMapIntensity = mn.includes('RedWall') ? 0.2 : 0.16;
+            m.envMapIntensity = mn.includes('RedWall') ? 0.24 : 0.18;
+            if (mn.includes('RedWall')) {
+              if (m.normalScale) m.normalScale.set(1.5, 1.5);
+              patchSunlitCinnabarMat(m, 'wudang_hall_redwall_sun_v1');
+            }
             if (mn.includes('DarkCedar')) {
               m.side = THREE.DoubleSide;
-              m.roughness = 0.92;
-              m.envMapIntensity = 0.14;
-              // Deep shadowed dark walnut soffit (subtle warm bounce, ZERO washed pale glow!)
-              m.emissive = new THREE.Color(0x0e0906);
-              m.emissiveIntensity = 0.08;
+              m.color.setHex(0x1e130c);
+              m.roughness = 0.91;
+              m.envMapIntensity = 0.15;
+              m.emissive = new THREE.Color(0x000000);
+              m.emissiveIntensity = 0.0;
+              patchEaveBounceMat(m, 'wudang_hall_eave_cedar_v2', 0.28);
             }
             if (mn.includes('EaveRafters')) {
               m.side = THREE.DoubleSide;
-              // Deep shadowed dark walnut-umber rafters (ZERO white sawtooth teeth!)
-              m.color.setHex(0x2c1d14);
-              m.roughness = 0.88;
-              m.envMapIntensity = 0.16;
-              m.emissive = new THREE.Color(0x0f0a06);
-              m.emissiveIntensity = 0.06;
+              // Rich shadowed walnut rafters cleanly legible beneath both eaves (matching act2_target_b!)
+              m.color.setHex(0x3f2819);
+              m.roughness = 0.86;
+              m.envMapIntensity = 0.18;
+              m.emissive = new THREE.Color(0x000000);
+              m.emissiveIntensity = 0.0;
+              patchEaveBounceMat(m, 'wudang_hall_eave_rafters_v2', 0.48);
             }
             if (mn.includes('HanbaiyuBase') || mn.includes('GraniteSill')) {
               // Textured weathered grey Wudang bluestone column bases (NO smooth white cylinders!)
@@ -228,32 +292,44 @@ export function attachZixiaoBlenderAssets({
             }
           } else if (mn.includes('LatticeLit')) {
             // Keep flanking bays authentic carved cinnabar lattice (ZERO fake orange spotlight ovals!)
-            m.envMapIntensity = 0.22;
+            m.envMapIntensity = 0.24;
             m.emissive = new THREE.Color(0x000000);
             m.emissiveIntensity = 0.0;
+            if (m.normalScale) m.normalScale.set(1.55, 1.55);
+            patchSunlitCinnabarMat(m, 'wudang_hall_lattice_lit_sun_v1');
           } else if (
             mn.includes('Lattice') ||
             mn.includes('Dougong') ||
             mn.includes('HexiCaihua')
           ) {
-            m.envMapIntensity = mn.includes('Lattice') ? 0.2 : 0.26;
-            if (mn.includes('DougongPolychrome')) {
-              // Deep-toned shadowed imperial turquoise-jade dougong brackets
-              m.emissive = new THREE.Color(0x0c2226);
-              m.emissiveIntensity = 0.14;
+            m.envMapIntensity = mn.includes('Lattice') ? 0.24 : 0.3;
+            if (mn.includes('Lattice')) {
+              if (m.normalScale) m.normalScale.set(1.55, 1.55);
+              patchSunlitCinnabarMat(m, 'wudang_hall_lattice_sun_v1');
+            } else if (mn.includes('DougongPolychrome')) {
+              // Stately deep shadowed Ming royal blue-teal dougong brackets (ZERO neon pastel cyan!)
+              m.color.setHex(0x1b4b56);
+              m.emissive = new THREE.Color(0x000000);
+              m.emissiveIntensity = 0.0;
               m.roughness = 0.74;
+              patchEaveBounceMat(m, 'wudang_hall_eave_dougong_jade_v2', 0.46);
             } else if (mn.includes('DougongCrimson')) {
-              m.emissive = new THREE.Color(0x1c0b08);
-              m.emissiveIntensity = 0.1;
+              m.color.setHex(0x4e1b13);
+              m.emissive = new THREE.Color(0x000000);
+              m.emissiveIntensity = 0.0;
               m.roughness = 0.76;
+              patchEaveBounceMat(m, 'wudang_hall_eave_dougong_red_v2', 0.44);
             } else if (mn.includes('HexiCaihua')) {
-              m.emissive = new THREE.Color(0x14110e);
-              m.emissiveIntensity = 0.12;
+              m.emissive = new THREE.Color(0x000000);
+              m.emissiveIntensity = 0.0;
               m.roughness = 0.74;
+              patchEaveBounceMat(m, 'wudang_hall_eave_caihua_v2', 0.56);
             }
           } else if (mn.includes('CinnabarPillar')) {
-            m.envMapIntensity = 0.26;
-            m.roughness = 0.64;
+            m.color.setHex(0x662016);
+            m.envMapIntensity = 0.28;
+            m.roughness = 0.62;
+            patchSunlitCinnabarMat(m, 'wudang_hall_pillar_sun_v1');
           } else if (mn.includes('PeacockGlazeTile') || mn.includes('RidgeGoldGlaze')) {
             const isRidge = mn.includes('RidgeGoldGlaze');
             m.side = THREE.DoubleSide;
@@ -311,8 +387,8 @@ export function attachZixiaoBlenderAssets({
             m.roughness = mn.includes('PlaquesAtlas') ? 0.38 : 0.34;
           } else if (mn.includes('LanternSilk')) {
             m.envMapIntensity = 0.12;
-            m.emissive = new THREE.Color(0xff9e34);
-            m.emissiveIntensity = 2.65;
+            m.emissive = new THREE.Color(0xd97d22);
+            m.emissiveIntensity = 1.25;
           } else {
             m.envMapIntensity = 0.25;
           }
@@ -375,11 +451,11 @@ export function attachZixiaoBlenderAssets({
         haloMeshes.push(h);
       }
 
-      // Warm Candlelit Recessed Golden Sanctuary Shrine Interior for Shot A (p=0.405),
-      // smoothly dissolving to 0 before Shot B (p=0.455) so Act 3 stairs reveal cleanly through the doorway!
+      // Solemn Deep Shadowed Mahogany Daoist Sanctuary Interior Backdrop visible across BOTH Shot A (p=0.405)
+      // AND Shot B (p=0.455) so ZERO hollow white sky bleeds through the open doorway (dissolves cleanly at camZ < -83.5 for walkthrough!).
       doorGlowMat = new THREE.ShaderMaterial({
         transparent: true,
-        depthWrite: false,
+        depthWrite: true,
         side: THREE.DoubleSide,
         uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
         vertexShader: /* glsl */ `
@@ -396,54 +472,55 @@ export function attachZixiaoBlenderAssets({
           void main() {
             if (uOpacity < 0.01) discard;
             vec2 uv = vUv;
-            // Deep velvety shadowed obsidian-mahogany temple sanctuary with subtle warm backlit altar embers (ZERO bright yellow box!)
-            float archGlow = exp(-dot((uv - vec2(0.5, 0.28)) * vec2(2.4, 2.0), (uv - vec2(0.5, 0.28)) * vec2(2.4, 2.0)) * 2.4);
-            float ceilingShadow = 1.0 - smoothstep(0.46, 0.88, uv.y) * 0.92;
-            float sideShadow = smoothstep(0.02, 0.24, uv.x) * smoothstep(0.02, 0.24, 1.0 - uv.x);
-            vec3 alcove = mix(vec3(0.010, 0.005, 0.003), vec3(0.095, 0.044, 0.010), archGlow * ceilingShadow * (0.40 + 0.60 * sideShadow));
+            // Deep velvety dark mahogany-obsidian Daoist sanctuary chamber (ZERO bright yellow box behind censer & ZERO hollow sky!)
+            float archGlow = exp(-dot((uv - vec2(0.5, 0.24)) * vec2(2.6, 2.2), (uv - vec2(0.5, 0.24)) * vec2(2.6, 2.2)) * 2.8);
+            float ceilingShadow = 1.0 - smoothstep(0.42, 0.84, uv.y) * 0.94;
+            float sideShadow = smoothstep(0.03, 0.22, uv.x) * smoothstep(0.03, 0.22, 1.0 - uv.x);
+            vec3 alcove = mix(vec3(0.008, 0.004, 0.002), vec3(0.048, 0.022, 0.006), archGlow * ceilingShadow * (0.35 + 0.65 * sideShadow));
 
-            // Coffered timber transom shadow bars across upper doorway interior
-            float transomBar = smoothstep(0.74, 0.77, uv.y) * (1.0 - smoothstep(0.80, 0.83, uv.y));
-            alcove *= (1.0 - transomBar * 0.68);
+            // Coffered timber interior columns & upper transom crossbeams for genuine indoor depth
+            float colL = smoothstep(0.14, 0.16, uv.x) * (1.0 - smoothstep(0.20, 0.22, uv.x));
+            float colR = smoothstep(0.78, 0.80, uv.x) * (1.0 - smoothstep(0.84, 0.86, uv.x));
+            float transomBar = smoothstep(0.70, 0.73, uv.y) * (1.0 - smoothstep(0.78, 0.81, uv.y));
+            alcove = mix(alcove, vec3(0.022, 0.008, 0.004), clamp(colL + colR, 0.0, 1.0) * 0.68);
+            alcove *= (1.0 - transomBar * 0.74);
 
-            // Recessed gilded central Zhenwu shrine silhouette + dark lacquer altar table
-            float altarMask = (1.0 - smoothstep(0.24, 0.28, uv.y)) * smoothstep(0.14, 0.20, uv.x) * (1.0 - smoothstep(0.80, 0.86, uv.x));
-            float shrineArch = smoothstep(0.32, 0.36, uv.x) * (1.0 - smoothstep(0.64, 0.68, uv.x)) * smoothstep(0.25, 0.30, uv.y) * (1.0 - smoothstep(0.54, 0.62, uv.y));
-            float sx = (uv.x - 0.5) / 0.088;
-            float statueSil = exp(-(sx * sx)) * smoothstep(0.25, 0.31, uv.y) * (1.0 - smoothstep(0.48, 0.56, uv.y));
-            alcove = mix(alcove, vec3(0.20, 0.11, 0.032), shrineArch * 0.42);
-            alcove = mix(alcove, vec3(0.04, 0.018, 0.006), statueSil * 0.76);
-            alcove = mix(alcove, vec3(0.045, 0.020, 0.007), altarMask * 0.78);
+            // Recessed dim gilded Zhenwu shrine niche silhouette + dark lacquer altar table low in the chamber
+            float altarMask = (1.0 - smoothstep(0.21, 0.25, uv.y)) * smoothstep(0.16, 0.22, uv.x) * (1.0 - smoothstep(0.78, 0.84, uv.x));
+            float shrineArch = smoothstep(0.35, 0.39, uv.x) * (1.0 - smoothstep(0.61, 0.65, uv.x)) * smoothstep(0.22, 0.27, uv.y) * (1.0 - smoothstep(0.50, 0.58, uv.y));
+            float sx = (uv.x - 0.5) / 0.078;
+            float statueSil = exp(-(sx * sx)) * smoothstep(0.22, 0.28, uv.y) * (1.0 - smoothstep(0.45, 0.52, uv.y));
+            alcove = mix(alcove, vec3(0.105, 0.056, 0.016), shrineArch * 0.36);
+            alcove = mix(alcove, vec3(0.025, 0.011, 0.004), statueSil * 0.82);
+            alcove = mix(alcove, vec3(0.028, 0.012, 0.005), altarMask * 0.84);
 
-            // 4 Subtle Crisp Pinpoint Warm Flickering Sanctuary Candle Embers flanking the altar (act2_target_a!)
+            // 4 Tiny Crisp Pinpoint Warm Flickering Sanctuary Altar Candle Flames (delicate embers, ZERO blurry bright yellow ovals!)
             vec3 candles = vec3(0.0);
             float flick1 = 0.90 + 0.10 * sin(uTime * 3.4 + 0.4);
             float flick2 = 0.90 + 0.10 * cos(uTime * 2.9 + 1.8);
-            vec2 cPos0 = vec2(0.25, 0.30);
-            vec2 cPos1 = vec2(0.37, 0.27);
-            vec2 cPos2 = vec2(0.63, 0.27);
-            vec2 cPos3 = vec2(0.75, 0.30);
-            float g0 = exp(-dot((uv - cPos0) * vec2(17.0, 12.0), (uv - cPos0) * vec2(17.0, 12.0)));
-            float g1 = exp(-dot((uv - cPos1) * vec2(19.0, 13.0), (uv - cPos1) * vec2(19.0, 13.0)));
-            float g2 = exp(-dot((uv - cPos2) * vec2(19.0, 13.0), (uv - cPos2) * vec2(19.0, 13.0)));
-            float g3 = exp(-dot((uv - cPos3) * vec2(17.0, 12.0), (uv - cPos3) * vec2(17.0, 12.0)));
-            float halo0 = exp(-dot((uv - cPos0) * vec2(5.4, 4.6), (uv - cPos0) * vec2(5.4, 4.6)));
-            float halo3 = exp(-dot((uv - cPos3) * vec2(5.4, 4.6), (uv - cPos3) * vec2(5.4, 4.6)));
+            vec2 cPos0 = vec2(0.27, 0.28);
+            vec2 cPos1 = vec2(0.38, 0.26);
+            vec2 cPos2 = vec2(0.62, 0.26);
+            vec2 cPos3 = vec2(0.73, 0.28);
+            float g0 = exp(-dot((uv - cPos0) * vec2(44.0, 32.0), (uv - cPos0) * vec2(44.0, 32.0)));
+            float g1 = exp(-dot((uv - cPos1) * vec2(46.0, 34.0), (uv - cPos1) * vec2(46.0, 34.0)));
+            float g2 = exp(-dot((uv - cPos2) * vec2(46.0, 34.0), (uv - cPos2) * vec2(46.0, 34.0)));
+            float g3 = exp(-dot((uv - cPos3) * vec2(44.0, 32.0), (uv - cPos3) * vec2(44.0, 32.0)));
+            float halo0 = exp(-dot((uv - cPos0) * vec2(12.0, 10.0), (uv - cPos0) * vec2(12.0, 10.0)));
+            float halo3 = exp(-dot((uv - cPos3) * vec2(12.0, 10.0), (uv - cPos3) * vec2(12.0, 10.0)));
             float flames = (g0 + g3) * flick1 + (g1 + g2) * flick2;
-            candles += vec3(1.0, 0.78, 0.36) * flames * 0.82;
-            candles += vec3(0.86, 0.38, 0.08) * (halo0 + halo3) * 0.14 * flick1;
+            candles += vec3(1.0, 0.72, 0.28) * flames * 0.44;
+            candles += vec3(0.72, 0.28, 0.05) * (halo0 + halo3) * 0.04 * flick1;
 
             vec3 col = alcove + candles;
-            float edge = smoothstep(0.0, 0.04, uv.x) * smoothstep(0.0, 0.04, 1.0 - uv.x)
-                       * smoothstep(0.0, 0.04, uv.y) * smoothstep(0.0, 0.04, 1.0 - uv.y);
-            gl_FragColor = vec4(col, edge * 0.97 * uOpacity);
+            gl_FragColor = vec4(col, uOpacity);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }
         `,
       }) as NonNullable<typeof doorGlowMat>;
-      doorGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.68, 4.18), doorGlowMat);
-      doorGlowMesh.position.set(0.0, 2.08, -5.35);
+      doorGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 4.48), doorGlowMat);
+      doorGlowMesh.position.set(0.0, 2.22, -5.85);
       doorGlowMesh.renderOrder = 1;
       hallGroup.add(doorGlowMesh);
 
@@ -481,11 +558,12 @@ export function attachZixiaoBlenderAssets({
           if (!isStandardMaterial(m)) continue;
           const mn = m.name || '';
           if (mn.includes('Stone') || mn.includes('Basalt')) {
-            // Weathered mossy grey Wudang bluestone octagonal plinth matching stairs & Danbi!
-            m.color.setHex(mn.includes('Trim') ? 0x5c6260 : 0x727875);
+            // Carved real bluestone octagonal Sumeru plinth (neutral tint letting packed bluestone_diff/nor shine crisply!)
+            m.color.setHex(mn.includes('Trim') ? 0x7e8380 : 0x9fa4a1);
             m.envMapIntensity = 0.14;
             m.roughness = 0.92;
             m.metalness = 0.0;
+            if (m.normalScale) m.normalScale.set(1.75, 1.75);
           } else if (mn.includes('Ember')) {
             m.envMapIntensity = 0.08;
             state.censerEmberMat = m;
@@ -523,7 +601,8 @@ export function attachZixiaoBlenderAssets({
         const isPedestal = ch.name === 'Censer_Island_Pedestal';
         if (!isWisp && !isHit && !isPedestal) ch.visible = false;
         if (isWisp) {
-          ch.position.y = 3.75;
+          // Align incense origin directly inside bronze cauldron mouth (y = 2.00m) beneath the hexagonal pagoda canopy!
+          ch.position.y = 3.28;
         }
       }
       if (censer.hitMesh) {
@@ -644,9 +723,16 @@ export function attachZixiaoBlenderAssets({
             canopyOnly: true,
           },
           {
-            pos: [22.8, TERRACE2_Y + 9.6, -102.5],
+            pos: [22.4, TERRACE2_Y + 9.2, -102.0],
             rot: [-0.02, -0.16, 0.05],
             scale: [2.1, 2.2, 2.0],
+            canopyOnly: true,
+          },
+          {
+            pos: [18.8, TERRACE2_Y + 6.4, -93.8],
+            rot: [0.02, -0.24, 0.04],
+            scale: [1.55, 1.65, 1.55],
+            canopyOnly: true,
           },
         ];
         pinePlacements.forEach((pp) => {
@@ -1183,10 +1269,10 @@ export function attachZixiaoBlenderAssets({
           }
         }
         if (doorGlowMat && doorGlowMesh) {
-          // Warm candlelit recessed golden shrine visible at Shot A (p=0.405, camZ ~ -68.8),
-          // smoothly dissolving to 0 by camZ=-73.8 so Act 3 stairs shine clearly in Shot B (p=0.455, camZ ~ -75.3)!
+          // Keep solemn dark shadowed Daoist sanctuary interior enclosed across BOTH Shot A (p=0.405, camZ ~ -68.8)
+          // AND Shot B (p=0.455, camZ ~ -75.3), smoothly opening only as the user walks right up to the doorway (camZ < -83.5)!
           const doorVis =
-            showHall3D && camZ > -74.0 ? THREE.MathUtils.smoothstep(camZ, -73.8, -70.6) : 0.0;
+            showHall3D && camZ > -89.5 ? THREE.MathUtils.smoothstep(camZ, -89.5, -83.5) : 0.0;
           doorGlowMesh.visible = doorVis > 0.01;
           doorGlowMat.uniforms.uTime.value = t;
           doorGlowMat.uniforms.uOpacity.value = doorVis;
@@ -1199,10 +1285,10 @@ export function attachZixiaoBlenderAssets({
       }
       if (state.hallWarmLight) {
         const warmActive = state.hasHall && camZ < -42.0 && camZ > -122.0;
-        const flick = Math.sin(t * 2.1) * 0.28;
-        state.hallWarmLight.intensity = warmActive ? 3.4 + flick + state.sunSweepVal * 3.5 : 0.0;
+        const flick = Math.sin(t * 2.1) * 0.18;
+        state.hallWarmLight.intensity = warmActive ? 2.1 + flick + state.sunSweepVal * 3.0 : 0.0;
         hallDeepWarmLight.intensity = warmActive
-          ? 2.2 + flick * 0.5 + state.sunSweepVal * 2.2
+          ? 1.35 + flick * 0.4 + state.sunSweepVal * 1.8
           : 0.0;
       }
       if (state.censerEmberMat) {

@@ -172,96 +172,96 @@ function smoothBell(d: number, radius: number): number {
 }
 
 export function evalDanbiReliefHeight(u: number, v: number): number {
-  // Border molding frame (外框双线脚)
+  // Deep chiseled Ming imperial border frame (外框双线脚) with sharp carved trench separating inner dragon panel
   const bx = Math.min(u, 1.0 - u);
   const by = Math.min(v, 1.0 - v);
   const bDist = Math.min(bx * 2.0, by * 4.0);
-  if (bDist < 0.085) {
-    const ridge = smoothBell(bDist - 0.042, 0.042);
-    return 0.56 + 0.34 * ridge;
+  if (bDist < 0.082) {
+    const ridge = smoothBell(bDist - 0.04, 0.036);
+    return 0.58 + 0.36 * ridge;
   }
-  const innerFrame = smoothBell(bDist - 0.115, 0.022) * 0.42;
+  const innerFrame = smoothBell(bDist - 0.112, 0.018) * 0.52;
 
-  let h = 0.08 + innerFrame;
+  let h = 0.04 + innerFrame;
 
-  // Sea waves & sacred peak at bottom (海水江崖, v in [0.74, 0.96])
+  // Crisp deeply carved sea waves & sacred cliff peak at bottom (海水江崖, v in [0.74, 0.96])
   if (v > 0.74 && v < 0.96) {
-    const waveEnv = Math.min(1.0, (v - 0.74) / 0.06) * Math.min(1.0, (0.96 - v) / 0.04);
+    const waveEnv = Math.min(1.0, (v - 0.74) / 0.05) * Math.min(1.0, (0.96 - v) / 0.035);
     const waveX = (u * 5.0) % 1.0;
     const waveY = ((v - 0.74) * 18.0) % 1.0;
     const arch = Math.sqrt(Math.max(0.0, 1.0 - Math.pow((waveX - 0.5) * 2.0, 2)));
-    const crest = smoothBell(waveY - arch * 0.65, 0.34);
-    h = Math.max(h, 0.16 + crest * 0.44 * waveEnv);
+    const crest = smoothBell(waveY - arch * 0.65, 0.28);
+    h = Math.max(h, 0.12 + crest * 0.58 * waveEnv);
     // Central triangular sacred cliff peak (寿山石崖)
-    const peakW = 0.14 * Math.max(0.0, (v - 0.76) / 0.18);
+    const peakW = 0.145 * Math.max(0.0, (v - 0.76) / 0.18);
     if (Math.abs(u - 0.5) < peakW) {
       const pf = 1.0 - Math.abs(u - 0.5) / Math.max(peakW, 0.001);
-      h = Math.max(h, 0.28 + 0.52 * pf * waveEnv);
+      h = Math.max(h, 0.26 + 0.62 * pf * waveEnv);
     }
   }
 
-  // Sculpted S-Coiled Imperial Ming Cloud Dragon (高浮雕盘龙, v in [0.12, 0.84])
-  if (v > 0.12 && v < 0.84) {
-    const bodyT = (v - 0.22) / 0.56;
-    const bodyMask = bodyT >= 0.0 && bodyT <= 1.0 ? Math.sin(bodyT * Math.PI) ** 0.35 : 0.0;
-    const spineU = 0.5 + 0.19 * Math.sin(bodyT * Math.PI * 2.55 + 0.35);
+  // Sculpted S-Coiled Imperial Ming Cloud Dragon (高浮雕盘龙, v in [0.11, 0.84])
+  if (v > 0.11 && v < 0.84) {
+    const bodyT = (v - 0.21) / 0.57;
+    const bodyMask = bodyT >= 0.0 && bodyT <= 1.0 ? Math.sin(bodyT * Math.PI) ** 0.32 : 0.0;
+    const spineU = 0.5 + 0.2 * Math.sin(bodyT * Math.PI * 2.55 + 0.35);
     const du = u - spineU;
-    const bodyW = 0.092 + 0.025 * Math.sin(bodyT * Math.PI);
+    const bodyW = 0.088 + 0.024 * Math.sin(bodyT * Math.PI);
     const torso = smoothBell(du, bodyW) * bodyMask;
-    // Sculpted dragon scales & raised dorsal ridge (龙鳞背脊)
-    const scales = 0.86 + 0.14 * Math.sin(v * 145.0 + du * 42.0);
-    const dorsal = smoothBell(du, bodyW * 0.32) * bodyMask * 0.24;
-    h = Math.max(h, 0.12 + (torso * 0.72 * scales + dorsal));
+    // Crisp sculpted dragon scales & raised dorsal spine (龙鳞背脊)
+    const scales = 0.82 + 0.18 * Math.sin(v * 155.0 + du * 46.0);
+    const dorsal = smoothBell(du, bodyW * 0.28) * bodyMask * 0.32;
+    h = Math.max(h, 0.08 + (torso * 0.78 * scales + dorsal));
 
     // Dragon head medallion near upper center (龙头浮雕, u=0.5, v=0.22)
-    const dh = Math.hypot((u - 0.5) * 1.15, (v - 0.225) * 2.35);
-    const head = smoothBell(dh, 0.165);
-    const brow = smoothBell(Math.hypot((u - 0.5) * 1.4, (v - 0.205) * 3.0), 0.085);
-    h = Math.max(h, 0.14 + head * 0.78 + brow * 0.16);
+    const dh = Math.hypot((u - 0.5) * 1.15, (v - 0.22) * 2.35);
+    const head = smoothBell(dh, 0.16);
+    const brow = smoothBell(Math.hypot((u - 0.5) * 1.4, (v - 0.2) * 3.1), 0.08);
+    h = Math.max(h, 0.1 + head * 0.84 + brow * 0.2);
 
-    // Sacred Flaming Pearl (火珠, u=0.5, v=0.125)
-    const dp = Math.hypot((u - 0.5) * 1.2, (v - 0.125) * 2.5);
-    const pearl = smoothBell(dp, 0.082);
-    const pearlHalo = smoothBell(Math.abs(dp - 0.11), 0.028) * 0.36;
-    h = Math.max(h, 0.14 + pearl * 0.86 + pearlHalo);
+    // Sacred Flaming Pearl (火珠, u=0.5, v=0.12)
+    const dp = Math.hypot((u - 0.5) * 1.2, (v - 0.12) * 2.5);
+    const pearl = smoothBell(dp, 0.078);
+    const pearlHalo = smoothBell(Math.abs(dp - 0.108), 0.024) * 0.44;
+    h = Math.max(h, 0.1 + pearl * 0.9 + pearlHalo);
 
     // 4 Outstretched Dragon Claws & Limbs
     const limbs: readonly (readonly [number, number, number, number])[] = [
-      [0.34, 0.34, 0.11, 0.05],
-      [0.66, 0.44, 0.11, 0.05],
-      [0.34, 0.58, 0.11, 0.05],
-      [0.66, 0.67, 0.11, 0.05],
+      [0.33, 0.34, 0.105, 0.046],
+      [0.67, 0.44, 0.105, 0.046],
+      [0.33, 0.58, 0.105, 0.046],
+      [0.67, 0.67, 0.105, 0.046],
     ];
     for (const [lu, lv, rx, ry] of limbs) {
       const ld = Math.hypot((u - lu) / rx, (v - lv) / ry);
-      h = Math.max(h, 0.14 + smoothBell(ld, 1.0) * 0.56);
+      h = Math.max(h, 0.1 + smoothBell(ld, 1.0) * 0.64);
     }
   }
 
-  // Dense Interlocking Ruyi Cloud Scrolls (高浮雕祥云卷草) flanking left & right
+  // Crisp High-Relief Ruyi Cloud Scrolls (高浮雕祥云卷草) flanking left & right
   const clouds: readonly (readonly [number, number, number])[] = [
-    [0.24, 0.17, 0.095],
-    [0.76, 0.17, 0.095],
-    [0.22, 0.31, 0.105],
-    [0.78, 0.31, 0.105],
-    [0.24, 0.46, 0.1],
-    [0.76, 0.46, 0.1],
-    [0.22, 0.61, 0.105],
-    [0.78, 0.61, 0.105],
-    [0.25, 0.73, 0.095],
-    [0.75, 0.73, 0.095],
+    [0.24, 0.17, 0.092],
+    [0.76, 0.17, 0.092],
+    [0.22, 0.31, 0.1],
+    [0.78, 0.31, 0.1],
+    [0.24, 0.46, 0.096],
+    [0.76, 0.46, 0.096],
+    [0.22, 0.61, 0.1],
+    [0.78, 0.61, 0.1],
+    [0.25, 0.73, 0.092],
+    [0.75, 0.73, 0.092],
   ];
   for (const [cu, cv, cr] of clouds) {
     const dc = Math.hypot((u - cu) * 1.05, (v - cv) * 2.15);
-    const puff = smoothBell(dc, cr * 1.45);
-    const swirl = 0.72 + 0.28 * Math.sin(Math.atan2((v - cv) * 2.0, u - cu) * 3.0 + dc * 28.0);
-    h = Math.max(h, 0.14 + puff * 0.54 * swirl);
+    const puff = smoothBell(dc, cr * 1.4);
+    const swirl = 0.68 + 0.32 * Math.sin(Math.atan2((v - cv) * 2.0, u - cu) * 3.0 + dc * 30.0);
+    h = Math.max(h, 0.1 + puff * 0.62 * swirl);
   }
 
-  // Subtle chiseled limestone grain
+  // Chiseled limestone surface micro-grain
   const grain =
-    vnoise(u * 22.0, v * 44.0, 22, 44) * 0.6 + vnoise(u * 64.0, v * 128.0, 64, 128) * 0.4;
-  return Math.min(1.0, Math.max(0.0, h * 0.88 + grain * 0.12));
+    vnoise(u * 24.0, v * 48.0, 24, 48) * 0.6 + vnoise(u * 68.0, v * 136.0, 68, 136) * 0.4;
+  return Math.min(1.0, Math.max(0.0, h * 0.9 + grain * 0.1));
 }
 
 export function applyWudangBluestoneCraftShader(
@@ -341,10 +341,10 @@ export function applyWudangBluestoneCraftShader(
 export function buildSculpted3DDanbiGeometry(
   width: number,
   length: number,
-  reliefDepth = 0.095,
+  reliefDepth = 0.115,
 ): THREE.BufferGeometry {
-  const segX = 64;
-  const segZ = 128;
+  const segX = 80;
+  const segZ = 160;
   const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -356,11 +356,11 @@ export function buildSculpted3DDanbiGeometry(
     const v = 1.0 - uv.getY(i);
     const h = evalDanbiReliefHeight(u, v);
     pos.setY(i, h * reliefDepth);
-    // High-contrast carved stone crevice AO baked into vertex colors (neutral-warm granite, ZERO violet!)
-    const cavity = 0.34 + 0.72 * Math.pow(h, 1.15);
-    cols[i * 3] = Math.min(1.0, cavity * 0.96);
-    cols[i * 3 + 1] = Math.min(1.0, cavity * 0.96);
-    cols[i * 3 + 2] = Math.min(1.0, cavity * 0.91);
+    // Crisp sunlit limestone ridge crests vs deeply shadowed carved stone beds (ZERO flat blur!)
+    const cavity = 0.22 + 0.84 * Math.pow(h, 1.08);
+    cols[i * 3] = Math.min(1.0, cavity * 0.98);
+    cols[i * 3 + 1] = Math.min(1.0, cavity * 0.97);
+    cols[i * 3 + 2] = Math.min(1.0, cavity * 0.92);
   }
   pos.needsUpdate = true;
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
@@ -395,18 +395,18 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
       const micro = vnoise(u * 32, v * 64, 32, 64) * 0.55 + vnoise(u * 96, v * 192, 96, 192) * 0.45;
       hBuf[y * W + x] = h * 0.86 + micro * 0.14;
 
-      // High-contrast chiseled weathered grey Wudang bluestone (dark carved stone beds vs crisp sunlit dragon crests — ZERO lavender!)
-      const ao = 0.26 + 0.74 * Math.pow(h, 1.18);
-      const weather = 0.86 + (micro - 0.5) * 0.24;
+      // High-contrast chiseled weathered Wudang bluestone (deep charcoal carved recesses vs bright sunlit dragon & cloud crests!)
+      const ao = 0.18 + 0.86 * Math.pow(h, 1.08);
+      const weather = 0.88 + (micro - 0.5) * 0.24;
       const tone = ao * weather;
-      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(176 * tone)));
-      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(176 * tone)));
-      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(168 * tone)));
+      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(196 * tone)));
+      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(194 * tone)));
+      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(184 * tone)));
       dImg.data[idx + 3] = 255;
 
       const rv = Math.min(
         255,
-        Math.max(182, Math.round((0.95 - h * 0.16 + (0.5 - micro) * 0.08) * 255)),
+        Math.max(172, Math.round((0.95 - h * 0.2 + (0.5 - micro) * 0.08) * 255)),
       );
       gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
       gImg.data[idx + 3] = 255;
@@ -414,7 +414,7 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   }
   dCtx.putImageData(dImg, 0, 0);
   gCtx.putImageData(gImg, 0, 0);
-  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 11.2, false, false);
+  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 13.8, false, false);
 
   return {
     map: toTex(diffCv, true, maxAniso, false),
@@ -988,8 +988,8 @@ export function buildMingBronzeCenser({
         float wispMask = smoothstep(0.28, 0.86, n1 * 0.60 + n2 * 0.40);
         float core = (f1 + f2 + f3) * wispMask;
         float edgeX = smoothstep(0.0, 0.28, vUv.x) * smoothstep(0.0, 0.28, 1.0 - vUv.x);
-        float vertFade = smoothstep(0.05, 0.22, y) * (1.0 - smoothstep(0.44, 0.96, y));
-        float alpha = core * edgeX * vertFade * faceFade * (0.30 + 0.28 * uBoost) * uOpacity;
+        float vertFade = smoothstep(0.05, 0.18, y) * (1.0 - smoothstep(0.46, 0.96, y));
+        float alpha = core * edgeX * vertFade * faceFade * (0.34 + 0.28 * uBoost) * uOpacity;
         if (!(alpha >= 0.006)) discard;
         float rimLit = smoothstep(0.24, 0.84, n2);
         vec3 col = mix(vec3(0.84, 0.86, 0.89), vec3(1.0, 0.96, 0.90), 0.45 + 0.38 * rimLit + 0.16 * uBoost);
@@ -1000,12 +1000,12 @@ export function buildMingBronzeCenser({
     `,
   }) as CenserIncenseShaderMat;
 
-  // Dual softly angled smoke planes (NEVER edge-on 80 deg!) so curling smoke reads volumetrically with ZERO vertical line seam!
-  const wispA = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 3.65), incenseMat);
-  wispA.position.set(0.12, 3.62, 0.02);
+  // Dual softly angled smoke planes rising directly from inside cauldron mouth beneath pagoda eaves (ZERO finial-chimney look!)
+  const wispA = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 3.2), incenseMat);
+  wispA.position.set(0.1, 3.28, 0.02);
   wispA.renderOrder = 5;
-  const wispB = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 3.45), incenseMat);
-  wispB.position.set(0.06, 3.74, -0.08);
+  const wispB = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 3.05), incenseMat);
+  wispB.position.set(0.05, 3.38, -0.08);
   wispB.rotation.y = 0.34;
   wispB.renderOrder = 5;
   group.add(wispA, wispB);
@@ -1141,8 +1141,8 @@ export function buildMingCloisterWings({
       normalMap: wallNor,
       normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: wallRough,
-      color: 0x8f938f,
-      roughness: 0.92,
+      color: 0x9c988e,
+      roughness: 0.91,
       metalness: 0.0,
       envMapIntensity: 0.14,
     }),

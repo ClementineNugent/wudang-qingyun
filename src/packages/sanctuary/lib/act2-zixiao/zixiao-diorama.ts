@@ -455,20 +455,46 @@ export function buildZixiaoRoyalPlaza({
   hallSillPlinthR.position.set(6.1, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
   plazaGroup.add(upperDeck, hallSillPlinthL, hallSillPlinthR);
 
-  // Flanking Grey-Tiled Ming Courtyard Side-Halls (`东西配殿`) peeking cleanly behind left & right courtyard walls (matches act2_target_a/b!)
+  // Authentic Warm Weathered Limestone & Curved Peacock-Slate Ming Courtyard Side-Halls (`东西配殿`, ZERO boxy dark sheds!)
+  const sideHallWallMat = applyWudangBluestoneCraftShader(
+    new THREE.MeshStandardMaterial({
+      map: ashlarDiff,
+      normalMap: ashlarNor,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: ashlarRough,
+      color: 0xa29c91,
+      roughness: 0.9,
+      metalness: 0.0,
+      envMapIntensity: 0.16,
+    }),
+    {
+      cacheKey: 'wudang_act2_sidehall_wall_v1',
+      baseY: TERRACE2_Y + 0.5,
+      indirectScale: 0.56,
+      directScale: 1.28,
+      mossGain: 0.22,
+      mortarGain: 0.18,
+    },
+  );
+  const sideHallTimberMat = new THREE.MeshStandardMaterial({
+    color: 0x4e2117,
+    roughness: 0.72,
+    metalness: 0.02,
+    envMapIntensity: 0.2,
+  });
   const sideHallRoofMat = new THREE.MeshStandardMaterial({
     map: materials.tileMaps.diff,
     normalMap: materials.tileMaps.nor,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    color: 0x627074,
-    roughness: 0.68,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    color: 0x43686f,
+    roughness: 0.56,
     metalness: 0.04,
-    envMapIntensity: 0.28,
+    envMapIntensity: 0.44,
   });
   const sideHallGableShape = new THREE.Shape([
-    new THREE.Vector2(-2.25, 0.0),
-    new THREE.Vector2(2.25, 0.0),
-    new THREE.Vector2(0.0, 1.55),
+    new THREE.Vector2(-2.2, 0.0),
+    new THREE.Vector2(2.2, 0.0),
+    new THREE.Vector2(0.0, 1.48),
   ]);
   const sideHallGableGeo = new THREE.ExtrudeGeometry(sideHallGableShape, {
     depth: 0.34,
@@ -477,29 +503,42 @@ export function buildZixiaoRoyalPlaza({
   sideHallGableGeo.translate(0, 0, -0.17);
   for (const sd of [-1, 1] as const) {
     const shGrp = new THREE.Group();
-    shGrp.position.set(sd * 14.35, TERRACE2_Y + 0.45, -88.4);
-    const shWall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.1, 6.2), hanbaiyuWallMat);
-    shWall.position.set(0, 1.55, 0);
+    shGrp.position.set(sd * 14.75, TERRACE2_Y + 0.55, -90.2);
+    const shWall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.15, 6.8), sideHallWallMat);
+    shWall.position.set(0, 1.58, 0);
     shWall.castShadow = true;
     shWall.receiveShadow = true;
-    const gableFront = new THREE.Mesh(sideHallGableGeo, hanbaiyuStoneMat);
-    gableFront.position.set(0, 3.05, 3.05);
+    // Ming cinnabar corner columns + carved timber fascia bar under curved eaves
+    for (const cx of [-2.12, 2.12] as const) {
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.12, 3.18, 8),
+        sideHallTimberMat,
+      );
+      col.position.set(cx, 1.59, 3.36);
+      shGrp.add(col);
+    }
+    const shFascia = new THREE.Mesh(new THREE.BoxGeometry(4.56, 0.34, 0.24), sideHallTimberMat);
+    shFascia.position.set(0, 2.98, 3.38);
+    const gableFront = new THREE.Mesh(sideHallGableGeo, sideHallWallMat);
+    gableFront.position.set(0, 3.12, 3.34);
     gableFront.castShadow = true;
     gableFront.receiveShadow = true;
-    // Double-sloped pitched Ming grey-tile roof slopes + central ridge beam
+    // Authentic curved Ming double-sloped glazed roof eaves (`makeMingCurvedEaveGeo`) + ridge finials
     for (const rSd of [-1, 1] as const) {
-      const slope = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.14, 7.1), sideHallRoofMat);
-      slope.position.set(rSd * 1.18, 3.85, 0);
-      slope.rotation.z = -rSd * 0.62;
-      slope.castShadow = true;
-      slope.receiveShadow = true;
-      shGrp.add(slope);
+      const curvedSlope = new THREE.Mesh(
+        materials.makeMingCurvedEaveGeo(7.6, 2.65, 1.48, 0.14, 0.22, rSd),
+        sideHallRoofMat,
+      );
+      curvedSlope.position.set(0, 3.16, 0);
+      curvedSlope.castShadow = true;
+      curvedSlope.receiveShadow = true;
+      shGrp.add(curvedSlope);
     }
-    const shRidge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 7.2), sideHallRoofMat);
-    shRidge.position.set(0, 4.74, 0);
-    const shFinialF = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.26), sideHallRoofMat);
-    shFinialF.position.set(0, 4.92, 3.45);
-    shGrp.add(shWall, gableFront, shRidge, shFinialF);
+    const shRidge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 7.65), sideHallRoofMat);
+    shRidge.position.set(0, 4.68, 0);
+    const shFinialF = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.26), sideHallRoofMat);
+    shFinialF.position.set(0, 4.86, 3.75);
+    shGrp.add(shWall, shFascia, gableFront, shRidge, shFinialF);
     plazaGroup.add(shGrp);
   }
 
@@ -525,8 +564,8 @@ export function buildZixiaoRoyalPlaza({
   danbiBaseSlab.castShadow = true;
   danbiBaseSlab.receiveShadow = true;
 
-  // Real 3D vertex-displaced 64x128 high-relief carved cloud-dragon stone surface catching directional raking sunlight!
-  const danbiReliefGeo = buildSculpted3DDanbiGeometry(2.44, rampLen - 0.08, 0.095);
+  // Real 3D vertex-displaced 80x160 high-relief carved cloud-dragon stone surface catching directional raking sunlight!
+  const danbiReliefGeo = buildSculpted3DDanbiGeometry(2.44, rampLen - 0.08, 0.115);
   const danbiMesh = new THREE.Mesh(danbiReliefGeo, danbiMat);
   danbiMesh.position.set(0, rampMidY + 0.044, rampMidZ);
   danbiMesh.rotation.x = rampAng;
@@ -866,21 +905,22 @@ export function buildZixiaoRoyalPlaza({
           float alpha = rawAlpha * uOpacity;
 
           if (alpha < 0.015) discard;
-          // Crisp stratified Wudang karst peaks with soft bottom mist & sunlit limestone ridges (ZERO hard card cutoffs!)
-          float ridgeLight = smoothstep(0.32, 0.92, vUv.y);
+          // Crisp stratified Wudang karst peaks with organic wavy mountain-valley mist fade (ZERO vertical cut seams & ZERO flat white horizontal fog wall!)
+          float ridgeLight = smoothstep(0.30, 0.92, vUv.y);
           float drift = sin(vUv.x * 3.8 + uTime * 0.12) * 0.5 + 0.5;
           col = mix(col, col * vec3(1.06, 1.04, 0.95), ridgeLight * 0.52);
           col *= (0.94 + 0.06 * drift * ridgeLight);
-          float sideFeather = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x);
-          float baseFeather = smoothstep(0.06, 0.28, vUv.y);
+          float sideFeather = smoothstep(0.0, 0.05, vUv.x) * smoothstep(0.0, 0.05, 1.0 - vUv.x);
+          float mistWave = sin(vUv.x * 11.0 + uTime * 0.05) * 0.035 + sin(vUv.x * 23.0 + 1.4) * 0.020;
+          float baseFeather = smoothstep(0.01, 0.16, vUv.y + mistWave);
           alpha *= sideFeather * baseFeather * (1.0 - smoothstep(0.18, 0.78, uPassThrough));
           col *= mix(1.0, 0.50, uInspectMix);
 
           float dist = length(cameraPosition - vW);
           float fd = uFogDensity * uFogScale * dist * (1.0 - uInspectMix * 0.85);
-          float maxFog = mix(0.26, 0.72, uPreArchFog);
+          float maxFog = mix(0.24, 0.68, uPreArchFog);
           float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, maxFog);
-          vec3 valleyMist = mix(uFogColor, vec3(0.88, 0.90, 0.88), 0.36);
+          vec3 valleyMist = mix(uFogColor, vec3(0.76, 0.83, 0.88), 0.34);
           col = mix(col, valleyMist, fogF);
 
           if (alpha < 0.01) discard;
@@ -934,23 +974,23 @@ export function buildZixiaoRoyalPlaza({
         float wisp = smoothstep(0.36, 0.86, c);
         float edgeX = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
         float edgeY = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.60, 1.0, vUv.y));
-        // Keep central upper-roof sky corridor airy & clear while mist weaves through left/right mountain valleys!
-        float centerClear = 0.16 + 0.84 * smoothstep(0.10, 0.38, abs(vUv.x - 0.5));
-        float a = wisp * edgeX * edgeY * centerClear * 0.18 * uOpacity;
+        // Keep central upper-roof sky corridor airy & clear while organic mist drifts across mountain valleys!
+        float centerClear = 0.22 + 0.78 * smoothstep(0.08, 0.36, abs(vUv.x - 0.5));
+        float a = wisp * edgeX * edgeY * centerClear * 0.22 * uOpacity;
         if (a < 0.005) discard;
-        vec3 col = mix(uFogColor, vec3(0.97, 0.96, 0.92), 0.62);
+        vec3 col = mix(uFogColor, vec3(0.92, 0.94, 0.95), 0.52);
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   }) as MidMistShaderMat;
-  const midMistMesh = new THREE.Mesh(new THREE.PlaneGeometry(66.0, 9.2), midMistMat);
-  midMistMesh.position.set(0.0, TERRACE2_Y + 13.8, -110.5);
+  const midMistMesh = new THREE.Mesh(new THREE.PlaneGeometry(70.0, 8.6), midMistMat);
+  midMistMesh.position.set(0.0, TERRACE2_Y + 9.4, -109.5);
   midMistMesh.renderOrder = 2;
   root.add(midMistMesh);
 
-  // Genuine Diagonal Upper-Left Volumetric Golden Morning God-Rays piercing through the left pines in Shot B (act2_target_b!)
+  // Crisp Diagonal Upper-Left Silvery-Gold Morning God-Rays piercing through the left pines into Shot B (act2_target_b!)
   const sunbeamMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -972,21 +1012,21 @@ export function buildZixiaoRoyalPlaza({
       uniform float uOpacity;
       varying vec2 vUv;
       void main() {
-        // Crisp distinct silvery-gold morning volumetric sun shafts fanning behind the left pines (ZERO muddy orange smog!)
-        vec2 origin = vec2(0.08, 1.24);
+        // Crisp distinct silvery-gold morning volumetric sun shafts fanning down-right from upper-left pines (ZERO muddy orange smog!)
+        vec2 origin = vec2(0.06, 1.20);
         vec2 d = vUv - origin;
         float dist = length(d);
         float ang = atan(d.x, max(-d.y, 0.05));
-        float s1 = 0.5 + 0.5 * sin(ang * 15.0 + uTime * 0.09 + 0.4);
-        float s2 = 0.5 + 0.5 * sin(ang * 25.0 - uTime * 0.06 + 1.9);
-        float s3 = 0.5 + 0.5 * cos(ang * 8.0 + 0.8);
-        float shafts = pow(max(s1, 0.0001), 2.6) * 0.56 + pow(max(s2, 0.0001), 2.2) * 0.22 + s3 * 0.22;
-        float distFade = smoothstep(0.08, 0.34, dist) * (1.0 - smoothstep(0.54, 1.24, dist));
-        float boxFade = smoothstep(0.04, 0.24, vUv.x) * smoothstep(0.04, 0.26, 1.0 - vUv.x)
-                      * smoothstep(0.04, 0.26, vUv.y) * smoothstep(0.04, 0.22, 1.0 - vUv.y);
-        float a = shafts * distFade * boxFade * 0.36 * uOpacity;
+        float s1 = 0.5 + 0.5 * sin(ang * 18.0 + uTime * 0.08 + 0.3);
+        float s2 = 0.5 + 0.5 * sin(ang * 30.0 - uTime * 0.05 + 1.8);
+        float s3 = 0.5 + 0.5 * cos(ang * 10.0 + 0.9);
+        float shafts = pow(max(s1, 0.0001), 3.2) * 0.62 + pow(max(s2, 0.0001), 2.6) * 0.24 + s3 * 0.14;
+        float distFade = smoothstep(0.06, 0.30, dist) * (1.0 - smoothstep(0.56, 1.24, dist));
+        float boxFade = smoothstep(0.04, 0.22, vUv.x) * smoothstep(0.04, 0.26, 1.0 - vUv.x)
+                      * smoothstep(0.04, 0.26, vUv.y) * smoothstep(0.04, 0.20, 1.0 - vUv.y);
+        float a = shafts * distFade * boxFade * 0.44 * uOpacity;
         if (a < 0.004) discard;
-        vec3 col = mix(vec3(1.0, 0.92, 0.74), vec3(1.0, 0.98, 0.92), smoothstep(0.28, 0.86, shafts));
+        vec3 col = mix(vec3(1.0, 0.94, 0.80), vec3(1.0, 0.99, 0.95), smoothstep(0.24, 0.84, shafts));
         gl_FragColor = vec4(col, a);
       }
     `,
@@ -998,9 +1038,9 @@ export function buildZixiaoRoyalPlaza({
     readonly rot: readonly [number, number, number];
     readonly size: readonly [number, number];
   }[] = [
-    // Placed strictly BEHIND front pines & upper-left eaves so pine needles silhouette crisply against sunlit diagonal rays (act2_target_b!)
-    { pos: [-14.2, TERRACE2_Y + 15.4, -103.5], rot: [0.0, 0.14, 0.72], size: [17.5, 22.0] },
-    { pos: [-16.2, TERRACE2_Y + 17.2, -107.4], rot: [0.0, 0.1, 0.68], size: [20.5, 24.5] },
+    // Crisp sunlit diagonal rays grazing past upper-left eave & left pine canopy (matching act2_target_b!)
+    { pos: [-10.4, TERRACE2_Y + 13.0, -93.6], rot: [0.0, 0.08, 0.66], size: [15.0, 20.5] },
+    { pos: [-14.2, TERRACE2_Y + 15.2, -102.8], rot: [0.0, 0.12, 0.72], size: [19.0, 23.0] },
   ];
   const sunbeamMeshes = sunbeamSpecs.map((sb) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sb.size[0], sb.size[1]), sunbeamMat);
@@ -1011,28 +1051,35 @@ export function buildZixiaoRoyalPlaza({
     return m;
   });
 
-  // Towering Non-Mirrored Stratified Wudang Zhanqi Peak Massifs: forested karst peaks left + sheer stratified granite cliff right!
-  const peakMat = makeFoliageOrPeakMat(blankTex, { fogScale: 0.16, isPeak: true, flipX: false });
+  // Towering Non-Mirrored Stratified Wudang Zhanqi Peak Massifs:
+  // Bottom V cropped cleanly at 0.22..0.24 to eliminate baked solid-white bottom fog sheets,
+  // and inner horizontal edges tucked cleanly behind the solid Zixiao Hall upper roof (ZERO vertical cut seams!)
+  const peakMat = makeFoliageOrPeakMat(blankTex, {
+    fogScale: 0.16,
+    isPeak: true,
+    flipX: false,
+    uvRange: [0.02, 0.98, 0.24, 0.98],
+  });
   // Left broad forested Wudang karst peaks (wudang_karst_peaks.webp — completely distinct geology from right cliff, ZERO mirroring!)
   const shoulderMatL = makeFoliageOrPeakMat(blankTex, {
     fogScale: 0.12,
     isPeak: true,
     flipX: true,
-    uvRange: [0.46, 0.98, 0.06, 0.96],
+    uvRange: [0.36, 0.98, 0.22, 0.96],
   });
-  // Right monumental sheer sunlit Wudang granite cliff monolith (wudang_canyon_cliff.webp, cropped clean of stray top-left treetop!)
+  // Right monumental sheer sunlit Wudang granite cliff monolith (starts cleanly at u=0.22 natural sky valley so ZERO clipped tree edge appears above center ridge finial!)
   const shoulderMatR = makeFoliageOrPeakMat(blankTex, {
     fogScale: 0.11,
     isPeak: true,
     flipX: false,
-    uvRange: [0.22, 0.86, 0.08, 0.86],
+    uvRange: [0.22, 0.96, 0.16, 0.98],
   });
   // Distant serrated hazy Wudang mountain ridge weaving behind the cliff peaks
   const farRangeMatR = makeFoliageOrPeakMat(blankTex, {
     fogScale: 0.18,
     isPeak: true,
     flipX: false,
-    uvRange: [0.54, 0.98, 0.06, 0.94],
+    uvRange: [0.44, 0.98, 0.24, 0.95],
   });
 
   function ensureBackdropTextures(): void {
@@ -1054,13 +1101,13 @@ export function buildZixiaoRoyalPlaza({
     lazyLoadedTexs.push(ht, hdt, pkt, karstT, cliffT);
   }
 
-  // Low atmospheric distant valley ridge (keeps clean morning sky & towering Zhanqi cliffs framing the upper roof!)
+  // Atmospheric forested foothills descending cleanly below balustrade tops (ZERO empty pale sky strip behind balustrades!)
   const PEAK_ARC_R = 54.0;
   const PEAK_ARC_RAD = 1.85;
   const peakGeo = new THREE.CylinderGeometry(
     PEAK_ARC_R,
     PEAK_ARC_R,
-    13.5,
+    16.5,
     56,
     1,
     true,
@@ -1068,21 +1115,21 @@ export function buildZixiaoRoyalPlaza({
     PEAK_ARC_RAD,
   );
   const peakMesh = new THREE.Mesh(peakGeo, peakMat);
-  peakMesh.position.set(0.0, TERRACE2_Y + 9.2, -78.0);
+  peakMesh.position.set(0.0, TERRACE2_Y + 6.8, -78.0);
   peakMesh.renderOrder = 1;
   root.add(peakMesh);
 
-  // Towering Sunlit Stratified Zhanqi Peak Granite Cliff Massifs framing left & right flanks cleanly outside central roof sky!
-  const cliffShoulderL = new THREE.Mesh(new THREE.PlaneGeometry(36.0, 27.5), shoulderMatL);
-  cliffShoulderL.position.set(-22.8, TERRACE2_Y + 20.8, -118.0);
-  cliffShoulderL.rotation.y = 0.18;
+  // Towering Sunlit Stratified Zhanqi Peak Granite Cliff Massifs (natural sky gap on left edge -> ZERO vertical cut seams!)
+  const cliffShoulderL = new THREE.Mesh(new THREE.PlaneGeometry(44.0, 29.0), shoulderMatL);
+  cliffShoulderL.position.set(-22.8, TERRACE2_Y + 17.6, -118.0);
+  cliffShoulderL.rotation.y = 0.16;
   cliffShoulderL.renderOrder = 1;
-  const cliffShoulderR = new THREE.Mesh(new THREE.PlaneGeometry(36.0, 28.0), shoulderMatR);
-  cliffShoulderR.position.set(24.5, TERRACE2_Y + 21.4, -117.5);
-  cliffShoulderR.rotation.y = -0.18;
+  const cliffShoulderR = new THREE.Mesh(new THREE.PlaneGeometry(46.0, 29.5), shoulderMatR);
+  cliffShoulderR.position.set(25.2, TERRACE2_Y + 17.6, -117.5);
+  cliffShoulderR.rotation.y = -0.16;
   cliffShoulderR.renderOrder = 1;
-  const cliffRangeR = new THREE.Mesh(new THREE.PlaneGeometry(38.0, 25.0), farRangeMatR);
-  cliffRangeR.position.set(22.0, TERRACE2_Y + 20.5, -124.5);
+  const cliffRangeR = new THREE.Mesh(new THREE.PlaneGeometry(46.0, 26.0), farRangeMatR);
+  cliffRangeR.position.set(20.0, TERRACE2_Y + 18.2, -124.5);
   cliffRangeR.rotation.y = -0.14;
   cliffRangeR.renderOrder = 1;
   root.add(cliffShoulderL, cliffShoulderR, cliffRangeR);
