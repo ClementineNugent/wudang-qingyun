@@ -353,6 +353,7 @@ export interface EpilogueAtelierController {
   readonly gotoShop: () => Promise<void>;
   readonly exportShichen: (format?: ShichenExportFormat) => ShichenExportMeta | null;
   readonly ensureEpiloguePreloaded: () => void;
+  readonly releaseVitrine: () => void;
   readonly getState: () => EpilogueState;
   readonly dispose: () => void;
 }

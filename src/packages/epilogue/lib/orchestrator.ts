@@ -290,6 +290,7 @@ export function mountEpilogueAtelier({
     },
     exportShichen: sealModal.exportShichen,
     ensureEpiloguePreloaded,
+    releaseVitrine: atlasRoutes.releaseFigurineShop,
     getState,
     dispose,
   };

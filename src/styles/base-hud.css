@@ -540,12 +540,10 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
 .alt-stop:focus-visible {
   color: #f7e1a6;
   font-weight: 600;
-  background: rgba(12, 16, 22, 0.44);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgba(11, 16, 24, 0.78);
   box-shadow:
-    inset 0 0 0 1px rgba(212, 175, 106, 0.24),
-    0 2px 10px rgba(0, 0, 0, 0.24);
+    inset 0 0 0 1px rgba(212, 175, 106, 0.28),
+    0 2px 10px rgba(0, 0, 0, 0.28);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 .alt-stop:focus-visible {
@@ -681,7 +679,11 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   height: 14px;
   background: linear-gradient(180deg, var(--gold) 0%, transparent 100%);
   animation: cueDrop 2.2s ease-in-out infinite;
+  animation-play-state: paused;
   transform-origin: top;
+}
+.scroll-cue.show .scroll-cue-line {
+  animation-play-state: running;
 }
 @keyframes cueDrop {
   0% { transform: scaleY(0.15); opacity: 0; }

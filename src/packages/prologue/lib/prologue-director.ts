@@ -135,7 +135,7 @@ export function createPrologueDirector({
         videoSpecSrc = '';
         media.release();
       }
-    }, 9000);
+    }, 1200);
   }
 
   function handleResize(): void {

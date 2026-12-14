@@ -45,6 +45,7 @@ export interface AtlasAndRoutesController {
   readonly ensureFigurineShopMounted: (opts?: {
     readonly scrollAfter?: boolean;
   }) => Promise<VitrineShopController | null>;
+  readonly releaseFigurineShop: () => void;
   readonly gotoShop: () => Promise<VitrineShopController | null>;
   readonly refreshShopWonders: () => void;
   readonly wakeShopLoop: () => void;
@@ -343,7 +344,8 @@ export function createAtlasAndRoutesController({
         },
         { once: true },
       );
-      if (typeof imgEl.decode === 'function')
+      // Only decode near-center eager cards upfront so loading="lazy" offscreen images are not force-fetched
+      if (isNearCenter && typeof imgEl.decode === 'function')
         imgEl
           .decode()
           .then(markLoaded)
@@ -1080,6 +1082,31 @@ export function createAtlasAndRoutesController({
     return pending;
   }
 
+  function attachShopObserver(): void {
+    if (typeof IntersectionObserver === 'undefined' || !epiShopEl || shopObserver || disposed) {
+      return;
+    }
+    // .fig-shop-section:empty has display:none until mounted, so also observe #epiRoutesSection
+    shopObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void ensureFigurineShopMounted();
+      },
+      { rootMargin: '180px 0px', threshold: 0.01 },
+    );
+    shopObserver.observe(epiShopEl);
+    if (epiRoutesEl) shopObserver.observe(epiRoutesEl);
+  }
+
+  function releaseFigurineShop(): void {
+    if (figurineShop) {
+      figurineShop.dispose();
+      figurineShop = null;
+    }
+    figurineShopPromise = null;
+    if (epiShopEl) epiShopEl.innerHTML = '';
+    if (!disposed) attachShopObserver();
+  }
+
   // Viewport-proximity lazy triggers (zero cold-start fetches or vitrine WebGL init!)
   if (typeof IntersectionObserver !== 'undefined') {
     if (epilogueEl) {
@@ -1087,22 +1114,12 @@ export function createAtlasAndRoutesController({
         (entries) => {
           if (entries.some((e) => e.isIntersecting)) void ensureEpilogueDataLoaded();
         },
-        { rootMargin: '800px 0px', threshold: 0.01 },
+        { rootMargin: '120px 0px', threshold: 0.01 },
       );
       epilogueDataObserver.observe(epilogueEl);
     }
 
-    if (epiShopEl) {
-      // .fig-shop-section:empty has display:none until mounted, so also observe #epiRoutesSection
-      shopObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) void ensureFigurineShopMounted();
-        },
-        { rootMargin: '600px 0px', threshold: 0.01 },
-      );
-      shopObserver.observe(epiShopEl);
-      if (epiRoutesEl) shopObserver.observe(epiRoutesEl);
-    }
+    attachShopObserver();
   }
 
   // Direct WebGL-unavailable / ?view=epilogue entry immediately loads Epilogue data
@@ -1161,6 +1178,7 @@ export function createAtlasAndRoutesController({
   return {
     ensureEpilogueDataLoaded,
     ensureFigurineShopMounted,
+    releaseFigurineShop,
     gotoShop,
     refreshShopWonders,
     wakeShopLoop,
