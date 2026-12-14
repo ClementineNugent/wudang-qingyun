@@ -751,26 +751,27 @@ def build_tianzhu_golden_hall():
         base_path=tex["dark_bronze"][0], nor_path=tex["dark_bronze"][1], orm_path=tex["dark_bronze"][2],
         metallic=0.72, roughness=0.52, nor_strength=0.55
     )
-    # Warm gold-bounced bronze eave soffit & exposed rafters (NOT flat dark olive-grey!)
+    # Deep antique dark-bronze AO soffit & rafters (contrasts crisply with gleaming gilded eaves & bronze dougong!)
     mat_soffit = make_pbr_mat(
         "MAT_GoldenHall_EaveSoffit",
-        rgba=(0.18, 0.13, 0.075, 1.0), metallic=0.28, roughness=0.76
+        rgba=(0.045, 0.030, 0.014, 1.0), metallic=0.22, roughness=0.86
     )
     mat_marble = make_pbr_mat(
         "MAT_GoldenHall_Marble",
         base_path=tex["marble"][0], nor_path=tex["marble"][1],
         metallic=0.02, roughness=0.78, nor_strength=1.25
     )
+    # Deep dark oxidized alcove & wet-stone foundation rock (zero bright sky bleed!)
     mat_rock = make_pbr_mat(
         "MAT_GoldenHall_SummitRock",
         base_path=tex["summit_rock"][0], nor_path=tex["summit_rock"][1],
-        metallic=0.0, roughness=0.94, nor_strength=1.20
+        rgba=(0.06, 0.04, 0.025, 1.0), metallic=0.0, roughness=0.95, nor_strength=1.20
     )
-    # Soft warm golden-amber sanctuary glow backing the silhouetted bronze Zhenwu statue inside the open doorway
+    # Delicate warm amber candle embers flanking the sculpted gilded Zhenwu statue inside the deep dark sanctuary alcove
     mat_lamp = make_pbr_mat(
         "MAT_GoldenHall_EternalLamp",
-        rgba=(0.98, 0.56, 0.18, 1.0), metallic=0.0, roughness=0.70,
-        emission=(1.0, 0.54, 0.14, 1.0), emission_strength=1.85
+        rgba=(0.98, 0.56, 0.16, 1.0), metallic=0.0, roughness=0.65,
+        emission=(1.0, 0.52, 0.12, 1.0), emission_strength=1.45
     )
 
     bm_tiles = bmesh.new()
@@ -788,8 +789,11 @@ def build_tianzhu_golden_hall():
     #    original left/right Wudang sunrise/sunset real-photo wings breathe cleanly!)
     # =========================================================================
     PLAT_W, PLAT_D, PLAT_H = 13.0, 8.2, 1.72
-    # Stepped Sumeru moldings: broad foundation sill -> lower lotus bevel -> recessed waist -> upper lotus cornice -> slab
-    add_box(bm_marble, 0.0, 0.0, 0.14, PLAT_W + 0.76, PLAT_D + 0.72, 0.28)
+    # Solid dark wet-stone foundation waterline skirt extending -0.45m INTO the Sky-Mirror water (ZERO floating base seam!)
+    add_box(bm_rock, 0.0, 0.0, -0.18, PLAT_W + 0.96, PLAT_D + 0.92, 0.56)
+    add_box(bm_rock, 0.0, -4.95, -0.18, 4.35, 2.25, 0.56)  # solid wet-stone base under staircase & Danbi!
+    # Stepped Sumeru moldings: broad foundation sill extending -0.12m cleanly into waterline -> lower lotus bevel -> recessed waist -> cornice -> slab
+    add_box(bm_marble, 0.0, 0.0, 0.08, PLAT_W + 0.78, PLAT_D + 0.74, 0.40)
     add_box(bm_marble, 0.0, 0.0, 0.39, PLAT_W + 0.42, PLAT_D + 0.40, 0.24)
     add_box(bm_marble, 0.0, 0.0, 0.90, PLAT_W - 0.14, PLAT_D - 0.14, 0.80)  # recessed 束腰 waist
     add_box(bm_marble, 0.0, 0.0, 1.42, PLAT_W + 0.38, PLAT_D + 0.36, 0.26)  # upper lotus overhang
@@ -941,28 +945,35 @@ def build_tianzhu_golden_hall():
     add_bronze_lattice_bay(bm_bronze, bm_gild, -3.06, front_y, Z_FLOOR + 0.18, Z_LOWER_EAVE - 0.56, 2.52, is_center=False)
     add_bronze_lattice_bay(bm_bronze, bm_gild,  3.06, front_y, Z_FLOOR + 0.18, Z_LOWER_EAVE - 0.56, 2.52, is_center=False)
 
-    # Deep Shadowed Sanctuary Chamber & Recessed Golden Altar Niche behind WIDE-OPEN central doors!
-    # Matte dark inner chamber backdrop + recessed dark vestibule side walls so the open doorway shows true temple depth
-    add_box(bm_rock, 0.0, front_y + 2.55, wall_zc, HALL_W - 0.4, 0.24, wall_h - 0.06)
+    # WATERTIGHT SOLID DARK-BRONZE INNER BACKING WALLS behind ALL left, right & rear lattice bays (100% ZERO see-through sky holes!)
+    add_box(bm_bronze, 0.0, 0.0, Z_LOWER_EAVE - 0.16, HALL_W + 0.2, HALL_D + 0.2, 0.24)  # watertight ceiling slab
+    add_box(bm_rock, 0.0, front_y + 2.65, wall_zc, HALL_W - 0.1, 0.28, wall_h + 0.22)    # deep dark shadowed sanctuary back wall
     for sd in (-1.0, 1.0):
-        add_box(bm_rock, sd * 3.06, front_y + 0.36, wall_zc, 2.65, 0.18, wall_h - 0.10)
-        # Shadowed interior sanctuary side cheek walls framing the recessed golden altar bay
-        add_box(bm_bronze, sd * 1.38, front_y + 1.25, wall_zc, 0.16, 2.45, wall_h - 0.08)
+        # Continuous solid oxidized-bronze backing plate sealing every millimeter behind left/right lattice bays & side columns!
+        add_box(bm_bronze, sd * 3.04, front_y + 0.14, wall_zc, 3.12, 0.18, wall_h + 0.28)
+        # Deep shadowed sanctuary alcove side walls framing ONLY the recessed central doorway (|x| = 1.46)
+        add_box(bm_rock, sd * 1.46, front_y + 1.35, wall_zc, 0.18, 2.55, wall_h + 0.20)
+    # Dark interior alcove floor slab
+    add_box(bm_rock, 0.0, front_y + 1.35, Z_FLOOR + 0.10, 3.0, 2.55, 0.18)
 
-    # Recessed Imperial Zhenwu Altar Shrine (真武大帝鎏金铜像神龛) visible directly through the wide-open central doorway!
-    add_box(bm_bronze, 0.0, front_y + 1.68, Z_FLOOR + 0.46, 1.85, 0.72, 0.92)  # stepped dark-bronze Sumeru altar base
-    add_box(bm_gild,   0.0, front_y + 1.65, Z_FLOOR + 0.94, 1.92, 0.76, 0.08)  # gilded altar cornice slab
-    # Sculpted seated imperial bronze Zhenwu (真武大帝) silhouette: draped lotus robe, broad shoulders, crowned head & aureole!
-    add_cyl(bm_bronze, 0.0, front_y + 1.72, Z_FLOOR + 0.98, Z_FLOOR + 1.48, 0.48, 0.34, segs=12)  # seated lotus robe base
-    add_cyl(bm_bronze, 0.0, front_y + 1.72, Z_FLOOR + 1.46, Z_FLOOR + 2.08, 0.32, 0.22, segs=12)  # imperial torso & draped sleeves
-    add_box(bm_bronze, 0.0, front_y + 1.72, Z_FLOOR + 1.86, 0.74, 0.30, 0.28)                     # broad ceremonial shoulders
-    add_cyl(bm_bronze, 0.0, front_y + 1.72, Z_FLOOR + 2.06, Z_FLOOR + 2.38, 0.15, 0.13, segs=10)  # solemn head
-    add_cyl(bm_gild,   0.0, front_y + 1.72, Z_FLOOR + 2.36, Z_FLOOR + 2.54, 0.11, 0.05, segs=8)   # golden imperial Daoist crown
-    # Soft warm golden-amber backlit sanctuary aureole & inner shrine glow BEHIND Zhenwu (sculpts regal silhouette!)
-    add_box(bm_lamp, 0.0, front_y + 2.26, Z_FLOOR + 1.62, 1.38, 0.08, 1.88)
+    # Recessed Sculptural Burnished-Gold Zhenwu Altar Shrine (真武大帝鎏金铜像神龛) inside deep dark sanctuary alcove (ZERO blown-out yellow wall!)
+    add_box(bm_bronze, 0.0, front_y + 1.56, Z_FLOOR + 0.42, 1.72, 0.68, 0.84)  # dark stepped bronze Sumeru altar base
+    add_box(bm_gild,   0.0, front_y + 1.52, Z_FLOOR + 0.86, 1.82, 0.72, 0.07)  # chased gilded altar cornice
+    add_box(bm_gild,   0.0, front_y + 1.24, Z_FLOOR + 0.96, 0.34, 0.20, 0.16)  # altar ritual incense burner
+    # Sculpted 3D gilded-bronze seated Zhenwu (真武大帝) statue catching warm candlelight against the deep dark umber sanctuary alcove!
+    add_cyl(bm_gild,   0.0, front_y + 1.62, Z_FLOOR + 0.90, Z_FLOOR + 1.12, 0.56, 0.48, segs=12)  # lotus throne plinth
+    add_cyl(bm_gild,   0.0, front_y + 1.62, Z_FLOOR + 1.12, Z_FLOOR + 1.50, 0.48, 0.34, segs=12)  # crossed seated imperial robes
+    add_cyl(bm_gild,   0.0, front_y + 1.62, Z_FLOOR + 1.48, Z_FLOOR + 2.04, 0.32, 0.24, segs=12)  # armored Ming torso & draped sleeves
+    add_box(bm_gild,   0.0, front_y + 1.62, Z_FLOOR + 1.84, 0.72, 0.28, 0.26)                     # broad imperial pauldrons/shoulders
+    add_cyl(bm_gild,   0.0, front_y + 1.62, Z_FLOOR + 2.04, Z_FLOOR + 2.34, 0.145, 0.125, segs=10)  # sculpted face/head
+    add_cyl(bm_gild,   0.0, front_y + 1.62, Z_FLOOR + 2.34, Z_FLOOR + 2.52, 0.105, 0.045, segs=8)   # Daoist topknot crown
+    # Delicate bronze aureole rim behind Zhenwu head + twin tiny warm flickering altar candle embers (NO flat glowing yellow wall!)
+    add_cyl(bm_bronze, 0.0, front_y + 1.98, Z_FLOOR + 1.10, Z_FLOOR + 2.66, 0.68, 0.46, segs=10)
     for ls in (-0.64, 0.64):
-        add_cyl(bm_gild, ls, front_y + 1.32, Z_FLOOR + 0.98, Z_FLOOR + 1.54, 0.07, 0.045, segs=8)
-        add_cyl(bm_lamp, ls, front_y + 1.32, Z_FLOOR + 1.54, Z_FLOOR + 1.78, 0.055, 0.018, segs=8)
+        add_cyl(bm_gild, ls, front_y + 1.24, Z_FLOOR + 0.90, Z_FLOOR + 1.38, 0.055, 0.036, segs=8)
+        add_cyl(bm_lamp, ls, front_y + 1.24, Z_FLOOR + 1.38, Z_FLOOR + 1.54, 0.042, 0.012, segs=8)
+    # Subtle warm sanctuary back-ember strip right behind Zhenwu shoulders so the gilded statue gleams gently in the dark alcove
+    add_box(bm_lamp, 0.0, front_y + 2.18, Z_FLOOR + 1.68, 0.54, 0.06, 0.72)
 
     # Dense Lower-Eave Ming Imperial Bronze Dougong Bracket Frieze (下檐满排密檐铜斗拱 — 40 clusters!)
     z_dg_low = Z_LOWER_EAVE - 0.22
@@ -975,12 +986,20 @@ def build_tianzhu_golden_hall():
         add_ming_bronze_dougong(bm_bronze, bm_gild, -HALL_W * 0.5, dy, z_dg_low, -1.0, 0.0, scale=0.86)
         add_ming_bronze_dougong(bm_bronze, bm_gild,  HALL_W * 0.5, dy, z_dg_low,  1.0, 0.0, scale=0.86)
 
-    # Upper Clerestory Bronze Core + Dense Upper-Eave Ming Dougong Frieze (上檐平座 + 满排密檐斗拱 — 34 clusters!)
+    # Upper Clerestory Bronze Core + Sculpted Golden Imperial '金殿' Plaque + Dense Upper-Eave Ming Dougong Frieze!
     UP_W, UP_D = 6.90, 4.95
     up_h = Z_UPPER_EAVE - Z_UPPER_WALL_BOT
     add_box(bm_bronze, 0.0, 0.0, Z_UPPER_WALL_BOT + up_h * 0.48, UP_W, UP_D, up_h + 0.26)
     add_box(bm_gild, 0.0, 0.0, Z_UPPER_WALL_BOT + 0.36, UP_W + 0.10, UP_D + 0.10, 0.06)
     add_box(bm_gild, 0.0, 0.0, Z_UPPER_EAVE - 0.46, UP_W + 0.12, UP_D + 0.12, 0.06)
+    # Sculpted Imperial Golden Plaque (御赐竖匾) centered on the mid-neck wall between upper & lower eaves!
+    pl_y = -UP_D * 0.5 - 0.14
+    pl_z = Z_UPPER_WALL_BOT + up_h * 0.50
+    add_box(bm_gild,   0.0, pl_y,        pl_z, 0.88, 0.14, 1.18)  # gilded imperial outer frame
+    add_box(bm_bronze, 0.0, pl_y - 0.05, pl_z, 0.68, 0.08, 0.96)  # dark patinated bronze recessed field
+    add_box(bm_gild,   0.0, pl_y - 0.08, pl_z + 0.22, 0.34, 0.05, 0.30)  # sculpted relief character '金'
+    add_box(bm_gild,   0.0, pl_y - 0.08, pl_z - 0.22, 0.36, 0.05, 0.32)  # sculpted relief character '殿'
+    add_box(bm_gild,   0.0, pl_y - 0.02, pl_z + 0.64, 0.96, 0.18, 0.14)  # imperial plaque dragon cornice cap!
     z_dg_up = Z_UPPER_EAVE - 0.36
     for ix in range(11):
         dx = -UP_W * 0.47 + (UP_W * 0.94) * (ix / 10.0)
@@ -1020,11 +1039,11 @@ def build_tianzhu_golden_hall():
     # =========================================================================
     summit_crags = [
         # Strictly tucked BELOW terrace level (z_top <= -0.22) so ZERO ugly black wedges stick up behind the marble balustrade!
-        (  0.0,  0.4,  6.8, 4.4, -0.22, -9.8, 16, 10,  1.3, ( 0.0,  0.5)),
-        ( -4.4,  0.8,  3.2, 3.2, -0.35, -8.8, 14,  9,  3.7, (-0.6,  0.3)),
-        (  4.4,  0.8,  3.2, 3.2, -0.35, -8.8, 14,  9,  5.2, ( 0.6,  0.3)),
-        (  0.0,  3.4,  6.4, 3.0, -0.28, -8.6, 14,  9, 15.8, ( 0.0,  0.7)),
-        (  0.0, -3.5,  3.1, 2.5, -0.18, -7.8, 12,  8,  9.4, ( 0.0,  0.5)),
+        (  0.0,  0.4,  6.8, 4.4, -0.22, -9.8, 12,  7,  1.3, ( 0.0,  0.5)),
+        ( -4.4,  0.8,  3.2, 3.2, -0.35, -8.8, 10,  6,  3.7, (-0.6,  0.3)),
+        (  4.4,  0.8,  3.2, 3.2, -0.35, -8.8, 10,  6,  5.2, ( 0.6,  0.3)),
+        (  0.0,  3.4,  6.4, 3.0, -0.28, -8.6, 10,  6, 15.8, ( 0.0,  0.7)),
+        (  0.0, -3.5,  3.1, 2.5, -0.18, -7.8, 10,  6,  9.4, ( 0.0,  0.5)),
     ]
     for cx, cy, rx, ry, zt, zb, sg, tr, sd, sk in summit_crags:
         add_summit_karst_crag(bm_rock, cx, cy, rx, ry, zt, zb, segs=sg, tiers=tr, seed=sd, skew=sk)

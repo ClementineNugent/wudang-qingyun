@@ -553,9 +553,9 @@ export function buildCloudIpApparitions({
       uniform float uPixelRatio;
       varying float vTwinkle;
       void main() {
-        vTwinkle = 0.76 + 0.24 * sin(uTime * 2.1 + aPhase * 2.7);
+        vTwinkle = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 2.7);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((310.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.88 + 0.22 * vTwinkle), 7.0, 40.0);
+        gl_PointSize = clamp((145.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.86 + 0.18 * vTwinkle), 4.0, 18.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -566,14 +566,13 @@ export function buildCloudIpApparitions({
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c) * 2.0;
         if (d > 1.0) discard;
-        float core = exp(-d * d * 14.0) * 1.45;
-        float halo = exp(-d * d * 3.4) * 0.62;
-        float crossRays = exp(-abs(c.x) * 32.0) * exp(-abs(c.y) * 4.2) * 0.92
-                        + exp(-abs(c.y) * 32.0) * exp(-abs(c.x) * 4.2) * 0.92;
-        vec3 col = mix(vec3(1.0, 0.90, 0.68), vec3(1.0, 0.99, 0.94), clamp(core * 0.85, 0.0, 1.0));
-        float a = (core + halo + crossRays) * vTwinkle * uOpacity;
+        // Delicate organic pinpoint starlight (NO rigid oversized geometric '+' cross sprites!)
+        float core = exp(-d * d * 24.0) * 1.45;
+        float halo = exp(-d * d * 5.2) * 0.42;
+        vec3 col = mix(vec3(0.92, 0.94, 1.0), vec3(1.0, 0.98, 0.90), clamp(core * 0.85, 0.0, 1.0));
+        float a = (core + halo) * vTwinkle * uOpacity;
         if (a < 0.005) discard;
-        gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.92));
       }
     `,
   });

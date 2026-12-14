@@ -124,7 +124,7 @@ export function attachTianzhuGoldenHall3D({
   lightHost.add(bounceTarget);
 
   const summitBounceLight = new THREE.DirectionalLight(0xffcb7e, 0.0);
-  summitBounceLight.position.set(-7.5, TERRACE4_Y + 8.6, -202.0);
+  summitBounceLight.position.set(-1.6, TERRACE4_Y + 9.4, -202.0);
   summitBounceLight.castShadow = false;
   summitBounceLight.target = bounceTarget;
   summitBounceLight.visible = true;
@@ -156,19 +156,19 @@ export function attachTianzhuGoldenHall3D({
         float r2 = dot(c, c);
         if (r2 > 1.0) discard;
         float flick = 0.90 + 0.10 * sin(uTime * 2.9) * cos(uTime * 1.65 + 0.6);
-        float core = exp(-r2 * 7.5) * 0.48;
-        float aura = exp(-r2 * 2.8) * 0.28;
-        float a = (core + aura) * (1.0 - smoothstep(0.32, 1.0, r2)) * flick * uStrength * 0.42;
+        float core = exp(-r2 * 9.5) * 0.34;
+        float aura = exp(-r2 * 3.8) * 0.18;
+        float a = (core + aura) * (1.0 - smoothstep(0.32, 1.0, r2)) * flick * uStrength * 0.22;
         if (!(a >= 0.004)) discard;
-        vec3 col = mix(vec3(0.96, 0.46, 0.10), vec3(1.14, 0.78, 0.30), clamp(core * 1.6, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.46));
+        vec3 col = mix(vec3(0.88, 0.38, 0.06), vec3(1.06, 0.66, 0.18), clamp(core * 1.6, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.22));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
-  const lampHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.3), lampHaloMat);
-  lampHaloMesh.position.set(0.0, 3.15, 1.65);
+  const lampHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.02), lampHaloMat);
+  lampHaloMesh.position.set(0.0, 3.22, 1.15);
   lampHaloMesh.renderOrder = 3;
   hall3DRoot.add(lampHaloMesh);
 
@@ -497,9 +497,9 @@ export function attachTianzhuGoldenHall3D({
            // Cool silver-blue star-abyss twilight tone at p=0.855 (dawnReveal=0), surging into warm molten sunrise at p=0.94 (dawnReveal=1)!
            vec3 coolShadow = gl_FragColor.rgb * vec3(0.46, 0.55, 0.70);
            gl_FragColor.rgb = mix(coolShadow, gl_FragColor.rgb, dawnReveal);
-           vec3 doorPos = vec3(0.0, uTerraceY + 2.85, -230.8);
+           vec3 doorPos = vec3(0.0, uTerraceY + 2.95, -231.0);
            vec3 dDoorV = vHallWorldPos - doorPos;
-           float doorGlow = exp(-dot(dDoorV, dDoorV) * 0.68) * (1.0 - smoothstep(0.65, 1.45, abs(vHallWorldPos.x))) * (0.28 + 0.72 * uBodyLight);
+           float doorGlow = exp(-dot(dDoorV, dDoorV) * 1.35) * (1.0 - smoothstep(0.58, 1.25, abs(vHallWorldPos.x))) * (0.24 + 0.76 * uBodyLight);
            ${
              isRoof
                ? `
@@ -527,24 +527,26 @@ export function attachTianzhuGoldenHall3D({
            ${
              isBronze
                ? `
-           // Readable warm embossed antique bronze joinery across side bays (次间) + glowing golden interior depth inside open doorway!
+           // Satin embossed antique patinated bronze joinery across side bays (次间) — satin shoulder kills asymmetric side-face mirror slits!
            float brLuma = dot(gl_FragColor.rgb, vec3(0.30, 0.58, 0.12));
-           vec3 warmBronze = mix(vec3(0.10, 0.068, 0.036), vec3(brLuma) * vec3(1.04, 0.72, 0.34), 0.34 + 0.66 * smoothstep(0.04, 0.42, brLuma));
-           float sideBayShade = mix(0.96, 0.76, smoothstep(0.85, 1.75, abs(vHallWorldPos.x)));
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, warmBronze, 0.68 * dawnReveal) * sideBayShade;
+           vec3 warmBronze = mix(vec3(0.09, 0.060, 0.030), vec3(min(brLuma, 0.52)) * vec3(1.04, 0.72, 0.34), 0.34 + 0.66 * smoothstep(0.04, 0.40, brLuma));
+           float sideBayShade = mix(0.96, 0.78, smoothstep(0.85, 1.75, abs(vHallWorldPos.x)));
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, warmBronze, 0.78 * dawnReveal + 0.32 * (1.0 - dawnReveal)) * sideBayShade;
            float frontFace = clamp(hN.z * 0.65 + 0.35, 0.0, 1.0);
-           gl_FragColor.rgb += vec3(0.18, 0.115, 0.042) * (0.28 + 0.72 * frontFace) * (0.35 + 0.65 * brLuma) * sideBayShade * dawnReveal;
-           gl_FragColor.rgb += vec3(0.76, 0.48, 0.18) * hFres * 0.14 * sideBayShade * dawnReveal;
-           gl_FragColor.rgb += vec3(1.16, 0.58, 0.14) * doorGlow * 0.72;`
+           gl_FragColor.rgb += vec3(0.16, 0.105, 0.038) * (0.28 + 0.72 * frontFace) * (0.35 + 0.65 * min(brLuma, 0.55)) * sideBayShade * dawnReveal;
+           gl_FragColor.rgb += vec3(0.72, 0.44, 0.16) * hFres * 0.10 * sideBayShade * dawnReveal;
+           gl_FragColor.rgb += vec3(1.08, 0.52, 0.12) * doorGlow * 0.42;
+           // Soft satin bronze highlight clamp eliminates directional specular mirror bars on vertical lattice mullions & dougong sides
+           gl_FragColor.rgb = gl_FragColor.rgb / (vec3(1.0) + max(gl_FragColor.rgb - vec3(0.56), vec3(0.0)) * 2.2);`
                : ''
            }
            ${
              isSoffit
                ? `
-           // Warm golden-bronze reflected bounce illuminating the dense multi-tier bronze Dougong & exposed rafters beneath eaves!
+           // Deep rich antique dark-bronze AO eave underside (ZERO flat bright-cream slabs!) contrasting crisply with gilded eaves & bronze dougong!
            float underCatch = clamp(-hN.y * 0.55 + 0.45, 0.0, 1.0);
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.16, 0.11, 0.055), 0.38 * dawnReveal);
-           gl_FragColor.rgb += vec3(0.24, 0.15, 0.055) * underCatch * dawnReveal;`
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.045, 0.028, 0.012), 0.55);
+           gl_FragColor.rgb += vec3(0.065, 0.040, 0.015) * underCatch * dawnReveal;`
                : ''
            }
            ${
@@ -625,18 +627,18 @@ export function attachTianzhuGoldenHall3D({
           m.roughness = 0.38;
           applyCloudVeilHook(m, { isRoof: true, keySuffix: 'tiles' });
         } else if (mn.includes('EaveSoffit')) {
-          // Warm gold-bounced bronze eave underside & exposed rafters (readable architecture, ZERO matte grey slab!)
-          baseEnv = 0.24;
+          // Deep antique dark-bronze AO eave soffit (contrasts crisply with gleaming gilded eaves & bronze dougong brackets!)
+          baseEnv = 0.08;
           role = 'soffit';
-          m.color.setHex(0x523b24);
-          m.metalness = 0.28;
-          m.roughness = 0.76;
+          m.color.setHex(0x281a0c);
+          m.metalness = 0.22;
+          m.roughness = 0.88;
           applyCloudVeilHook(m, { isSoffit: true, keySuffix: 'soffit' });
         } else if (mn.includes('DarkBronze')) {
-          baseEnv = 0.62;
-          m.color.setHex(0xbd945c);
-          m.metalness = 0.7;
-          m.roughness = 0.48;
+          baseEnv = 0.32;
+          m.color.setHex(0xae8650);
+          m.metalness = 0.56;
+          m.roughness = 0.64;
           applyCloudVeilHook(m, { isBronze: true, keySuffix: 'bronze' });
         } else if (mn.includes('Marble')) {
           baseEnv = 0.42;
@@ -645,16 +647,16 @@ export function attachTianzhuGoldenHall3D({
           m.metalness = 0.02;
           applyCloudVeilHook(m, { isMarble: true, keySuffix: 'marble' });
         } else if (mn.includes('EternalLamp')) {
-          baseEnv = 0.08;
-          m.color.setHex(0xffb448);
-          m.emissive.setHex(0xe87a14);
-          m.emissiveIntensity = 1.95;
+          baseEnv = 0.04;
+          m.color.setHex(0xf29428);
+          m.emissive.setHex(0xc85408);
+          m.emissiveIntensity = 1.2;
           state.lampMat = m;
           applyCloudVeilHook(m, { isLamp: true, keySuffix: 'lamp' });
         } else if (mn.includes('SummitRock')) {
-          baseEnv = 0.16;
-          m.color.setHex(0x4a4540);
-          m.roughness = 0.94;
+          baseEnv = 0.04;
+          m.color.setHex(0x16100b);
+          m.roughness = 0.96;
           applyCloudVeilHook(m, { isRock: true, keySuffix: 'rock' });
         } else {
           applyCloudVeilHook(m, { keySuffix: 'other' });
@@ -844,7 +846,7 @@ export function attachTianzhuGoldenHall3D({
         : 1.0 + 0.14 * Math.sin(t * 2.8) * Math.cos(t * 1.7 + 0.4);
       if (state.lampMat) {
         state.lampMat.emissiveIntensity =
-          (3.25 + (isInspecting ? 0.65 : 0.0)) * lampFlick * (0.18 + 0.82 * bodyLight);
+          (1.65 + (isInspecting ? 0.45 : 0.0)) * lampFlick * (0.35 + 0.65 * bodyLight);
       }
       lampHaloMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       lampHaloMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 1.15 : 0.96);
