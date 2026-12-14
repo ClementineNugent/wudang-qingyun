@@ -1212,10 +1212,11 @@ export function buildMingCloisterWings({
       plazaGroup.add(lan);
     }
 
-    // Continuous receding weathered bluestone courtyard enclosure wall extending cleanly off-frame (z = -58.5..-96.5, ZERO stubs!)
+    // Continuous receding weathered bluestone courtyard enclosure wall anchored strictly behind
+    // Zixiao Gatehouse wing-walls (z = -67.4..-96.5) so it never protrudes into mid-air over Act 1!
     const clX = sd * 12.65;
-    const clLen = 38.0;
-    const clMidZ = -77.5;
+    const clLen = 29.1;
+    const clMidZ = -81.95;
     const wallH = 2.65;
     const wallPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.56, clLen + 0.4), poolCurbMat);
     wallPlinth.position.set(clX, TERRACE2_Y + 0.28, clMidZ);
