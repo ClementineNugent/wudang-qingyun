@@ -1327,19 +1327,38 @@ function bootWudangApp(): void {
       THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.0, 1.02, morningMix), 0.96, warmLightMix),
       THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.8, 0.86, morningMix), 0.64, warmLightMix),
     );
+    // Crisp Act 2 辰时 warm raking key + Act 3 Three-Heaven-Gates chiaroscuro + Act 4 cool-starlight -> molten sunrise reversal (Act 1 morningMix=0 stays 100% locked at R70!)
+    const act2Only = morningMix * (1.0 - nanyanEnter);
+    const act3GateChiaro = THREE.MathUtils.clamp(nanyanMix * 0.45 + mistGateMix * 0.85, 0.0, 1.0);
+    const act4CoolKey = summitMix * (1.0 - warmLightMix);
     materials.dirLight.color.setRGB(
-      1.0,
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.91, 0.93, morningMix), 0.84, warmLightMix),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.8, morningMix), 0.58, warmLightMix),
+      THREE.MathUtils.lerp(1.0, 0.82, act4CoolKey * 0.65),
+      THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.91, 0.89, morningMix),
+        THREE.MathUtils.lerp(0.88, 0.78, warmLightMix),
+        summitMix,
+      ),
+      THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.76, 0.72, morningMix),
+        THREE.MathUtils.lerp(0.98, 0.48, warmLightMix),
+        summitMix,
+      ),
     );
+    const baseDir =
+      THREE.MathUtils.lerp(2.65, 3.18, act2Only) +
+      nanyanMix * 0.58 +
+      mistGateMix * 0.25 -
+      act4CoolKey * 0.55;
     materials.dirLight.intensity = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(2.65, 2.55, morningMix),
-      prefersReduced ? 2.45 : 2.65,
+      baseDir,
+      prefersReduced ? 2.65 : 2.95,
       warmLightMix,
     );
+    const baseHemi =
+      THREE.MathUtils.lerp(1.22, 0.96, act2Only) - act3GateChiaro * 0.34 - act4CoolKey * 0.28;
     materials.hemiLight.intensity = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(1.22, 1.12, morningMix),
-      prefersReduced ? 1.18 : 1.26,
+      Math.max(0.74, baseHemi),
+      prefersReduced ? 1.08 : 1.14,
       warmLightMix,
     );
     materials.artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
