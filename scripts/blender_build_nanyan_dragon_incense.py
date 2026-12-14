@@ -430,87 +430,152 @@ def build():
 
     # =========================================================================
     # C. CARVED WEATHERED YUAN STONE DRAGON BEAM & HEAD (rising & cantilevering behind censer!)
-    #    Positioned in +Y (farther behind censer in Blender -> -Z outward over canyon in Three.js!)
-    #    and rising cleanly from z=0.45 -> 1.65 so its sculpted stone dragon head crowns the open arch!
+    #    Sharp sculpted Yuan stone carving: undulating tapered serpentine dragon neck & torso
+    #    rising from carved cloud pedestal with angular dorsal ridge plates, flared shoulder claws,
+    #    and an unmistakable roaring Chinese stone dragon head (projecting snout, open jaw,
+    #    bold furrowed brows, deep eyes, sweeping whiskers, and forked dragon antlers!).
     # =========================================================================
     bm_dragon = bmesh.new()
 
-    # Pedestal & undulating sculpted cantilevered stone dragon body column rising behind censer
+    # Carved stepped cloud-base stone plinth anchoring the dragon solidly to the cantilevered sill
+    plinth_prof = [(0.30, 0.0), (0.28, 0.12), (0.25, 0.22), (0.21, 0.28)]
+    add_lathe(bm_dragon, plinth_prof, segs=16, center=(0.0, 0.40, 0.0))
+
+    # Undulating S-curved serpentine dragon body column tapering cleanly toward the neck
     body_spine = [
-        (0.0, 0.34, 0.0, 0.24),
-        (0.0, 0.42, 0.28, 0.23),
-        (-0.03, 0.48, 0.56, 0.21),
-        (0.03, 0.52, 0.84, 0.20),
-        (-0.02, 0.54, 1.12, 0.19),
-        (0.0, 0.50, 1.38, 0.18),
-        (0.0, 0.44, 1.56, 0.17),
+        (0.0, 0.40, 0.14, 0.22),
+        (-0.04, 0.44, 0.40, 0.195),
+        (0.04, 0.49, 0.68, 0.18),
+        (-0.05, 0.52, 0.96, 0.165),
+        (0.02, 0.50, 1.22, 0.15),
+        (0.0, 0.44, 1.44, 0.14),
     ]
     add_swept_tube(bm_dragon, body_spine, segs=16)
 
-    # Sculpted cloud-scroll pedestal folds & dragon belly ribs facing the viewer (-Y)
-    for k in range(7):
-        kz = 0.28 + k * 0.18
-        sw = 0.22 - k * 0.008
-        kx = math.sin(k * 1.1) * 0.04
-        ky = 0.36 + (k / 6.0) * 0.16
-        # Central overlapping carved dragon scale/cloud boss
-        add_ellipsoid(bm_dragon, (kx, ky - 0.12, kz), (sw * 0.92, 0.12, 0.10), 12, 8)
-        # Flanking swirling cloud-scroll cheek volutes (carved stone relief matching real Nanyan dragon!)
+    # Crisp angular carved dragon belly plates & dorsal ridge spines (NOT puffy spheres!)
+    for k in range(8):
+        t_k = k / 7.0
+        kz = 0.24 + t_k * 1.12
+        kx = math.sin(k * 1.25) * 0.045
+        ky = 0.42 + math.sin(t_k * math.pi) * 0.10
+        sw = 0.19 - t_k * 0.045
+        # Chiseled flat belly rib bar facing viewer (-Y)
+        add_ellipsoid(bm_dragon, (kx, ky - sw * 0.72, kz), (sw * 0.85, 0.055, 0.048), 10, 6)
+        # Flanking carved stone cloud/fin ridges flaring sharply left & right
         for sd in (-1.0, 1.0):
-            add_ellipsoid(
-                bm_dragon,
-                (kx + sd * (sw * 0.86), ky - 0.04, kz + 0.03),
-                (0.11, 0.11, 0.095),
-                10,
-                8,
-                rot_euler=(0.0, sd * 0.28, 0.0),
-            )
-            # Smaller curling claw/fin volute
-            add_ellipsoid(
-                bm_dragon,
-                (kx + sd * (sw * 1.12), ky + 0.04, kz - 0.02),
-                (0.075, 0.08, 0.07),
-                8,
-                6,
-            )
+            fin_pts = [
+                (kx + sd * (sw * 0.75), ky - 0.02, kz - 0.02, 0.042),
+                (kx + sd * (sw * 1.18), ky + 0.03, kz + 0.03, 0.030),
+                (kx + sd * (sw * 1.38), ky + 0.08, kz + 0.07, 0.016),
+            ]
+            add_swept_tube(bm_dragon, fin_pts, segs=6)
 
-    # Sculpted Stone Dragon Head (龙头) crowning z = 1.42..1.84, facing slightly upward & toward viewer!
-    hy = 0.42
-    hz = 1.58
-    # Main cranium & heavy imperial brow
-    add_ellipsoid(bm_dragon, (0.0, hy, hz + 0.04), (0.21, 0.22, 0.18), 16, 12)
-    # Sculpted snout / upper jaw projecting forward (-Y)
-    add_ellipsoid(bm_dragon, (0.0, hy - 0.17, hz - 0.02), (0.145, 0.16, 0.115), 14, 10)
-    # Lower jaw & beard scroll
-    add_ellipsoid(bm_dragon, (0.0, hy - 0.13, hz - 0.13), (0.115, 0.13, 0.072), 12, 8)
-    # Prominent bulging carved stone eyes, brow ridges, coiled whiskers & twin swept horns
+    # Carved front dragon forelimbs / claws gripping the cloud column below the head
     for sd in (-1.0, 1.0):
-        # Eye orb + brow ridge
-        add_ellipsoid(bm_dragon, (sd * 0.11, hy - 0.13, hz + 0.08), (0.052, 0.048, 0.048), 10, 8)
-        add_ellipsoid(
-            bm_dragon,
-            (sd * 0.12, hy - 0.11, hz + 0.13),
-            (0.072, 0.055, 0.035),
-            10,
-            6,
-            rot_euler=(0.2, sd * -0.35, 0.0),
-        )
-        # Flared nostrils
-        add_ellipsoid(bm_dragon, (sd * 0.058, hy - 0.28, hz + 0.01), (0.042, 0.042, 0.038), 8, 6)
-        # Coiled carved stone mane / cheek scrolls
-        add_ellipsoid(bm_dragon, (sd * 0.21, hy + 0.02, hz + 0.02), (0.095, 0.11, 0.12), 10, 8)
-        add_ellipsoid(bm_dragon, (sd * 0.19, hy + 0.08, hz - 0.10), (0.085, 0.095, 0.095), 10, 8)
-        # Swept back carved stone dragon antlers / horns
-        horn_pts = [
-            (sd * 0.09, hy + 0.02, hz + 0.16, 0.036),
-            (sd * 0.15, hy + 0.10, hz + 0.24, 0.028),
-            (sd * 0.18, hy + 0.18, hz + 0.30, 0.020),
+        arm_pts = [
+            (sd * 0.15, 0.44, 1.08, 0.055),
+            (sd * 0.26, 0.36, 1.02, 0.046),
+            (sd * 0.22, 0.26, 0.94, 0.040),
         ]
-        add_swept_tube(bm_dragon, horn_pts, segs=8)
+        add_swept_tube(bm_dragon, arm_pts, segs=8)
+        for ci in (-1, 0, 1):
+            claw_pts = [
+                (sd * 0.22, 0.26, 0.94, 0.022),
+                (sd * (0.20 + ci * 0.035), 0.18, 0.90 - abs(ci) * 0.01, 0.012),
+            ]
+            add_swept_tube(bm_dragon, claw_pts, segs=6)
+
+    # =========================================================================
+    # ICONIC SCULPTED YUAN STONE DRAGON HEAD (龙头) at z = 1.44..1.86
+    # Clear projecting snout, open roaring jaw, bold brows, sweeping whiskers & antlers!
+    # =========================================================================
+    hy = 0.40
+    hz = 1.56
+    # Broad imperial dragon cranium
+    add_ellipsoid(bm_dragon, (0.0, hy + 0.02, hz + 0.05), (0.19, 0.21, 0.15), 14, 10)
+    # Long projecting squared upper dragon snout extending boldly forward (-Y -> +Z in Three.js!)
+    snout_pts = [
+        (0.0, hy - 0.04, hz + 0.02, 0.135),
+        (0.0, hy - 0.18, hz + 0.01, 0.115),
+        (0.0, hy - 0.31, hz + 0.03, 0.095),
+        (0.0, hy - 0.36, hz + 0.06, 0.072),
+    ]
+    add_swept_tube(bm_dragon, snout_pts, segs=10)
+    # Upturned bridge-of-nose dragon crest ridge
+    add_ellipsoid(bm_dragon, (0.0, hy - 0.32, hz + 0.085), (0.085, 0.065, 0.048), 10, 6)
+    # Open lower jaw angled slightly downward so roaring mouth shadow reads cleanly!
+    jaw_pts = [
+        (0.0, hy - 0.02, hz - 0.07, 0.11),
+        (0.0, hy - 0.16, hz - 0.11, 0.09),
+        (0.0, hy - 0.27, hz - 0.12, 0.068),
+    ]
+    add_swept_tube(bm_dragon, jaw_pts, segs=8)
+    # Carved dragon beard scroll beneath lower jaw
+    add_swept_tube(
+        bm_dragon,
+        [
+            (0.0, hy - 0.22, hz - 0.15, 0.045),
+            (0.0, hy - 0.18, hz - 0.24, 0.032),
+            (0.0, hy - 0.12, hz - 0.31, 0.018),
+        ],
+        segs=6,
+    )
+
+    # Bold furrowed brow ridges, deep eyes, flared nostrils, fangs, sweeping whiskers & forked antlers!
+    for sd in (-1.0, 1.0):
+        # Sharp angled imperial brow crest over eye socket
+        brow_pts = [
+            (sd * 0.04, hy - 0.14, hz + 0.11, 0.036),
+            (sd * 0.13, hy - 0.10, hz + 0.15, 0.042),
+            (sd * 0.21, hy - 0.02, hz + 0.16, 0.032),
+        ]
+        add_swept_tube(bm_dragon, brow_pts, segs=8)
+        # Bulging dragon eyeball tucked under brow
+        add_ellipsoid(bm_dragon, (sd * 0.115, hy - 0.12, hz + 0.08), (0.042, 0.040, 0.038), 10, 8)
+        # Flared nostrils on tip of snout
+        add_ellipsoid(bm_dragon, (sd * 0.055, hy - 0.33, hz + 0.045), (0.036, 0.034, 0.030), 8, 6)
+        # Carved fangs inside open mouth
+        add_swept_tube(
+            bm_dragon,
+            [
+                (sd * 0.062, hy - 0.24, hz - 0.02, 0.018),
+                (sd * 0.060, hy - 0.25, hz - 0.085, 0.008),
+            ],
+            segs=6,
+        )
+        # Sweeping S-curved Ming dragon whiskers flaring widely for unmistakable silhouette!
+        whisker_pts = [
+            (sd * 0.09, hy - 0.26, hz + 0.01, 0.024),
+            (sd * 0.22, hy - 0.22, hz - 0.01, 0.020),
+            (sd * 0.32, hy - 0.12, hz + 0.04, 0.016),
+            (sd * 0.36, hy - 0.04, hz + 0.11, 0.011),
+        ]
+        add_swept_tube(bm_dragon, whisker_pts, segs=8)
+        # Swept back flared cheek mane flames
+        mane_pts = [
+            (sd * 0.17, hy + 0.02, hz + 0.02, 0.048),
+            (sd * 0.28, hy + 0.08, hz + 0.06, 0.036),
+            (sd * 0.33, hy + 0.14, hz + 0.11, 0.020),
+        ]
+        add_swept_tube(bm_dragon, mane_pts, segs=8)
+        # Prominent swept-back forked Yuan dragon antlers (鹿角) silhouetted boldly against canyon sky!
+        antler_main = [
+            (sd * 0.09, hy + 0.02, hz + 0.15, 0.034),
+            (sd * 0.17, hy + 0.10, hz + 0.27, 0.026),
+            (sd * 0.24, hy + 0.18, hz + 0.39, 0.019),
+            (sd * 0.28, hy + 0.22, hz + 0.46, 0.012),
+        ]
+        add_swept_tube(bm_dragon, antler_main, segs=8)
+        antler_tine = [
+            (sd * 0.17, hy + 0.10, hz + 0.27, 0.022),
+            (sd * 0.25, hy + 0.06, hz + 0.35, 0.014),
+            (sd * 0.29, hy + 0.04, hz + 0.40, 0.009),
+        ]
+        add_swept_tube(bm_dragon, antler_tine, segs=6)
 
     # Lotus-carved flat stone platform atop the dragon's crown supporting the mini dragon-head incense burner!
-    crown_pad = [(0.16, 1.72), (0.20, 1.76), (0.18, 1.80), (0.01, 1.80)]
-    add_lathe(bm_dragon, crown_pad, segs=20, center=(0.0, hy + 0.02, 0.0))
+    crown_pad = [(0.14, 1.72), (0.18, 1.76), (0.16, 1.80), (0.01, 1.80)]
+    add_lathe(bm_dragon, crown_pad, segs=20, center=(0.0, hy + 0.03, 0.0))
 
     create_mesh("DragonIncense_StoneDragon", bm_dragon, stone_mat, smooth=True)
 

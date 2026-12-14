@@ -69,7 +69,6 @@ export function buildAct3Nanyan({
   interactables = [],
 }: BuildAct3NanyanOptions): Act3NanyanController {
   const {
-    timberMat,
     darkBronzeMat,
     act3AshlarMat,
     act3VoussoirMat,
@@ -78,6 +77,8 @@ export function buildAct3Nanyan({
     act3PeacockTileMat,
     act3PeacockEaveMats,
     act3WarmSoffitMat,
+    act3CenserBronzeMat,
+    act3DragonStoneMat,
     act3AntiqueBronzeMat,
     fogAwareMats,
     photoFallbackTex,
@@ -99,7 +100,7 @@ export function buildAct3Nanyan({
     makeRealCloudPuffMat,
   } = shared;
   const { makeMingCurvedEaveGeo } = helpers;
-  const woodMat = timberMat ?? darkBronzeMat;
+  const woodMat = act3WarmSoffitMat;
 
   /* ==========================================================================
      1. ZIXIAO REAR SUNLIT MOUNTAIN COURTYARD (紫霄后庭云台, z = -103.5 -> -108.8, y = 5.32m)
@@ -527,6 +528,30 @@ export function buildAct3Nanyan({
     rotY: 0.18,
   });
 
+  // Grounded 3D gnarled Wudang cliff pine beside Yitianmen's left stone rampart (Shot A — trunk tucked behind rampart!)
+  const shotAYitianmenPineAnchor = new THREE.Group();
+  shotAYitianmenPineAnchor.name = 'ShotAYitianmenCliffPine';
+  shotAYitianmenPineAnchor.position.set(-7.6, TERRACE3_Y + 2.35, -165.8);
+  shotAYitianmenPineAnchor.rotation.y = 0.25;
+  shotAYitianmenPineAnchor.scale.setScalar(1.22);
+  root.add(shotAYitianmenPineAnchor);
+
+  // Shot B dedicated framing group (sunlit karst cliffs + lush 3D Wudang pines framing BOTH upper corners of Shot B's arch!)
+  const shotBBackdropGroup = new THREE.Group();
+  shotBBackdropGroup.name = 'ShotBWudangCliffAndPines';
+  shotBBackdropGroup.visible = false;
+  root.add(shotBBackdropGroup);
+
+  const shotBPineLeftAnchor = new THREE.Group();
+  shotBPineLeftAnchor.position.set(-8.6, TERRACE3_Y + 7.6, -186.6);
+  shotBPineLeftAnchor.rotation.y = 2.4;
+  shotBPineLeftAnchor.scale.setScalar(1.38);
+  const shotBPineRightAnchor = new THREE.Group();
+  shotBPineRightAnchor.position.set(8.8, TERRACE3_Y + 7.9, -187.0);
+  shotBPineRightAnchor.rotation.y = -0.52;
+  shotBPineRightAnchor.scale.setScalar(1.4);
+  shotBBackdropGroup.add(shotBPineLeftAnchor, shotBPineRightAnchor);
+
   const nanyanPineUniforms = { uTime: { value: 0 } };
 
   function loadDeferredNanyanPine(): void {
@@ -548,9 +573,10 @@ export function buildAct3Nanyan({
               m.alphaTest = 0.36;
               m.transparent = false;
               m.depthWrite = true;
-              m.envMapIntensity = 0.38;
-              m.roughness = 0.8;
+              m.envMapIntensity = 0.18;
+              m.roughness = 0.84;
               m.metalness = 0.0;
+              m.color.setHex(0x4c6e44);
               m.vertexColors = true;
               if (m.map) {
                 m.map.wrapS = THREE.ClampToEdgeWrapping;
@@ -575,15 +601,20 @@ export function buildAct3Nanyan({
               m.needsUpdate = true;
               continue;
             }
-            m.envMapIntensity = 0.24;
-            m.roughness = 0.92;
+            m.envMapIntensity = 0.12;
+            m.roughness = 0.94;
             m.metalness = 0.0;
+            m.color.setHex(0x4a382c);
             m.vertexColors = true;
             if (m.normalScale) m.normalScale.set(1.3, 1.3);
             m.needsUpdate = true;
           }
         });
         feishuPinePerch.add(gltf.scene);
+        // Reuse the same GPU pine buffers for gnarled cliff pines flanking Yitianmen (Shot A) & Santianmen (Shot B)!
+        shotAYitianmenPineAnchor.add(gltf.scene.clone(true));
+        shotBPineLeftAnchor.add(gltf.scene.clone(true));
+        shotBPineRightAnchor.add(gltf.scene.clone(true));
       },
       undefined,
       () => {
@@ -631,6 +662,19 @@ export function buildAct3Nanyan({
     });
     addBox(root, 0.34, 0.08, 0.34, act3VoussoirMat, -5.5, capY, pz);
   }
+  // Subtle dark ambient-occlusion contact shadow strip atop left parapet coping grounding Feishu's paws crisply
+  const feishuShadowStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.22, 6.4),
+    new THREE.MeshBasicMaterial({
+      color: 0x0c0e0c,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+    }),
+  );
+  feishuShadowStrip.rotation.x = -Math.PI * 0.5;
+  feishuShadowStrip.position.set(-5.5, TERRACE3_Y + 0.697, -151.1);
+  root.add(feishuShadowStrip);
 
   // Cantilevered Cliffside Mossy Stone Viewing Balcony strictly OUTSIDE nanyanWalkL (x in [-7.13, -5.59])
   addBox(root, 1.54, 0.28, 5.24, act3AshlarMat, -6.36, TERRACE3_Y + 0.02, -144.6, {
@@ -1003,43 +1047,39 @@ export function buildAct3Nanyan({
           if (!(obj instanceof THREE.Mesh)) return;
           obj.castShadow = true;
           obj.receiveShadow = true;
+          const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          const tag = `${obj.name} ${obj.parent?.name ?? ''} ${origMat?.name ?? ''}`;
+          if (tag.includes('Bronze') || tag.includes('Burner')) {
+            // Bind dedicated zero-purple oxidized antique Ming bronze shader directly!
+            obj.material = act3CenserBronzeMat;
+            return;
+          }
+          if (tag.includes('StoneDragon')) {
+            // Bind dedicated weathered grey-tan Yuan carved limestone shader directly!
+            obj.material = act3DragonStoneMat;
+            return;
+          }
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats) {
             if (!(m instanceof THREE.MeshStandardMaterial)) continue;
-            const tag = `${obj.name} ${obj.parent?.name ?? ''} ${m.name}`;
             if (tag.includes('Ember')) {
               m.color.setHex(0xff5218);
               m.emissive = new THREE.Color(0xff4210);
-              m.emissiveIntensity = 2.4;
+              m.emissiveIntensity = 2.6;
               m.metalness = 0.0;
-              m.roughness = 0.4;
+              m.roughness = 0.38;
+              m.envMapIntensity = 0.0;
               dragonEmberMats.push(m);
             } else if (tag.includes('Stick')) {
-              m.color.setHex(0x882018);
+              m.color.setHex(0x881d14);
               m.metalness = 0.0;
-              m.roughness = 0.78;
+              m.roughness = 0.82;
+              m.envMapIntensity = 0.0;
             } else if (tag.includes('Ash')) {
-              m.color.setHex(0x4e4a44);
+              m.color.setHex(0x46423c);
               m.metalness = 0.0;
-              m.roughness = 0.95;
-            } else if (tag.includes('Bronze') || tag.includes('Burner')) {
-              // Warm burnished antique Ming bronze patina matching act3_target_a (zero cool sky sheen!)
-              m.metalnessMap = null;
-              m.roughnessMap = null;
-              m.color.setHex(0x9a7442);
-              m.emissive = new THREE.Color(0x1f1307);
-              m.emissiveIntensity = 0.28;
-              m.metalness = 0.36;
-              m.roughness = 0.44;
-              m.envMapIntensity = 0.3;
-            } else if (tag.includes('StoneDragon')) {
-              // Dark weathered mossy Yuan carved stone dragon (clear packed metallicRoughness map — ZERO metallic sky sheen!)
-              m.metalnessMap = null;
-              m.roughnessMap = null;
-              m.color.setHex(0x64675e);
-              m.metalness = 0.0;
-              m.roughness = 0.9;
-              m.envMapIntensity = 0.2;
+              m.roughness = 0.96;
+              m.envMapIntensity = 0.0;
             }
             m.needsUpdate = true;
           }
@@ -1114,16 +1154,17 @@ export function buildAct3Nanyan({
       `,
     });
 
-  const incenseSmokeMat = makeIncenseSmokeMat(0.66, 0.038, 0.24);
-  const dragonFarSmokeMat = makeIncenseSmokeMat(0.46, 0.03, 0.19);
+  // Delicate wispy curling sunlit incense smoke (thinned cleanly — ZERO opaque white tube!)
+  const incenseSmokeMat = makeIncenseSmokeMat(0.42, 0.024, 0.17);
+  const dragonFarSmokeMat = makeIncenseSmokeMat(0.28, 0.02, 0.14);
 
-  // Primary smoke rising cleanly from the 3D tripod bronze censer incense sticks
-  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.48), incenseSmokeMat);
-  smokeRibbon.position.set(0.0, 0.56, 0.03);
-  smokeRibbon.rotation.x = -0.06;
+  // Primary delicate sunlit smoke rising from the 3D tripod bronze censer incense sticks
+  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.38), incenseSmokeMat);
+  smokeRibbon.position.set(0.02, 0.54, 0.04);
+  smokeRibbon.rotation.x = -0.05;
   // Secondary delicate wisp rising from the mini bronze burner atop the 3D carved stone dragon head
-  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.92), dragonFarSmokeMat);
-  farSmokeRibbon.position.set(0.0, 1.38, -0.45);
+  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.8), dragonFarSmokeMat);
+  farSmokeRibbon.position.set(0.0, 1.38, -0.44);
   dragonArtifactGroup.add(smokeRibbon, farSmokeRibbon);
 
   // Clickable bounding plane preserving exact `kind: 'dragon'` hook across the entire archway
@@ -1170,158 +1211,203 @@ export function buildAct3Nanyan({
     readonly mistTopY?: number;
     readonly swayAmp?: number;
     readonly order?: number;
+    readonly shotAOnly?: boolean;
+    readonly shotBOnly?: boolean;
   }> = [
-    // 1. TOWERING SHEER SUNLIT KARST CLIFF WALL rising directly behind the Right Red Gallery Roof into upper-right sky!
-    //    Left edge at x=+4.09, z=-165.1 -> fills upper-right sky in Shot A while staying 100% outside Shot B's frustum!
+    // 1. SHOT A TOWERING WARM-SUNLIT SHEER WUDANG LIMESTONE CLIFF rising directly behind the Right Red Gallery Roof!
+    //    Left edge strictly >= +4.1 (cleanly behind Yitianmen's right pier — NEVER clipping inside Stairway 3!)
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [15.8, TERRACE3_Y + 11.8, -162.5],
-      rotY: -0.22,
-      w: 24.0,
-      h: 27.0,
+      pos: [15.2, TERRACE3_Y + 12.0, -162.2],
+      rotY: -0.18,
+      w: 22.8,
+      h: 28.0,
       flipX: true,
-      warmTint: [1.04, 0.99, 0.9],
-      fogScale: 0.14,
+      warmTint: [1.05, 1.0, 0.9],
+      fogScale: 0.12,
       op: 0.99,
       mistBaseY: 0.0,
       mistTopY: 0.12,
       order: -1,
+      shotAOnly: true,
     },
-    // Second monumental receding right cliff buttress extending deep into the upper-right sky
+    // Second monumental receding right cliff buttress extending deep into Shot A's upper-right valley
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [19.0, TERRACE3_Y + 11.4, -176.0],
+      pos: [18.2, TERRACE3_Y + 11.6, -174.5],
       rotY: -0.28,
-      w: 35.0,
-      h: 27.0,
+      w: 32.0,
+      h: 26.5,
       flipX: true,
-      warmTint: [0.95, 0.96, 0.94],
-      fogScale: 0.26,
+      warmTint: [0.96, 0.97, 0.93],
+      fogScale: 0.24,
       op: 0.94,
       mistBaseY: 0.02,
-      mistTopY: 0.22,
+      mistTopY: 0.2,
       order: -2,
+      shotAOnly: true,
     },
     // Lush dark-emerald Wudang pine crown peeking over the right gallery roof beside Yitianmen
     {
       url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
-      pos: [8.8, TERRACE3_Y + 7.8, -163.8],
+      pos: [8.6, TERRACE3_Y + 7.6, -163.8],
       rotY: -0.22,
-      w: 7.4,
-      h: 10.2,
-      warmTint: [0.78, 0.9, 0.72],
-      fogScale: 0.2,
-      op: 0.94,
+      w: 7.6,
+      h: 10.4,
+      warmTint: [0.72, 0.86, 0.66],
+      fogScale: 0.18,
+      op: 0.95,
       mistBaseY: 0.0,
-      mistTopY: 0.16,
+      mistTopY: 0.14,
       swayAmp: 0.07,
       order: -1,
+      shotAOnly: true,
     },
-    // 2. DRAMATIC LEFT CHASM KARST CLIFFS (visible straight through the open 3D Dragon Shrine arch & left chasm!)
+    // 2. SHOT A CONTINUOUS GROUNDED LEFT CHASM KARST CLIFF (lowered & rooted solidly into chasm — ZERO severed floating rock chunk!)
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [-19.4, TERRACE3_Y + 8.6, -158.0],
+      pos: [-18.4, TERRACE3_Y + 4.8, -160.2],
       rotY: 0.44,
-      w: 30.0,
-      h: 22.0,
+      w: 31.0,
+      h: 24.5,
       flipX: false,
-      warmTint: [0.98, 0.99, 0.93],
+      warmTint: [0.98, 0.99, 0.92],
       fogScale: 0.24,
-      op: 0.96,
-      mistBaseY: 0.03,
-      mistTopY: 0.24,
+      op: 0.97,
+      mistBaseY: 0.0,
+      mistTopY: 0.16,
       order: -1,
+      shotAOnly: true,
     },
-    // Second deeper left canyon cliff wall framing the misty abyss to the left of Yitianmen
+    // Second deeper left canyon cliff wall receding into the misty gorge (no sharp alpine spikes!)
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [-24.5, TERRACE3_Y + 8.4, -170.5],
+      pos: [-23.8, TERRACE3_Y + 6.4, -172.5],
       rotY: 0.34,
       w: 32.0,
-      h: 22.0,
+      h: 22.5,
       flipX: false,
-      warmTint: [0.92, 0.95, 0.94],
+      warmTint: [0.92, 0.95, 0.93],
       fogScale: 0.34,
       op: 0.92,
       mistBaseY: 0.04,
       mistTopY: 0.28,
       order: -2,
+      shotAOnly: true,
     },
-    // Lush dark-emerald cliffside pine accent crowning the mossy shoulder beside Yitianmen's left flank (replaces floating red pine!)
+    // Lush dark-emerald canyon pine backing directly behind Feishu & Yitianmen's left shoulder (makes Feishu pop crisply!)
     {
       url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
-      pos: [-9.1, TERRACE3_Y + 5.2, -164.6],
+      pos: [-10.2, TERRACE3_Y + 3.8, -162.8],
       rotY: 0.24,
-      w: 7.4,
-      h: 9.8,
-      warmTint: [0.76, 0.89, 0.71],
-      fogScale: 0.2,
-      op: 0.94,
+      w: 8.6,
+      h: 10.8,
+      warmTint: [0.66, 0.82, 0.62],
+      fogScale: 0.18,
+      op: 0.95,
       mistBaseY: 0.0,
-      mistTopY: 0.16,
+      mistTopY: 0.14,
       swayAmp: 0.07,
       order: -1,
+      shotAOnly: true,
     },
-    // 3. LUSH FLANKING MOUNTAIN PINES screening distant pale Act 4 horizontal ledges flanking Yitianmen!
+    // Flanking deep emerald mountain pines behind Yitianmen's left & right stone ramparts
     {
       url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
-      pos: [-11.8, TERRACE3_Y + 7.2, -173.5],
+      pos: [-12.2, TERRACE3_Y + 6.8, -173.5],
       rotY: 0.16,
-      w: 11.5,
-      h: 13.5,
-      warmTint: [0.74, 0.86, 0.7],
-      fogScale: 0.3,
-      op: 0.9,
+      w: 11.8,
+      h: 13.8,
+      warmTint: [0.7, 0.84, 0.66],
+      fogScale: 0.28,
+      op: 0.92,
       mistBaseY: 0.02,
-      mistTopY: 0.22,
+      mistTopY: 0.2,
       swayAmp: 0.05,
       order: -2,
+      shotAOnly: true,
     },
     {
       url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
-      pos: [11.8, TERRACE3_Y + 7.8, -173.5],
+      pos: [12.0, TERRACE3_Y + 7.4, -173.5],
       rotY: -0.16,
-      w: 11.5,
-      h: 14.0,
-      warmTint: [0.76, 0.88, 0.72],
-      fogScale: 0.3,
-      op: 0.9,
+      w: 11.8,
+      h: 14.2,
+      warmTint: [0.72, 0.86, 0.68],
+      fogScale: 0.28,
+      op: 0.92,
       mistBaseY: 0.02,
-      mistTopY: 0.22,
+      mistTopY: 0.2,
       swayAmp: 0.05,
       order: -2,
+      shotAOnly: true,
     },
-    // 4. RECEDING MISTY WUDANG KARST MOUNTAIN PEAKS framing deep left & right valleys (and Santianmen flanks in Shot B!)
+    // 3. SHOT B SUNLIT STRATIFIED WUDANG LIMESTONE CLIFFS & LUSH EMERALD PINES framing BOTH upper corners of Ertianmen's arch!
+    //    (Placed cleanly behind Santianmen z=-187..189 so Santianmen's curved Xieshan eaves stay 100% unobstructed!)
     {
-      url: '/real_v7/zixiao_diorama/wudang_karst_peaks.webp',
-      pos: [-15.8, TERRACE3_Y + 12.2, -186.5],
-      rotY: 0.22,
-      w: 24.0,
-      h: 20.5,
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-9.8, TERRACE3_Y + 12.8, -188.0],
+      rotY: 0.3,
+      w: 19.5,
+      h: 18.5,
       flipX: false,
-      warmTint: [0.9, 0.94, 0.97],
-      fogScale: 0.42,
-      op: 0.86,
-      mistBaseY: 0.06,
-      mistTopY: 0.34,
-      order: -3,
+      warmTint: [1.03, 0.99, 0.91],
+      fogScale: 0.2,
+      op: 0.96,
+      mistBaseY: 0.02,
+      mistTopY: 0.22,
+      order: -2,
+      shotBOnly: true,
     },
     {
-      url: '/real_v7/zixiao_diorama/wudang_karst_peaks.webp',
-      pos: [16.2, TERRACE3_Y + 12.4, -187.0],
-      rotY: -0.22,
-      w: 24.0,
-      h: 20.5,
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [10.4, TERRACE3_Y + 12.0, -189.2],
+      rotY: -0.26,
+      w: 20.5,
+      h: 18.0,
       flipX: true,
-      warmTint: [0.92, 0.95, 0.97],
-      fogScale: 0.42,
-      op: 0.84,
-      mistBaseY: 0.06,
-      mistTopY: 0.34,
-      order: -3,
+      warmTint: [1.0, 0.98, 0.91],
+      fogScale: 0.22,
+      op: 0.95,
+      mistBaseY: 0.02,
+      mistTopY: 0.22,
+      order: -2,
+      shotBOnly: true,
+    },
+    // Lush dark-emerald Wudang cliff pines crowning BOTH upper-left & upper-right flanks cleanly behind Santianmen in Shot B!
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
+      pos: [-7.6, TERRACE3_Y + 9.4, -186.6],
+      rotY: 0.2,
+      w: 6.8,
+      h: 9.4,
+      warmTint: [0.66, 0.84, 0.58],
+      fogScale: 0.16,
+      op: 0.95,
+      mistBaseY: 0.0,
+      mistTopY: 0.16,
+      swayAmp: 0.06,
+      order: -1,
+      shotBOnly: true,
+    },
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
+      pos: [7.8, TERRACE3_Y + 9.8, -186.8],
+      rotY: -0.2,
+      w: 7.0,
+      h: 9.8,
+      warmTint: [0.68, 0.85, 0.6],
+      fogScale: 0.16,
+      op: 0.95,
+      mistBaseY: 0.0,
+      mistTopY: 0.16,
+      swayAmp: 0.06,
+      order: -1,
+      shotBOnly: true,
     },
   ];
 
+  const shotAOnlyMeshes: THREE.Mesh[] = [];
   const cutoutMats: THREE.ShaderMaterial[] = [];
   for (const cs of canyonCutoutSpecs) {
     const cMat = makeCutoutCliffMat(photoFallbackTex, {
@@ -1342,10 +1428,15 @@ export function buildAct3Nanyan({
     m.position.set(cs.pos[0], cs.pos[1], cs.pos[2]);
     m.rotation.y = cs.rotY;
     m.renderOrder = cs.order ?? -2;
-    act3BackdropGroup.add(m);
+    if (cs.shotBOnly) {
+      shotBBackdropGroup.add(m);
+    } else {
+      act3BackdropGroup.add(m);
+      if (cs.shotAOnly) shotAOnlyMeshes.push(m);
+    }
   }
 
-  // Far atmospheric Wudang peak panoramas (preserves dayue_taihe_cloudsea.webp progressive loading contract!)
+  // Far atmospheric misty Wudang karst mountain ridges (replaces repetitive blue sawtooth peaks behind Yitianmen + preserves dayue_taihe_cloudsea.webp contract!)
   const vistaSpecs: ReadonlyArray<{
     readonly url: string;
     readonly pos: readonly [number, number, number];
@@ -1356,7 +1447,7 @@ export function buildAct3Nanyan({
   }> = [
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.webp',
-      pos: [-36.5, TERRACE3_Y + 6.8, -150.0],
+      pos: [-34.5, TERRACE3_Y + 6.4, -152.0],
       rotY: 0.62,
       w: 54.0,
       h: 28.0,
@@ -1364,19 +1455,19 @@ export function buildAct3Nanyan({
     },
     {
       url: '/real_v7/photos_extra/liuzr_wd_12.webp',
-      pos: [-37.0, TERRACE3_Y + 9.4, -180.0],
-      rotY: 0.42,
-      w: 56.0,
-      h: 29.0,
-      op: 0.78,
+      pos: [-16.0, TERRACE3_Y + 8.8, -196.0],
+      rotY: 0.16,
+      w: 52.0,
+      h: 26.0,
+      op: 0.72,
     },
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.webp',
-      pos: [34.0, TERRACE3_Y + 8.2, -180.0],
-      rotY: -0.42,
+      pos: [22.0, TERRACE3_Y + 8.2, -195.0],
+      rotY: -0.22,
       w: 52.0,
-      h: 27.0,
-      op: 0.74,
+      h: 26.0,
+      op: 0.7,
     },
   ];
 
@@ -1419,8 +1510,8 @@ export function buildAct3Nanyan({
     ]
   > = [
     [-20.5, TERRACE3_Y - 0.4, -124.0, 24.0, 9.0, 0.12, 0, 0.58, -999.0, -7.2, -999.0],
-    [-23.5, TERRACE3_Y + 1.4, -140.0, 26.0, 10.2, 0.08, 2, 0.56, -999.0, -7.4, -999.0],
-    [-19.0, TERRACE3_Y + 0.8, -155.5, 22.0, 9.2, -0.06, 1, 0.62, -999.0, -7.0, -999.0],
+    [-23.5, TERRACE3_Y + 0.6, -140.0, 26.0, 9.4, 0.08, 2, 0.5, -999.0, -7.6, -999.0],
+    [-19.5, TERRACE3_Y - 1.1, -155.5, 22.0, 8.2, -0.06, 1, 0.48, -999.0, -7.8, -999.0],
     [-17.5, TERRACE3_Y - 1.0, -112.0, 18.0, 6.8, 0.06, 3, 0.48, -999.0, -6.8, -999.0],
     [18.5, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.14, 0, 0.4, -999.0, 999.0, 6.6],
     // Soft luminous mountain mist hugging the lower flanks outside 一天门 (kept completely clear of stairs!)
@@ -1546,6 +1637,7 @@ export function buildAct3Nanyan({
   function setFarHidden(): void {
     nanyanCloudSea.visible = false;
     act3BackdropGroup.visible = false;
+    shotBBackdropGroup.visible = false;
     teaGlowLight.intensity = 0.0;
   }
 
@@ -1561,6 +1653,10 @@ export function buildAct3Nanyan({
 
     // Show Act 3 canyon cliff backdrops cleanly throughout Act 2->3 approach & Stairway 3, hide before Act 4 rim!
     act3BackdropGroup.visible = camZ < -78.0 && camZ > -177.5;
+    const showShotACliffs = camZ > -161.5 && camZ < -78.0;
+    for (const sm of shotAOnlyMeshes) sm.visible = showShotACliffs;
+    // Shot B sunlit karst cliffs & lush 3D pines frame Ertianmen's arch cleanly, hidden in Shot A and Act 4!
+    shotBBackdropGroup.visible = camZ <= -159.5 && camZ > -179.0;
     for (const cm of cutoutMats) {
       cm.uniforms.uTime!.value = t;
     }
