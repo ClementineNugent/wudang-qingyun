@@ -402,6 +402,10 @@ export function buildWindowsAndBeams({
      ========================================================================== */
   const artifactGroup = new THREE.Group();
   artifactGroup.position.set(-2.35, 1.55, -43.2);
+  // Warm golden morning rim-light sculpting the tiered Twelve Beams stand cleanly against the stairs
+  const beamsRimLight = new THREE.PointLight(0xffb448, 5.2, 5.8, 1.6);
+  beamsRimLight.position.set(-0.95, 0.65, 0.85);
+  artifactGroup.add(beamsRimLight);
   scene.add(artifactGroup);
 
   const plinthBasalt = basaltWallMat || slateWallMat || stoneMat;
@@ -505,10 +509,11 @@ export function buildWindowsAndBeams({
   const wireframeEaveMat = new THREE.LineBasicMaterial({
     color: 0xe6c178,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.0,
     depthWrite: false,
   });
   const wireframeEaveGroup = new THREE.Group();
+  wireframeEaveGroup.visible = false;
   (function buildWuyunlouWireframeEaves() {
     const segs: number[] = [];
     type Vec3 = readonly [number, number, number];
@@ -611,10 +616,10 @@ export function buildWindowsAndBeams({
       normalMap: stoneNor,
       normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: stoneRough,
-      color: 0x76828e,
-      roughness: 0.72,
-      metalness: 0.06,
-      envMapIntensity: 0.95,
+      color: 0x90887a,
+      roughness: 0.84,
+      metalness: 0.0,
+      envMapIntensity: 0.16,
       vertexColors: true,
     }),
     wedge: new THREE.MeshPhysicalMaterial({
@@ -622,12 +627,12 @@ export function buildWindowsAndBeams({
       normalMap: woodNor,
       normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: woodRough,
-      color: 0x5c341d,
-      roughness: 0.46,
-      metalness: 0.02,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.34,
-      envMapIntensity: 1.0,
+      color: 0x4c2815,
+      roughness: 0.58,
+      metalness: 0.0,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.48,
+      envMapIntensity: 0.22,
       vertexColors: true,
     }),
     mortise: new THREE.MeshStandardMaterial({
@@ -639,27 +644,31 @@ export function buildWindowsAndBeams({
     vermilion: new THREE.MeshPhysicalMaterial({
       map: woodDiff,
       normalMap: woodNor,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(1.1, 1.1),
       roughnessMap: woodRough,
-      color: 0x8a2a20,
-      roughness: 0.38,
-      metalness: 0.03,
-      clearcoat: 0.48,
-      clearcoatRoughness: 0.26,
-      envMapIntensity: 0.96,
+      color: 0x6c3c26,
+      emissive: new THREE.Color(0x160a04),
+      emissiveIntensity: 0.16,
+      roughness: 0.28,
+      metalness: 0.76,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 2.6,
       vertexColors: true,
     }),
     nanmu: new THREE.MeshPhysicalMaterial({
       map: woodDiff,
       normalMap: woodNor,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.1, 1.1),
       roughnessMap: woodRough,
-      color: 0xb17144,
-      roughness: 0.46,
-      metalness: 0.04,
-      clearcoat: 0.26,
-      clearcoatRoughness: 0.36,
-      envMapIntensity: 1.05,
+      color: 0xb07644,
+      emissive: new THREE.Color(0x321a0a),
+      emissiveIntensity: 0.3,
+      roughness: 0.36,
+      metalness: 0.46,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 0.94,
       vertexColors: true,
     }),
   };
@@ -686,7 +695,8 @@ export function buildWindowsAndBeams({
       '/models/twelve_beams_baked.glb',
       (gltf) => {
         const glbRoot = gltf.scene;
-        glbRoot.scale.setScalar(0.84);
+        // Slender weathered bronze-lacquer architectural profile harmonizing gracefully with the misty stair base!
+        glbRoot.scale.set(0.74, 0.86, 0.74);
         const replacedOrigMats = new Set<THREE.Material>();
         const guideVerts: number[] = [];
         const seenGuideKeys = new Set<string>();
@@ -936,12 +946,13 @@ export function buildWindowsAndBeams({
 
         if (we.portalMistMat) {
           we.portalMistMat.uniforms.uTime.value = t;
+          // Keep resting portal glass crystal-clear dark sanctuary interior (zero milky white glare streak in Shot B water reflection!)
           we.portalMistMat.uniforms.uOpacity.value =
-            (0.18 + 0.08 * walkOpen) * (1.0 - we.inspectMix * 0.92);
+            (0.02 + 0.06 * we.hoverVal) * (1.0 - we.inspectMix * 0.92);
         }
         we.spotConeMat.uniforms.uTime.value = t;
         we.spotConeMat.uniforms.uIntensity.value =
-          (0.14 + walkOpen * 0.22 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
+          (0.025 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
       } else {
         const lift = we.inspectMix * 0.36;
         we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
@@ -1025,7 +1036,9 @@ export function buildWindowsAndBeams({
     surveyHaloMat.uniforms.uExplode.value = ev;
 
     wireframeEaveGroup.position.y = ev * 0.18;
-    wireframeEaveMat.opacity = 0.28 + 0.28 * beamsFocusMix + 0.14 * ev;
+    const wfOp = 0.42 * beamsFocusMix + 0.24 * ev;
+    wireframeEaveMat.opacity = wfOp;
+    wireframeEaveGroup.visible = wfOp > 0.01;
 
     if (mortiseGuideLines) {
       const gOp = THREE.MathUtils.smoothstep(ev, 0.08, 0.58) * 0.88;

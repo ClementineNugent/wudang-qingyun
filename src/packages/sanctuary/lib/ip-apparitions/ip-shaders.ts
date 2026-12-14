@@ -810,14 +810,16 @@ export function createTaijiQiRibbonMaterial({
         float stream2 = 0.5 + 0.5 * sin(vUv.x * 18.0 - uQiPhase * 1.85 - vUv1.y * 3.0);
         float flow = smoothstep(0.14, 0.90, stream1 * 0.72 + stream2 * 0.28);
 
-        vec3 mistSilk = vec3(0.54, 0.64, 0.72);
-        vec3 warmGold = vec3(0.84, 0.58, 0.24);
-        vec3 col = mix(mistSilk, warmGold, clamp(flow * 0.75 + uPulse * 0.45, 0.0, 1.0));
-        col *= (0.86 + 0.26 * rim + uPulse * 0.24);
+        // Gossamer sunlit dawn vapor silk ribbon (translucent airy mist flow, never opaque flat beige bands!)
+        vec3 mistSilk = vec3(0.92, 0.94, 0.95);
+        vec3 warmGold = vec3(1.00, 0.86, 0.58);
+        vec3 col = mix(mistSilk, warmGold, clamp(flow * 0.65 + uPulse * 0.45, 0.0, 1.0));
+        col *= (0.94 + 0.24 * rim + uPulse * 0.22);
 
-        float alpha = smoothstep(0.04, 0.22, vUv1.x) * vUv1.x * (0.34 + 0.56 * flow + uPulse * 0.28) * uOpacity;
-        if (alpha < 0.015) discard;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        float edgeV = smoothstep(0.0, 0.36, vUv.y) * smoothstep(0.0, 0.36, 1.0 - vUv.y);
+        float alpha = smoothstep(0.12, 0.34, vUv1.x) * vUv1.x * edgeV * (0.015 + 0.045 * flow + uPulse * 0.35) * uOpacity;
+        if (alpha < 0.008) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.32));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

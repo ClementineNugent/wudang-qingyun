@@ -116,84 +116,94 @@ export function createPortalMaterials({
   redPillarMat,
   eaveSoffitMat,
 }: PortalMaterialsOptions): PortalMaterials {
-  // Warm carved imperial white-jade / pale limestone sill (汉白玉雕花窗台)
+  // Chiseled weathered Wudang bluestone window sill (reuse shared async stoneDiff/stoneNor directly — NEVER .clone() before onLoad!)
   const jadeStoneMat = new THREE.MeshStandardMaterial({
     map: stoneDiff,
     normalMap: stoneNor,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: new THREE.Vector2(2.2, 2.2),
     roughnessMap: stoneRough,
-    color: 0xbcb5a6,
-    roughness: 0.64,
-    metalness: 0.04,
-    envMapIntensity: 0.85,
+    color: 0xc2c6c4,
+    emissive: new THREE.Color(0x282b2c),
+    emissiveIntensity: 0.28,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.22,
   });
 
-  // Deep imperial cinnabar-walnut carved wood for jambs & lintel beam (深朱漆雕木窗框额枋)
-  const lacquerFrameMat = redPillarMat
-    ? redPillarMat.clone()
-    : new THREE.MeshStandardMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.65, 0.65),
-        roughnessMap: woodRough,
-        color: 0x5c1f19,
-        roughness: 0.44,
-        metalness: 0.06,
-        envMapIntensity: 0.85,
-      });
-  if (redPillarMat) {
-    lacquerFrameMat.color.setHex(0x61201a);
-    lacquerFrameMat.roughness = 0.46;
-  }
+  // Warm sunlit roasted walnut-mahogany carved timber joinery for jambs & lintel beam
+  void redPillarMat;
+  void glazedTileMat;
+  const lacquerFrameMat = new THREE.MeshStandardMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.84, 0.84),
+    roughnessMap: woodRough,
+    color: 0x905e42,
+    emissive: new THREE.Color(0x211109),
+    emissiveIntensity: 0.24,
+    roughness: 0.72,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
 
   // Dark aged sandalwood interior reveal liner (沉木窗洞内壁)
   const revealWoodMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
-    normalScale: new THREE.Vector2(0.6, 0.6),
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughnessMap: woodRough,
-    color: 0x2d1b14,
-    roughness: 0.68,
-    metalness: 0.04,
-    envMapIntensity: 0.52,
+    color: 0x422618,
+    roughness: 0.82,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
   });
 
-  // Rich imperial crimson-mahogany lacquer for ornate lattice shutter leaves (朱漆大漆格扇)
+  // Warm sunlit roasted mahogany carved joinery for ornate lattice shutter leaves & lower waist panels!
   const shutterLacquerMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    normalScale: new THREE.Vector2(0.86, 0.86),
     roughnessMap: woodRough,
-    color: 0x6e241b,
-    roughness: 0.42,
-    metalness: 0.08,
-    envMapIntensity: 0.9,
+    color: 0x9a6446,
+    emissive: new THREE.Color(0x24120a),
+    emissiveIntensity: 0.24,
+    roughness: 0.72,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
   });
 
-  // Warm antique-gold gilded carving material for fretwork, brackets & drip-end medallions
+  // Tarnished antique bronze diamond mullions with real metallic roughness contrast (eliminates bright flat yellow lines!)
   const giltWoodMat = new THREE.MeshStandardMaterial({
-    color: 0xd9b05c,
-    roughness: 0.3,
-    metalness: 0.82,
-    envMapIntensity: 1.32,
+    color: 0x6c542e,
+    emissive: new THREE.Color(0x060401),
+    emissiveIntensity: 0.02,
+    roughness: 0.34,
+    metalness: 0.84,
+    envMapIntensity: 2.2,
   });
 
-  // Imperial emerald-green glazed tile roof canopy matching Nine-Bend Red Wall eaves
-  const tileCanopyMat: THREE.Material =
-    emeraldTileMat ||
-    glazedTileMat ||
-    new THREE.MeshStandardMaterial({
-      color: 0x1e5c45,
-      roughness: 0.24,
-      metalness: 0.14,
-      envMapIntensity: 1.25,
-    });
+  // Weathered dark slate-blue Ming ceramic drip cornice hugging the lintel (harmonizes naturally with roof tiles — ZERO bright cyan tips!)
+  const tileCanopyMat: THREE.Material = new THREE.MeshPhysicalMaterial({
+    map: (emeraldTileMat as THREE.MeshPhysicalMaterial | null)?.map ?? null,
+    normalMap: (emeraldTileMat as THREE.MeshPhysicalMaterial | null)?.normalMap ?? null,
+    normalScale: new THREE.Vector2(2.0, 2.0),
+    color: 0x426678,
+    emissive: new THREE.Color(0x051018),
+    emissiveIntensity: 0.12,
+    roughness: 0.34,
+    metalness: 0.06,
+    clearcoat: 0.56,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 0.64,
+  });
   const soffitMat: THREE.Material = eaveSoffitMat || revealWoodMat;
   const chamberInteriorMat = new THREE.MeshStandardMaterial({
-    color: 0x12161d,
-    roughness: 0.96,
-    metalness: 0.02,
-    envMapIntensity: 0.15,
+    color: 0x262420,
+    emissive: new THREE.Color(0x101315),
+    emissiveIntensity: 0.3,
+    roughness: 0.92,
+    metalness: 0.0,
+    envMapIntensity: 0.22,
   });
 
   return {
@@ -284,9 +294,9 @@ function buildMingShutterLeaf(
   }: { readonly isInner?: boolean; readonly zGeoOffset?: number } = {},
 ): THREE.Group {
   const pivot = new THREE.Group();
-  const sT = 0.03;
-  const stileW = 0.044;
-  const waistH = leafH * 0.24;
+  const sT = 0.062;
+  const stileW = 0.06;
+  const waistH = leafH * 0.25;
   const cx = sideSign * leafW * 0.5;
   const innerSpan = Math.max(0.1, leafW - stileW * 2);
   const parts: THREE.Mesh[] = [];
@@ -339,17 +349,17 @@ function buildMingShutterLeaf(
   addBox(cartW, beadT, sT * 0.78, cx, pMidY - cartH * 0.5, 0, giltMat);
   addBox(beadT, cartH, sT * 0.78, cx - cartW * 0.5, pMidY, 0, giltMat);
   addBox(beadT, cartH, sT * 0.78, cx + cartW * 0.5, pMidY, 0, giltMat);
-  const diaS = Math.min(cartW, cartH) * 0.44;
-  addBox(diaS, diaS, sT * 0.82, cx, pMidY, 0, giltMat, Math.PI / 4);
-  addBox(diaS * 0.64, diaS * 0.64, sT * 0.9, cx, pMidY, 0, woodMat, Math.PI / 4);
+  const diaS = Math.min(cartW, cartH) * 0.52;
+  addBox(diaS, diaS, sT * 0.88, cx, pMidY, 0, giltMat, Math.PI / 4);
+  addBox(diaS * 0.62, diaS * 0.62, sT * 0.96, cx, pMidY, 0, woodMat, Math.PI / 4);
 
   // Upper airy Ming gilded fretwork (步步锦套方回纹 + 中央菱花格心)
   const uBot = waistY + stileW * 0.5;
   const uTop = leafH * 0.5 - stileW;
   const uH = Math.max(0.24, uTop - uBot);
   const uMidY = (uBot + uTop) * 0.5;
-  const fT = 0.014;
-  const fD = sT * 0.7;
+  const fT = 0.013;
+  const fD = sT * 0.66;
 
   const insetX = innerSpan * 0.16;
   const insetY = uH * 0.1;
@@ -382,8 +392,9 @@ function buildMingShutterLeaf(
       );
     }
   }
-  addBox(fT * 0.88, uH, fD * 0.9, cx, uMidY, 0, woodMat);
-  addBox(innerSpan, fT * 0.88, fD * 0.9, cx, uMidY, 0, woodMat);
+  // Delicate Ming antique-brass cross-mullions passing cleanly through the central diamond (matching Target B's authentic 菱花井字窗格!)
+  addBox(fT * 0.78, uH, fD * 0.92, cx, uMidY, 0, giltMat);
+  addBox(innerSpan, fT * 0.78, fD * 0.92, cx, uMidY, 0, giltMat);
   const medR = Math.min(boxW * 0.42, boxH * 0.19);
   for (const s of [-1, 1] as const) {
     addBox(
@@ -427,6 +438,64 @@ function buildMingShutterLeaf(
     pin.position.set(sideSign * 0.005, hy, zGeoOffset);
     parts.push(pin);
   }
+
+  // Physically inspired Fresnel sky-and-courtyard reflecting antique palace glass (genuinely reflects golden-dawn sky, colonnade warmth & dark cedar interior depth — NEVER dead-black matte pane!)
+  const glassMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      varying vec3 vN;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      varying vec3 vN;
+      float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float gNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 N = normalize(vN);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float om = max(1.0 - ndv, 0.0001);
+        // Deep glossy dark antique glass calibrated directly to Target B win_glass L=68 (subtle sky/courtyard gloss over rich dark sanctuary depth!)
+        float fres = clamp(0.15 + 0.36 * (om * om), 0.15, 0.50);
+        vec3 R = reflect(-V, N);
+        float skyH = clamp(R.y * 1.15 + vUv.y * 0.58, 0.0, 1.0);
+        float cloudWisp = gNoise(vec2(vW.z * 0.72 + vUv.x * 2.0, vUv.y * 2.4)) * 0.62 + gNoise(vec2(vW.z * 1.8, vUv.y * 4.6)) * 0.38;
+        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.76) * 3.4;
+        float diagGlint = exp(-(dg * dg));
+        float innerPost = 1.0 - smoothstep(0.0, 0.08, abs(fract(vUv.x * 2.0 + 0.25) - 0.5));
+        float innerWarm = smoothstep(0.18, 0.72, vUv.y) * (1.0 - innerPost * 0.65);
+        vec3 interiorCol = mix(vec3(0.014, 0.011, 0.008), vec3(0.040, 0.030, 0.018), innerWarm * 0.80);
+        vec3 gardenDark = vec3(0.028, 0.034, 0.032);
+        vec3 dawnSky = mix(vec3(0.26, 0.24, 0.20), vec3(0.22, 0.29, 0.36), smoothstep(0.14, 0.86, skyH));
+        dawnSky = mix(dawnSky, vec3(0.38, 0.35, 0.29), smoothstep(0.42, 0.80, cloudWisp) * 0.52);
+        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.16, 0.72, vUv.y + (cloudWisp - 0.5) * 0.22));
+        reflCol += vec3(0.14, 0.11, 0.07) * diagGlint * smoothstep(0.20, 0.85, vUv.y);
+        vec3 col = mix(interiorCol, reflCol, fres * (0.44 + 0.34 * smoothstep(0.18, 0.88, vUv.y)));
+        gl_FragColor = vec4(col, 0.90);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(innerSpan, uH), glassMat);
+  glassPane.position.set(cx, uMidY, zGeoOffset - 0.012);
+  pivot.add(glassPane);
 
   addMergedByMaterial(pivot, parts, {
     noShadowMats: new Set([giltMat]),
@@ -474,53 +543,46 @@ function buildMingWindowCanopy(
   },
 ): THREE.Group {
   const canopy = new THREE.Group();
-  const roofW = outerW + 0.24;
-  const slopeDepth = 0.56;
-  const slopeTilt = 0.34;
-  const eaveBaseZ = PORTAL_WALL_HALF_T + 0.04;
-  const roofMidY = lintelTopY + 0.14;
-  const roofMidZ = eaveBaseZ + slopeDepth * 0.44;
+  const roofW = outerW + 0.22;
+  const slopeDepth = 0.44;
+  const slopeTilt = 0.46;
+  const eaveBaseZ = PORTAL_WALL_HALF_T + 0.01;
+  const roofMidY = lintelTopY + 0.12;
+  const roofMidZ = eaveBaseZ + slopeDepth * 0.4;
   const parts: THREE.Mesh[] = [];
 
   const soffit = new THREE.Mesh(
-    new THREE.BoxGeometry(roofW - 0.04, 0.032, slopeDepth - 0.02),
+    new THREE.BoxGeometry(roofW - 0.04, 0.08, slopeDepth - 0.02),
     soffitMat,
   );
-  soffit.position.set(0, roofMidY - 0.026, roofMidZ);
+  soffit.position.set(0, roofMidY - 0.048, roofMidZ);
   soffit.rotation.x = slopeTilt;
   parts.push(soffit);
 
-  const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.048, slopeDepth), tileCanopyMat);
-  roofDeck.position.set(0, roofMidY + 0.012, roofMidZ);
+  const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.095, slopeDepth), tileCanopyMat);
+  roofDeck.position.set(0, roofMidY + 0.02, roofMidZ);
   roofDeck.rotation.x = slopeTilt;
   parts.push(roofDeck);
 
-  const ridgeY = roofMidY + Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.055;
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.06, 0.072, 0.095), tileCanopyMat);
+  const ridgeY = roofMidY + Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.072;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.1, 0.105, 0.13), tileCanopyMat);
   ridge.position.set(0, ridgeY, eaveBaseZ + 0.03);
-  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.1, 0.018, 0.108), giltWoodMat);
-  ridgeGold.position.set(0, ridgeY + 0.042, eaveBaseZ + 0.03);
+  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.08, 0.02, 0.132), tileCanopyMat);
+  ridgeGold.position.set(0, ridgeY + 0.052, eaveBaseZ + 0.03);
   parts.push(ridge, ridgeGold);
 
-  for (const sx of [-1, 1] as const) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.12, 0.075), giltWoodMat);
-    fin.position.set(sx * (roofW * 0.5 + 0.01), ridgeY + 0.075, eaveBaseZ + 0.03);
-    fin.rotation.z = -sx * 0.16;
-    parts.push(fin);
-  }
-
-  const ribCount = Math.max(11, Math.round(roofW / 0.23));
-  const frontY = roofMidY - Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.008;
-  const frontZ = roofMidZ + Math.cos(slopeTilt) * slopeDepth * 0.5 + 0.008;
-  const ribGeo = new THREE.CylinderGeometry(0.024, 0.026, slopeDepth + 0.02, 7);
-  const wadangGeo = new THREE.CylinderGeometry(0.027, 0.027, 0.018, 10);
+  const ribCount = Math.max(12, Math.round(roofW / 0.19));
+  const frontY = roofMidY - Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.01;
+  const frontZ = roofMidZ + Math.cos(slopeTilt) * slopeDepth * 0.5 + 0.01;
+  const ribGeo = new THREE.CylinderGeometry(0.036, 0.038, slopeDepth + 0.02, 7);
+  const wadangGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.032, 10);
 
   for (let i = 0; i <= ribCount; i++) {
     const rx = -roofW * 0.48 + roofW * 0.96 * (i / ribCount);
     const rib = new THREE.Mesh(ribGeo, tileCanopyMat);
-    rib.position.set(rx, roofMidY + 0.038, roofMidZ);
+    rib.position.set(rx, roofMidY + 0.046, roofMidZ);
     rib.rotation.x = Math.PI / 2 + slopeTilt;
-    const wd = new THREE.Mesh(wadangGeo, giltWoodMat);
+    const wd = new THREE.Mesh(wadangGeo, tileCanopyMat);
     wd.position.set(rx, frontY, frontZ);
     wd.rotation.x = Math.PI / 2 + slopeTilt * 0.5;
     parts.push(rib, wd);
@@ -533,6 +595,19 @@ function buildMingWindowCanopy(
     cap.position.set(bx, lintelTopY + 0.085, eaveBaseZ + 0.18);
     parts.push(corbel, cap);
   }
+  // Crisp overhanging canopy contact shadow strip grounding the awning sharply onto the upper lintel & wall
+  const canopyShadowMat = new THREE.MeshBasicMaterial({
+    color: 0x160b07,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+  });
+  const canopyShadowStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(roofW + 0.12, 0.26),
+    canopyShadowMat,
+  );
+  canopyShadowStrip.position.set(0, lintelTopY - 0.02, PORTAL_WALL_HALF_T + 0.02);
+  canopy.add(canopyShadowStrip);
 
   addMergedByMaterial(canopy, parts, {
     noShadowMats: new Set([giltWoodMat]),
@@ -654,27 +729,19 @@ export function buildAct1PortalAssembly({
     giltWoodMat,
   });
 
-  // 4. Carved Warm White-Jade / Pale Limestone Ming Stepped Window Sill
-  const sillH = 0.115;
+  // 4. Continuous Carved Weathered Grey Stone Ming Stepped Window Sill (continuous stepped stone ledge — zero chunky protruding corbel stubs!)
+  const sillH = 0.11;
   const sillY = -(clearH * 0.5 + revT + sillH * 0.5 - 0.01);
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.24, sillH, 0.28), jadeStoneMat);
-  sill.position.set(0, sillY, PORTAL_WALL_HALF_T + 0.15);
-  const sillGold = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.26, 0.018, 0.29), giltWoodMat);
-  sillGold.position.set(0, sillY + sillH * 0.5 + 0.008, PORTAL_WALL_HALF_T + 0.15);
-  const sillWaist = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.06, 0.068, 0.2), jadeStoneMat);
-  sillWaist.position.set(0, sillY - sillH * 0.5 - 0.034, PORTAL_WALL_HALF_T + 0.11);
-  const corbelL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.22), jadeStoneMat);
-  corbelL.position.set(
-    -(clearW * 0.5 + revT + jambW * 0.4),
-    sillY - sillH * 0.5 - 0.09,
-    PORTAL_WALL_HALF_T + 0.12,
-  );
-  const corbelR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.22), jadeStoneMat);
-  corbelR.position.set(
-    clearW * 0.5 + revT + jambW * 0.4,
-    sillY - sillH * 0.5 - 0.09,
-    PORTAL_WALL_HALF_T + 0.12,
-  );
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.28, sillH, 0.28), jadeStoneMat);
+  sill.position.set(0, sillY, PORTAL_WALL_HALF_T + 0.14);
+  const sillGold = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.3, 0.015, 0.29), giltWoodMat);
+  sillGold.position.set(0, sillY + sillH * 0.5 + 0.007, PORTAL_WALL_HALF_T + 0.14);
+  const sillWaist = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.16, 0.075, 0.2), jadeStoneMat);
+  sillWaist.position.set(0, sillY - sillH * 0.5 - 0.036, PORTAL_WALL_HALF_T + 0.1);
+  const corbelL = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.08, 0.055, 0.14), jadeStoneMat);
+  corbelL.position.set(0, sillY - sillH * 0.5 - 0.095, PORTAL_WALL_HALF_T + 0.07);
+  const corbelR = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), jadeStoneMat);
+  corbelR.position.set(0, sillY, PORTAL_WALL_HALF_T);
 
   const frameStaticParts: THREE.Mesh[] = [
     revTop,
@@ -1025,7 +1092,29 @@ export function createWindowVistaMaterial({
 
         if (uIsPortal > 0.5) {
           col *= 1.0 + vRelief * 0.12 * (1.0 - uInspect * 0.4);
-          col += vec3(0.10, 0.075, 0.035) * (1.0 - uInspect * 0.65) * smoothstep(0.25, 0.95, vUv.y);
+          // Luminous antique reflective dark glass over deep mahogany sanctuary interior (matches Target B v2's crisp sky/cloud/courtyard glass reflections instead of dead pitch-black panes!)
+          float activeView = max(uInspect, uHover * 0.55);
+          vec3 darkInterior = pow(max(col, vec3(0.0001)), vec3(1.85)) * vec3(0.11, 0.10, 0.085);
+          vec3 Vg = normalize(cameraPosition - vW);
+          vec3 Ng = normalize(vec3(-0.985, 0.02, 0.17));
+          float ndvG = clamp(abs(dot(Ng, Vg)), 0.0, 1.0);
+          float omG = max(1.0 - ndvG, 0.0001);
+          float fresG = 0.22 + 0.68 * (omG * omG * omG);
+          // Subtle glass pane waviness + diagonal sunlit morning sky, soft cloud wisps & left-gorge misty reflection!
+          float paneWave = fbm(vUv * vec2(3.6, 5.2) + vec2(vW.z * 0.18, 0.0));
+          float skyGrad = smoothstep(0.12, 0.92, vUv.y + (paneWave - 0.5) * 0.16);
+          float cloudWisp = smoothstep(0.32, 0.78, fbm(vUv * vec2(2.8, 3.2) + vec2(0.8, vW.z * 0.12)));
+          vec3 reflSky = mix(vec3(0.14, 0.17, 0.15), vec3(0.52, 0.62, 0.72), skyGrad);
+          reflSky = mix(reflSky, vec3(0.86, 0.84, 0.78), cloudWisp * skyGrad * 0.68);
+          // Soft diagonal sunlit courtyard/colonnade reflection band sweeping across the upper panes
+          float dg = (vUv.x * 0.68 - vUv.y * 0.52 + 0.14) / 0.22;
+          float diagGlint = exp(-(dg * dg)) * smoothstep(0.24, 0.88, vUv.y);
+          reflSky += vec3(0.34, 0.30, 0.22) * diagGlint;
+          // Subtle mullion leaf separation + warm lantern glow hint deep in lower panes
+          float lowerWarm = (1.0 - smoothstep(0.05, 0.55, vUv.y)) * (0.6 + 0.4 * paneWave);
+          vec3 glassAtRest = mix(darkInterior + vec3(0.045, 0.032, 0.018) * lowerWarm, reflSky, clamp(fresG * (0.48 + 0.44 * skyGrad), 0.18, 0.82));
+          col = mix(glassAtRest, col * 1.04, activeView);
+          col += vec3(0.06, 0.04, 0.015) * max(uInspect, uHover * 0.4) * smoothstep(0.25, 0.95, vUv.y);
         }
 
         float sweepCycle = mod(t * 0.22 + vW.z * 0.07, 1.35);

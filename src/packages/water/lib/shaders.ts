@@ -210,18 +210,62 @@ export function buildMirrorWaterShaderConfig({
         return vec2(-1.26225, -2.43038);
       }
 
+      float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float wNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+          mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float wFbm(vec2 p) {
+        float v = 0.54 * wNoise(p);
+        p = mat2(0.82, -0.57, 0.57, 0.82) * p * 2.06 + vec2(3.1, 1.7);
+        v += 0.30 * wNoise(p);
+        p = mat2(0.86, 0.51, -0.51, 0.86) * p * 2.12 + vec2(7.3, 4.9);
+        v += 0.16 * wNoise(p);
+        return v;
+      }
+
       void main() {
         float t = uTime;
         vec2 p = vWorldPos.xz;
         float camDist = length(cameraPosition - vWorldPos);
-        float detailFade = 1.0 - smoothstep(5.0, 28.0, camDist);
+        float detailFade = 1.0 - smoothstep(5.0, 32.0, camDist);
 
-        // Dual-scroll periodic FFT water normal map (freezes ambient drift under prefers-reduced-motion while keeping click ripples/reveals live!)
+        // Organic multi-angle 2D wind-wavelet patches (strong curl warp breaks periodic horizontal stripes while serrating reflections cleanly across the pool!)
         float wt = t * uMotion;
-        vec2 n1 = texture2D(uNormalMap, p * 0.14 + vec2(wt * 0.011, wt * 0.016)).rg * 2.0 - 1.0;
-        vec2 n2 = texture2D(uNormalMap, p * 0.25 - vec2(wt * 0.009, wt * 0.013)).rg * 2.0 - 1.0;
-        vec2 nMix = n1 * 0.65 + n2 * (0.35 * detailFade);
-        vec2 distort = nMix * 0.0085;
+        float shotAWater = smoothstep(-13.2, -5.2, cameraPosition.z);
+        vec2 curl = vec2(wFbm(p * 0.18 + vec2(wt * 0.025, 1.2)) - 0.5, wFbm(p * 0.18 + vec2(4.7, -wt * 0.020)) - 0.5);
+        float windPatch = smoothstep(0.18, 0.86, wFbm(p * 0.14 + curl * 0.88 + vec2(0.0, wt * 0.015)));
+        vec2 pw = p + curl * 0.85;
+        vec2 q1 = mat2(0.92, -0.39, 0.39, 0.92) * vec2(pw.x * 0.62, pw.y * 1.55) + vec2(wt * 0.03, wt * 0.05);
+        vec2 q2 = mat2(0.86,  0.51, -0.51, 0.86) * vec2(pw.x * 1.38, pw.y * 3.45) + vec2(-wt * 0.04, wt * 0.06);
+        vec2 q3 = mat2(0.95, -0.31, 0.31, 0.95) * vec2(pw.x * 2.65, pw.y * 6.20) + vec2(wt * 0.03, -wt * 0.04);
+        float nearSmooth = 1.0 - smoothstep(5.0, 26.0, camDist);
+        float eps = 0.075;
+        float h0 = wFbm(q1) * 0.50 + wFbm(q2) * 0.34 + wNoise(q3) * (0.16 * (0.45 + 0.55 * nearSmooth));
+        float hx = wFbm(q1 + vec2(eps, 0.0)) * 0.50 + wFbm(q2 + vec2(eps, 0.0)) * 0.34 + wNoise(q3 + vec2(eps, 0.0)) * (0.16 * (0.45 + 0.55 * nearSmooth));
+        float hz = wFbm(q1 + vec2(0.0, eps)) * 0.50 + wFbm(q2 + vec2(0.0, eps)) * 0.34 + wNoise(q3 + vec2(0.0, eps)) * (0.16 * (0.45 + 0.55 * nearSmooth));
+        vec2 nWave = vec2(hx - h0, hz - h0) / eps;
+        float calmFar = smoothstep(-54.0, -36.0, vWorldPos.z);
+        vec2 n1 = texture2D(uNormalMap, vec2(pw.x * 0.34, pw.y * 0.85) + vec2(wt * 0.002, wt * 0.004)).rg * 2.0 - 1.0;
+        vec2 n2 = texture2D(uNormalMap, vec2(pw.x * 0.72, pw.y * 1.85) - vec2(wt * 0.003, wt * 0.005)).rg * 2.0 - 1.0;
+        vec2 nCap = texture2D(uNormalMap, vec2(pw.x * 1.48, pw.y * 3.80) + vec2(wt * 0.004, -wt * 0.006)).rg * 2.0 - 1.0;
+        float breezeWeight = mix(0.60, 1.26, windPatch) * (0.62 + 0.38 * calmFar);
+        float rippleAmp = mix(0.82, 1.22, shotAWater);
+        vec2 nMix = (nWave * 0.52 + n1 * 0.22 + n2 * 0.16 * detailFade + nCap * 0.15 * detailFade) * breezeWeight * rippleAmp;
+        // Soft damped concentric water ring around brazier pedestal (zero bright pixel rim!)
+        vec2 dBraz = p - vec2(-2.35, -43.2);
+        float rBraz = length(dBraz);
+        float brazRing = exp(-(rBraz - 1.2) * (rBraz - 1.2) * 0.45) * smoothstep(0.65, 1.05, rBraz) * sin(rBraz * 7.5 - wt * 1.2) * (1.0 - uMorningMix);
+        nMix += (dBraz / (rBraz + 0.001)) * brazRing * 0.06;
+        // Broad organic multi-scale horizontal wind-wavelets rippling visibly across 100% of the center portal, plaque, gate & sky (ZERO dead-flat glass center OR vertical snake-wobble!)
+        float swayX = mix(0.0040, 0.0064, shotAWater) * (0.62 + 0.38 * nearSmooth);
+        float stretchY = mix(0.0220, 0.0365, shotAWater);
+        vec2 distort = vec2(nMix.x * swayX, nMix.y * stretchY);
 
         // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
         float glint = 0.0;
@@ -249,20 +293,21 @@ export function buildMirrorWaterShaderConfig({
         distort = clamp(distort, vec2(-0.055), vec2(0.055));
         glint = clamp(glint, 0.0, 0.48);
 
-        // Adaptive Golden-Angle Vogel Disk softened reflection (precomputed LUT — zero per-pixel cos/sin/sqrt!)
-        // When planar Reflector is disabled on CPU software WebGL (uReflectorActive < 0.5),
-        // synthesize a soft celadon-sky horizon mirror instead of sampling black unrendered tDiffuse.
+        // True physical tilted-wavelet Fresnel (stronger horizontal wavelet Z-slope breaks center sky/portal mirror naturally into liquid ribbons!)
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float ndv = clamp(V.y, 0.0, 1.0);
+        vec3 Nw = normalize(vec3(nMix.x * 0.14, 1.0, nMix.y * 0.52));
+        float ndv = clamp(dot(Nw, V), 0.0, 1.0);
         float oneMinus = max(1.0 - ndv, 0.0001);
-        float fres = oneMinus * oneMinus * oneMinus;
+        float oneMinus2 = oneMinus * oneMinus;
+        float fres = clamp(0.08 + 0.92 * (oneMinus2 * oneMinus2), 0.08, 0.97);
 
         vec3 refl = vec3(0.0);
         if (uReflectorActive > 0.5) {
           vec4 baseUv = vUv;
           float wSafe = max(baseUv.w, 0.001);
           baseUv.xy += distort * wSafe;
-          float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
+          float edgeAntiAlias = 1.0 + 0.32 * smoothstep(2.0, 4.1, vWorldPos.x);
+          float blurR = (0.00042 + 0.00048 * (1.0 - detailFade)) * edgeAntiAlias * wSafe;
           float tapCount = clamp(uVogelTaps, 4.0, 8.0);
           float tapScale = blurR * inversesqrt(tapCount);
           for (int k = 0; k < 8; k++) {
@@ -285,8 +330,46 @@ export function buildMirrorWaterShaderConfig({
         }
 
         ${ancientFragmentBlock}
-        // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
-        vec3 waterCol = mix(uWaterTint, refl * color * 0.99, 0.71 + 0.22 * fres);
+        // Rich obsidian-emerald water depth with natural luminous skylight mirror (prevents milky flat center while preserving Shot A & B target exposure!)
+        vec3 safeRefl = refl / (1.0 + refl * 0.32);
+        safeRefl = max(safeRefl, vec3(0.018, 0.024, 0.026));
+        float shoreLeft = smoothstep(0.0, 0.72, abs(vWorldPos.x - (-3.72)));
+        float shoreRight = smoothstep(0.0, 0.72, abs(vWorldPos.x - 4.35));
+        float shoreStair = smoothstep(0.0, 1.05, abs(vWorldPos.z - (-50.0)));
+        float shoreAO = mix(0.36, 1.0, min(shoreLeft, shoreRight)) * mix(0.74, 1.0, shoreStair);
+        float reflLum = dot(safeRefl, vec3(0.299, 0.587, 0.114));
+        vec3 richRefl = mix(vec3(reflLum), safeRefl, 0.92);
+        vec3 cleanColor = mix(vec3(0.91, 0.93, 0.93), color, 0.15);
+        vec3 moodyRefl = richRefl * cleanColor * mix(0.96, 1.08, shotAWater);
+        // Organic horizontal liquid wavelet trough/crest contrast breaking the center mirror into painterly liquid ribbons!
+        float waveSlope = clamp(dot(Nw, normalize(vec3(-0.24, 0.72, 0.65))), 0.0, 1.0);
+        float waveShade = mix(0.84, 1.14, smoothstep(0.18, 0.84, waveSlope));
+        waveShade = mix(1.0, waveShade, mix(0.44, 0.64, shotAWater) * (0.55 + 0.45 * windPatch));
+        // Translucent shallow submerged bluestone flagstones along the foreground left curb
+        float shallowMask = (1.0 - smoothstep(0.0, 2.65, abs(vWorldPos.x - (-3.72)))) * smoothstep(0.06, 0.44, ndv) * (1.0 - uMorningMix);
+        float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
+        float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
+        vec3 subStone = mix(vec3(0.058, 0.068, 0.056), vec3(0.30, 0.28, 0.22), gx * gz) * mix(0.76, 1.16, shotAWater);
+        vec3 deepWater = mix(vec3(0.015, 0.024, 0.027), uWaterTint * 0.15, 0.28);
+        vec3 waterBase = mix(deepWater, subStone, shallowMask * 0.86);
+        vec3 waterCol = mix(waterBase, moodyRefl, clamp(0.24 + 0.68 * fres, 0.24, 0.90)) * shoreAO * waveShade;
+        waterCol = max(waterCol, deepWater * 0.68 * shoreAO);
+        // Warm broken amber shimmer on lantern & archway reflections across smooth wind crests
+        vec3 reflGlint = max(safeRefl - vec3(0.58), vec3(0.0));
+        float waveCrest = smoothstep(0.16, 0.74, abs(nWave.y));
+        waterCol += reflGlint * vec3(1.10, 0.84, 0.44) * waveCrest * 0.16 * (1.0 - uMorningMix * 0.5);
+        float centerGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.16) * (1.0 - smoothstep(-48.0, -5.0, vWorldPos.z)) * (1.0 - uMorningMix) * shotAWater;
+        waterCol += vec3(0.13, 0.095, 0.04) * centerGoldPath * (0.65 + 0.35 * waveCrest);
+        // Feather dreamy golden sunlit ground mist smoothly across the far pool meeting the staircase (100% melts Shot A's horizontal stair waterline seam!)
+        float farMist = (1.0 - smoothstep(0.0, 22.0, abs(vWorldPos.z - (-49.6)))) * (1.0 - uMorningMix);
+        float farMistCore = farMist * (0.45 + 0.55 * farMist);
+        float farMistView = mix(0.06, 0.82, shotAWater);
+        waterCol = mix(waterCol, mix(uFogColor, vec3(0.98, 0.89, 0.72), 0.78), clamp(farMistCore * farMistView, 0.0, 0.86));
+        // Crisp dawn specular micro-glint across wave crests
+        vec3 Lwater = normalize(vec3(-0.62, 0.34, 0.70));
+        vec3 Hw = normalize(Lwater + V);
+        float specWave = pow(max(dot(Nw, Hw), 0.0001), 42.0) * (0.22 + 0.26 * detailFade);
+        waterCol += mix(vec3(1.00, 0.90, 0.70), vec3(0.90, 0.94, 0.98), uMorningMix * 0.45) * specWave;
         // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
         float cd = length(p - uCursorWorld.xz);
         float csMask = exp(-(cd * cd) * 0.95) * detailFade;

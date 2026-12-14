@@ -148,11 +148,12 @@ export function buildZixiaoRoyalPlaza({
     envMapIntensity: 1.2,
   });
   const amberLanternMat = new THREE.MeshStandardMaterial({
-    color: 0xffe4ad,
+    color: 0xffe8b6,
     emissive: new THREE.Color(0xff9c34),
-    emissiveIntensity: 1.4,
-    roughness: 0.34,
-    metalness: 0.04,
+    emissiveIntensity: 2.8,
+    roughness: 0.28,
+    metalness: 0.02,
+    toneMapped: false,
   });
 
   const balMaps = makeCarvedBalustradeMaps(4);

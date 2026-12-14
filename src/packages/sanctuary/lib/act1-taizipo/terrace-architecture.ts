@@ -11,6 +11,7 @@ import {
   type CorridorWindow,
 } from '../../../topography';
 import type { SanctuaryMaterials } from '../craft/materials';
+import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
 
 export interface FloatingStepEntry {
@@ -38,6 +39,7 @@ export type ArchPortalUniforms = {
   uVortexVel: THREE.IUniform<number>;
   uTaijiPhase: THREE.IUniform<number>;
   uTaijiTex: THREE.IUniform<THREE.Texture | null>;
+  uMistVortexTex: THREE.IUniform<THREE.Texture | null>;
 };
 
 export type SunbeamUniforms = {
@@ -121,6 +123,7 @@ export function buildTerrace12Architecture({
     timberMat,
     redPillarMat,
     taijiArrayTex,
+    portalMistTex,
     makeMingCurvedEaveGeo,
     addCurvedArchRoof,
   } = materials;
@@ -239,8 +242,34 @@ export function buildTerrace12Architecture({
     buildMiteredRedWallRibbon(spanCursorZ, -51.0, 12);
   }
 
-  const bronzeBackMat = bronzeMat.clone();
-  bronzeBackMat.side = THREE.BackSide;
+  // Dark matte weathered stone reveal liner inside moon windows (deep moody recess contrasting with warm glowing lantern!)
+  const moonRevealStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x26211d,
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.05,
+    side: THREE.BackSide,
+  });
+  const moonLanternHaloMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float g = exp(-r2 * 4.4) * (1.0 - smoothstep(0.30, 1.0, r2));
+        gl_FragColor = vec4(vec3(1.0, 0.56, 0.14), g * 0.52);
+      }
+    `,
+  });
 
   for (const bay of allWallBays) {
     const zA = bay.z + bay.halfW;
@@ -290,92 +319,364 @@ export function buildTerrace12Architecture({
     winGrp.add(panelMesh);
 
     if (bay.kind === 'moon') {
+      const isNearMoon = bay.z > -15.0;
+      const revealMat = isNearMoon
+        ? moonRevealStoneMat
+        : new THREE.MeshStandardMaterial({
+            map: materials.stoneDiff,
+            normalMap: materials.stoneNor,
+            normalScale: new THREE.Vector2(1.2, 1.2),
+            color: 0x7a6850,
+            emissive: new THREE.Color(0x20180d),
+            emissiveIntensity: 0.28,
+            roughness: 0.52,
+            metalness: 0.28,
+            envMapIntensity: 0.54,
+            side: THREE.BackSide,
+          });
       const revealLiner = new THREE.Mesh(
         new THREE.CylinderGeometry(
           MOON_RADIUS - 0.008,
           MOON_RADIUS - 0.008,
-          WALL_HALF_T * 2 + 0.012,
-          32,
+          WALL_HALF_T * 2 + (isNearMoon ? 0.012 : 0.16),
+          36,
           1,
           true,
         ),
-        bronzeBackMat,
+        revealMat,
       );
       revealLiner.rotation.x = Math.PI / 2;
-      revealLiner.position.set(0, MOON_CENTER_Y, 0);
+      revealLiner.position.set(0, MOON_CENTER_Y, isNearMoon ? 0 : -0.05);
 
+      // Crisp sculpted weathered carved-stone moon-window surround with radial masonry bevels matching Target A & B!
+      const nearMoonStoneMat = isNearMoon
+        ? new THREE.MeshStandardMaterial({
+            map: materials.stoneDiff,
+            normalMap: materials.stoneNor,
+            normalScale: new THREE.Vector2(1.45, 1.45),
+            roughnessMap: materials.stoneRough,
+            color: 0xb6b8ba,
+            emissive: new THREE.Color(0x202224),
+            emissiveIntensity: 0.22,
+            roughness: 0.9,
+            metalness: 0.0,
+            envMapIntensity: 0.1,
+          })
+        : copingMat;
+      const stoneRingFront = new THREE.Mesh(
+        new THREE.TorusGeometry(
+          MOON_RADIUS + (isNearMoon ? 0.056 : 0.044),
+          isNearMoon ? 0.064 : 0.044,
+          14,
+          48,
+        ),
+        nearMoonStoneMat,
+      );
+      stoneRingFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.012);
+      if (isNearMoon) {
+        // 12 radial chiseled stone masonry bevel joints around Shot A's foreground oval oculus
+        for (let sj = 0; sj < 12; sj++) {
+          const sa = (sj * Math.PI * 2) / 12;
+          const jBlock = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.11, 0.052), slateWallMat);
+          jBlock.position.set(
+            Math.cos(sa) * (MOON_RADIUS + 0.056),
+            MOON_CENTER_Y + Math.sin(sa) * (MOON_RADIUS + 0.056),
+            WALL_HALF_T + 0.048,
+          );
+          jBlock.rotation.z = sa - Math.PI * 0.5;
+          winGrp.add(jBlock);
+        }
+      }
       const ringFront = new THREE.Mesh(
-        new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.048, 10, 32),
+        new THREE.TorusGeometry(MOON_RADIUS + 0.004, 0.016, 10, 32),
         bronzeMat,
       );
-      ringFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.01);
+      ringFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.014);
       const ringBack = new THREE.Mesh(
-        new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.042, 10, 32),
+        new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.026, 10, 32),
         bronzeMat,
       );
       ringBack.position.set(0, MOON_CENTER_Y, -WALL_HALF_T - 0.01);
-      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.024, 8, 24), bronzeMat);
-      innerRing.position.set(0, MOON_CENTER_Y, 0.0);
-      const barH = new THREE.Mesh(
-        new THREE.BoxGeometry(MOON_RADIUS * 1.96, 0.028, 0.036),
-        bronzeMat,
-      );
-      barH.position.set(0, MOON_CENTER_Y, 0.0);
-      const barV = new THREE.Mesh(
-        new THREE.BoxGeometry(0.028, MOON_RADIUS * 1.96, 0.036),
-        bronzeMat,
-      );
-      barV.position.set(0, MOON_CENTER_Y, 0.0);
-      const diag1 = new THREE.Mesh(
-        new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026),
-        bronzeMat,
-      );
-      diag1.position.set(0, MOON_CENTER_Y, 0.0);
-      diag1.rotation.z = Math.PI / 4;
-      const diag2 = new THREE.Mesh(
-        new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026),
-        bronzeMat,
-      );
-      diag2.position.set(0, MOON_CENTER_Y, 0.0);
-      diag2.rotation.z = -Math.PI / 4;
 
-      winGrp.add(revealLiner, ringFront, ringBack, innerRing, barH, barV, diag1, diag2);
+      // Deeply shadowed dark wooden alcove behind the moon window; near bay (z > -15) frames a delicate warm hanging lantern
+      const moonAlcoveMat = new THREE.MeshBasicMaterial({
+        color: 0x120d0a,
+        side: THREE.BackSide,
+      });
+      const moonBackRoom = new THREE.Mesh(
+        new THREE.CylinderGeometry(MOON_RADIUS + 0.04, MOON_RADIUS + 0.04, 1.05, 24, 1, false),
+        moonAlcoveMat,
+      );
+      moonBackRoom.rotation.x = Math.PI / 2;
+      moonBackRoom.position.set(0, MOON_CENTER_Y, -WALL_HALF_T - 0.52);
+
+      winGrp.add(revealLiner, stoneRingFront, ringFront, ringBack, moonBackRoom);
+
+      if (bay.z > -15.0) {
+        // Warm glowing sculpted parchment palace lantern centered inside Shot A's deeply recessed circular stone oculus (soft glowing candle core with warm radial parchment gradient — NEVER a flat rectangle!)
+        const moonLanternWarmMat = new THREE.ShaderMaterial({
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vN;
+            void main() {
+              vUv = uv;
+              vN = normalize(normalMatrix * normal);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vN;
+            void main() {
+              float vGrad = 1.0 - abs(vUv.y - 0.5) * 2.0;
+              float centerGlow = smoothstep(0.0, 0.95, vGrad) * (0.55 + 0.45 * abs(vN.z));
+              vec3 col = mix(vec3(0.95, 0.34, 0.04), vec3(1.58, 0.92, 0.22), centerGlow);
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `,
+        });
+        const moonLanternCore = new THREE.Mesh(
+          new THREE.SphereGeometry(0.155, 14, 12),
+          moonLanternWarmMat,
+        );
+        moonLanternCore.scale.set(0.88, 1.25, 0.88);
+        moonLanternCore.position.set(-0.36, MOON_CENTER_Y - 0.01, 0.22);
+        const moonAlcoveBounce = new THREE.PointLight(0xff9630, 3.0, 3.6, 1.6);
+        moonAlcoveBounce.position.set(-0.3, MOON_CENTER_Y, 0.28);
+        const moonLanternCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.075, 0.195, 0.09, 6),
+          eaveSoffitMat,
+        );
+        moonLanternCap.position.set(-0.36, MOON_CENTER_Y + 0.21, 0.22);
+        const moonLanternBot = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.17, 0.075, 0.075, 6),
+          eaveSoffitMat,
+        );
+        moonLanternBot.position.set(-0.36, MOON_CENTER_Y - 0.22, 0.22);
+        const moonHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), moonLanternHaloMat);
+        moonHalo.position.set(-0.34, MOON_CENTER_Y - 0.01, 0.28);
+        for (let ml = 0; ml < 6; ml++) {
+          const ma = (ml * Math.PI) / 3;
+          const mBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.37, 0.016), eaveSoffitMat);
+          mBar.position.set(
+            -0.36 + Math.cos(ma) * 0.148,
+            MOON_CENTER_Y - 0.01,
+            0.22 + Math.sin(ma) * 0.148,
+          );
+          winGrp.add(mBar);
+        }
+        winGrp.add(moonLanternCore, moonAlcoveBounce, moonLanternCap, moonLanternBot, moonHalo);
+      } else {
+        // Deep sculpted warm beveled brass-and-plaster moon-window opening revealing soft shadowed interior courtyard depth (ZERO flat pure-black void!)
+        const goldGlintMat = new THREE.MeshStandardMaterial({
+          color: 0xdab866,
+          emissive: new THREE.Color(0x523910),
+          emissiveIntensity: 0.36,
+          roughness: 0.22,
+          metalness: 0.88,
+          envMapIntensity: 1.38,
+        });
+        const glintRing = new THREE.Mesh(
+          new THREE.TorusGeometry(MOON_RADIUS + 0.008, 0.036, 16, 48),
+          goldGlintMat,
+        );
+        glintRing.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.014);
+        const innerBrassLip = new THREE.Mesh(
+          new THREE.CylinderGeometry(MOON_RADIUS - 0.004, MOON_RADIUS - 0.004, 0.24, 36, 1, true),
+          new THREE.MeshStandardMaterial({
+            color: 0xc8a458,
+            emissive: new THREE.Color(0x3a280a),
+            emissiveIntensity: 0.28,
+            roughness: 0.28,
+            metalness: 0.78,
+            envMapIntensity: 1.15,
+            side: THREE.BackSide,
+          }),
+        );
+        innerBrassLip.rotation.x = Math.PI / 2;
+        innerBrassLip.position.set(0, MOON_CENTER_Y, WALL_HALF_T - 0.1);
+        const deepInteriorMat = new THREE.ShaderMaterial({
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+          `,
+          fragmentShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() {
+              // Soft ambient shaded courtyard alcove gradient catching subtle warm sunlit bounce on the left curve!
+              float litEdge = smoothstep(0.05, 0.92, vUv.x) * (0.55 + 0.45 * vUv.y);
+              vec3 col = mix(vec3(0.042, 0.034, 0.026), vec3(0.165, 0.132, 0.092), litEdge * 0.65);
+              gl_FragColor = vec4(col, 1.0);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }
+          `,
+        });
+        const deepShadowDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(MOON_RADIUS - 0.01, 32),
+          deepInteriorMat,
+        );
+        deepShadowDisc.position.set(0, MOON_CENTER_Y, -WALL_HALF_T - 0.14);
+        winGrp.add(glintRing, innerBrassLip, deepShadowDisc);
+      }
     }
     scene.add(winGrp);
   }
 
-  // Single Continuous Seamless Curved Emerald-Green Glazed Tile Roof Ribbon capping the 55m Nine-Bend Red Wall
+  // Continuous Mitered Chiseled Bluestone Plinth Base (青石勒脚) along the 55m Nine-Bend Red Wall
+  (function buildRedWallStonePlinth() {
+    const segs = 48;
+    const pPos: number[] = [];
+    const pUvs: number[] = [];
+    const pIdx: number[] = [];
+    const capPos: number[] = [];
+    const capUvs: number[] = [];
+    const capIdx: number[] = [];
+    const y0 = -0.14;
+    const y1 = 0.56;
+    const yCap = 0.62;
+    const inOff = -(WALL_HALF_T + 0.08);
+    const outOff = WALL_HALF_T + 0.06;
+    const capInOff = -(WALL_HALF_T + 0.1);
+    const capOutOff = WALL_HALF_T + 0.08;
+
+    for (let i = 0; i <= segs; i++) {
+      const u = (i / segs) * 28.0;
+      const z = 4.1 - (i / segs) * 55.2;
+      const cx = redWallCenterX(z);
+      const [nx, nz] = redWallMiterNormal(z);
+      pPos.push(
+        cx + nx * inOff,
+        y0,
+        z + nz * inOff,
+        cx + nx * inOff,
+        y1,
+        z + nz * inOff,
+        cx + nx * outOff,
+        y1,
+        z + nz * outOff,
+        cx + nx * outOff,
+        y0,
+        z + nz * outOff,
+      );
+      pUvs.push(u, 0.0, u, 0.62, u, 1.12, u, 1.74);
+      capPos.push(
+        cx + nx * capInOff,
+        y1,
+        z + nz * capInOff,
+        cx + nx * capInOff,
+        yCap,
+        z + nz * capInOff,
+        cx + nx * capOutOff,
+        yCap,
+        z + nz * capOutOff,
+        cx + nx * capOutOff,
+        y1,
+        z + nz * capOutOff,
+      );
+      capUvs.push(u, 0.0, u, 0.16, u, 0.64, u, 0.8);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = i * 4;
+      const b = (i + 1) * 4;
+      for (const targetIdx of [pIdx, capIdx]) {
+        targetIdx.push(a + 0, a + 1, b + 1, a + 0, b + 1, b + 0);
+        targetIdx.push(a + 1, a + 2, b + 2, a + 1, b + 2, b + 1);
+        targetIdx.push(a + 2, a + 3, b + 3, a + 2, b + 3, b + 2);
+      }
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pPos, 3));
+    pGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pUvs, 2));
+    pGeo.setIndex(pIdx);
+    pGeo.computeVertexNormals();
+    // Exact target-calibrated shaded cool charcoal-granite ashlar plinth (Target plinth_r L=46/39) with realistic wet capillary waterline along bottom 26cm!
+    const wetPlinthMat = new THREE.MeshStandardMaterial({
+      map: materials.stoneDiff,
+      normalMap: materials.stoneNor,
+      normalScale: new THREE.Vector2(2.3, 2.3),
+      roughnessMap: materials.stoneRough,
+      color: 0xa8aeae,
+      emissive: new THREE.Color(0x24282b),
+      emissiveIntensity: 0.32,
+      roughness: 0.86,
+      metalness: 0.02,
+      envMapIntensity: 0.28,
+    });
+    wetPlinthMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlinthW;')
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+           vPlinthW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlinthW;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float wetGrad = 1.0 - smoothstep(0.02, 0.26, vPlinthW.y);
+           float mossBand = smoothstep(0.04, 0.16, vPlinthW.y) * (1.0 - smoothstep(0.16, 0.34, vPlinthW.y));
+           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.54, 0.52), wetGrad);
+           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.76), mossBand * 0.38);`,
+        );
+    };
+    wetPlinthMat.customProgramCacheKey = () => 'wudang_wet_ashlar_plinth_v2';
+    const pMesh = new THREE.Mesh(pGeo, wetPlinthMat);
+    pMesh.castShadow = true;
+    pMesh.receiveShadow = true;
+    scene.add(pMesh);
+
+    const cGeo = new THREE.BufferGeometry();
+    cGeo.setAttribute('position', new THREE.Float32BufferAttribute(capPos, 3));
+    cGeo.setAttribute('uv', new THREE.Float32BufferAttribute(capUvs, 2));
+    cGeo.setIndex(capIdx);
+    cGeo.computeVertexNormals();
+    const cMesh = new THREE.Mesh(cGeo, wetPlinthMat);
+    cMesh.castShadow = true;
+    cMesh.receiveShadow = true;
+    scene.add(cMesh);
+  })();
+
+  // Single Continuous Seamless Curved Emerald-Turquoise Glazed Tile Roof Ribbon capping the 55m Nine-Bend Red Wall
   (function buildCurvedNineBendRoof() {
-    const segsZ = 48;
+    const segsZ = 220;
     const profPts: readonly (readonly [number, number, number])[] = [
-      [-0.68, 0.055, 1.0],
-      [-0.5, 0.065, 0.74],
-      [-0.32, 0.165, 0.48],
-      [-0.14, 0.325, 0.22],
-      [0.0, 0.455, 0.0],
-      [0.14, 0.325, 0.22],
-      [0.32, 0.165, 0.48],
-      [0.5, 0.065, 0.74],
-      [0.68, 0.055, 1.0],
+      [-0.96, -0.02, 1.0],
+      [-0.78, -0.01, 0.82],
+      [-0.56, 0.14, 0.58],
+      [-0.3, 0.38, 0.3],
+      [0.0, 0.68, 0.0],
+      [0.3, 0.38, 0.3],
+      [0.56, 0.14, 0.58],
+      [0.78, -0.01, 0.82],
+      [0.92, -0.02, 1.0],
     ];
     const P = profPts.length;
     const pos: number[] = [];
     const uvs: number[] = [];
     const idx: number[] = [];
     const ridgePos: number[] = [];
+    const ridgeUvs: number[] = [];
     const ridgeIdx: number[] = [];
     const timberPos: number[] = [];
     const timberUvs: number[] = [];
     const timberIdx: number[] = [];
     const timberUvScale = 0.65;
-    const timberSideLen = Math.hypot(0.04, 0.18);
+    const timberSideLen = Math.hypot(0.06, 0.24);
     const timberV0 = 0.0;
     const timberV1 = timberSideLen * timberUvScale;
-    const timberV2 = (timberSideLen + 0.88) * timberUvScale;
-    const timberV3 = (timberSideLen * 2 + 0.88) * timberUvScale;
+    const timberV2 = (timberSideLen + 1.18) * timberUvScale;
+    const timberV3 = (timberSideLen * 2 + 1.18) * timberUvScale;
     let accArc = 0;
     let prevX = redWallCenterX(4.2);
     let prevZ = 4.2;
+
+    const wadangCoords: Array<readonly [number, number, number, number, number, number]> = [];
+    const rafterCoords: Array<readonly [number, number, number, number]> = [];
+    let lastWadangArc = -1;
+    let lastRafterArc = -1;
 
     for (let i = 0; i <= segsZ; i++) {
       const t = i / segsZ;
@@ -385,43 +686,54 @@ export function buildTerrace12Architecture({
       prevX = cx;
       prevZ = z;
       const [nx, nz] = redWallMiterNormal(z);
-      const uCoord = accArc * 0.72;
+      const uCoord = accArc * 0.24;
+      const yaw = Math.atan2(nx, nz);
 
       for (let j = 0; j < P; j++) {
         const pt = profPts[j];
         if (!pt) continue;
         const [off, dy, vf] = pt;
-        pos.push(cx + nx * off, WALL_H - 0.1 + dy, z + nz * off);
-        uvs.push(uCoord, vf * 0.58);
+        pos.push(cx + nx * off, WALL_H - 0.06 + dy, z + nz * off);
+        uvs.push(uCoord, vf * 0.48);
       }
 
-      const ry = WALL_H + 0.385;
+      if (accArc - lastWadangArc >= 0.24) {
+        lastWadangArc = accArc;
+        wadangCoords.push([cx - nx * 0.94, WALL_H - 0.11, z - nz * 0.94, nx, nz, yaw]);
+      }
+      if (accArc - lastRafterArc >= 0.92) {
+        lastRafterArc = accArc;
+        rafterCoords.push([cx - nx * 0.56, WALL_H - 0.18, z - nz * 0.56, yaw]);
+      }
+
+      const ry = WALL_H + 0.6;
       ridgePos.push(
-        cx - nx * 0.065,
+        cx - nx * 0.085,
         ry,
-        z - nz * 0.065,
-        cx + nx * 0.065,
+        z - nz * 0.085,
+        cx + nx * 0.085,
         ry,
-        z + nz * 0.065,
-        cx + nx * 0.055,
-        ry + 0.085,
-        z + nz * 0.055,
-        cx - nx * 0.055,
-        ry + 0.085,
-        z - nz * 0.055,
+        z + nz * 0.085,
+        cx + nx * 0.072,
+        ry + 0.125,
+        z + nz * 0.072,
+        cx - nx * 0.072,
+        ry + 0.125,
+        z - nz * 0.072,
       );
-      const ty = WALL_H - 0.12;
+      ridgeUvs.push(uCoord, 0.0, uCoord, 0.3, uCoord, 0.6, uCoord, 0.9);
+      const ty = WALL_H - 0.1;
       const uTimber = accArc * timberUvScale;
-      const tInBotX = cx - nx * 0.44;
-      const tInBotZ = z - nz * 0.44;
-      const tOutBotX = cx + nx * 0.44;
-      const tOutBotZ = z + nz * 0.44;
-      const tOutTopX = cx + nx * 0.48;
-      const tOutTopZ = z + nz * 0.48;
-      const tInTopX = cx - nx * 0.48;
-      const tInTopZ = z - nz * 0.48;
-      const tBotY = ty - 0.12;
-      const tTopY = ty + 0.06;
+      const tInBotX = cx - nx * 0.58;
+      const tInBotZ = z - nz * 0.58;
+      const tOutBotX = cx + nx * 0.54;
+      const tOutBotZ = z + nz * 0.54;
+      const tOutTopX = cx + nx * 0.6;
+      const tOutTopZ = z + nz * 0.6;
+      const tInTopX = cx - nx * 0.64;
+      const tInTopZ = z - nz * 0.64;
+      const tBotY = ty - 0.2;
+      const tTopY = ty + 0.05;
 
       // Split inner fascia, soffit bottom, and outer fascia into 3 vertex pairs so each face
       // keeps crisp carpentry normals and distortion-free world-metric wood-grain UVs.
@@ -528,7 +840,7 @@ export function buildTerrace12Architecture({
     const sofPos = new Float32Array(pos.length);
     for (let k = 0; k < pos.length; k += 3) {
       sofPos[k] = pos[k] ?? 0;
-      sofPos[k + 1] = (pos[k + 1] ?? 0) - 0.075;
+      sofPos[k + 1] = (pos[k + 1] ?? 0) - 0.085;
       sofPos[k + 2] = pos[k + 2] ?? 0;
     }
     const sofIdx: number[] = [];
@@ -551,9 +863,10 @@ export function buildTerrace12Architecture({
 
     const ridgeGeo = new THREE.BufferGeometry();
     ridgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(ridgePos, 3));
+    ridgeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(ridgeUvs, 2));
     ridgeGeo.setIndex(ridgeIdx);
     ridgeGeo.computeVertexNormals();
-    const ridgeMesh = new THREE.Mesh(ridgeGeo, bronzeMat);
+    const ridgeMesh = new THREE.Mesh(ridgeGeo, taizipoTileMat);
     ridgeMesh.castShadow = true;
     scene.add(ridgeMesh);
 
@@ -566,102 +879,369 @@ export function buildTerrace12Architecture({
     tMesh.castShadow = true;
     tMesh.receiveShadow = true;
     scene.add(tMesh);
+
+    // Dense 24cm sculpted 3D cylindrical glazed barrel-tile ribs (筒瓦) + round eave drip tile-ends (瓦当) aligned exactly up the curved coping slope!
+    const eDummy = new THREE.Object3D();
+    const instWallWadang = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.062, 0.062, 0.12, 10),
+      taizipoTileMat,
+      wadangCoords.length,
+    );
+    const instWallRib = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.044, 0.046, 1.06, 8),
+      taizipoTileMat,
+      wadangCoords.length,
+    );
+    wadangCoords.forEach(([wx, wy, wz, nx, nz, yaw], k) => {
+      eDummy.position.set(wx, wy + 0.02, wz);
+      eDummy.rotation.set(0, yaw, Math.PI * 0.5);
+      eDummy.scale.set(1, 1, 1);
+      eDummy.updateMatrix();
+      instWallWadang.setMatrixAt(k, eDummy.matrix);
+      // Exact 3D vector alignment from inner eave lip straight up to the center ridge!
+      const midX = wx + nx * 0.47;
+      const midY = wy + 0.34;
+      const midZ = wz + nz * 0.47;
+      eDummy.position.set(midX, midY, midZ);
+      eDummy.lookAt(wx + nx * 0.94, wy + 0.72, wz + nz * 0.94);
+      eDummy.rotateX(Math.PI * 0.5);
+      eDummy.scale.set(1, 1, 1);
+      eDummy.updateMatrix();
+      instWallRib.setMatrixAt(k, eDummy.matrix);
+    });
+    instWallWadang.instanceMatrix.needsUpdate = true;
+    instWallRib.instanceMatrix.needsUpdate = true;
+    instWallRib.castShadow = true;
+    instWallRib.receiveShadow = true;
+    scene.add(instWallWadang, instWallRib);
+
+    const instWallBracket = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.32, 0.18, 0.16),
+      timberMat,
+      rafterCoords.length,
+    );
+    rafterCoords.forEach(([rx, ry, rz, yaw], k) => {
+      eDummy.position.set(rx, ry, rz);
+      eDummy.rotation.set(0, yaw, 0);
+      eDummy.scale.set(1, 1, 1);
+      eDummy.updateMatrix();
+      instWallBracket.setMatrixAt(k, eDummy.matrix);
+    });
+    instWallBracket.instanceMatrix.needsUpdate = true;
+    instWallBracket.castShadow = true;
+    scene.add(instWallBracket);
+
+    onMingArchKitReady((kit) => {
+      swapGeometrySafe(instWallBracket, kit.dougong);
+      rafterCoords.forEach(([rx, ry, rz, yaw], k) => {
+        eDummy.position.set(rx, ry - 0.02, rz);
+        eDummy.rotation.set(0, yaw + Math.PI * 0.5, 0);
+        eDummy.scale.set(0.62, 0.62, 0.62);
+        eDummy.updateMatrix();
+        instWallBracket.setMatrixAt(k, eDummy.matrix);
+      });
+      instWallBracket.instanceMatrix.needsUpdate = true;
+    });
   })();
 
-  // Left wet granite walkway + OPEN-AIR MING IMPERIAL COLONNADE
-  const walkL1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.32, 57.0), stoneMat);
-  walkL1.position.set(-5.15, -0.02, -21.8);
+  // Sculpted High-Craft Blender Double-Eaved Ming Xieshan Palace Hall (/models/taizipo_upper_hall.glb) rising behind the right Nine-Bend Red Wall in Shot A
+  // Genuine hyperbolic concave roof sweep, sagged ridge, soaring upturned flying corners, 3D barrel-tile ribs & wadang, recessed 和玺彩画 + 3-tier sculpted 斗拱 & ceramic dragon chiwen (100% off-screen in Shot B!)
+  (function buildRightBackgroundHallRoof() {
+    const bgHall = new THREE.Group();
+    // Mounted STRICTLY BEHIND the Nine-Bend Red Wall (left wall face at x >= 7.25 vs red wall x ~ 5.8 -> ZERO wall clipping!) elevated +0.60m so ornate polychrome dougong, painted 和玺彩画 & dragon chiwen soar cleanly above the coping!
+    bgHall.position.set(13.4, 4.78, -19.2);
+    bgHall.rotation.y = Math.PI + 0.08;
+    bgHall.scale.setScalar(1.06);
+    const attachTilePorcelainSheen = (mat: THREE.MeshPhysicalMaterial, keyTag: string): void => {
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vRTW;\nvarying vec3 vRTN;')
+          .replace(
+            '#include <beginnormal_vertex>',
+            `#include <beginnormal_vertex>
+             vRTN = normalize(mat3(modelMatrix) * objectNormal);`,
+          )
+          .replace(
+            '#include <worldpos_vertex>',
+            `#include <worldpos_vertex>
+             vRTW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vRTW;\nvarying vec3 vRTN;')
+          .replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+             vec3 rV = normalize(cameraPosition - vRTW);
+             vec3 rN = normalize(vRTN);
+             float rNdv = clamp(abs(dot(rN, rV)), 0.0, 1.0);
+             float rOm = max(1.0 - rNdv, 0.0001);
+             float rFres = rOm * rOm * rOm;
+             float rSky = smoothstep(0.05, 0.82, rN.y);
+             float rCrest = smoothstep(0.18, 0.82, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)) * 3.4);
+             diffuseColor.rgb *= mix(0.64, 1.16, rCrest);
+             totalEmissiveRadiance += vec3(0.44, 0.64, 0.80) * ((0.18 + 0.82 * rFres) * rSky * (0.35 + 0.65 * rCrest) * 0.46);`,
+          );
+      };
+      mat.customProgramCacheKey = () => `wudang_roof_porcelain_v1_${keyTag}`;
+    };
+    const bgTileMat = glazedTileMat.clone();
+    bgTileMat.color.setHex(0x88cde0);
+    bgTileMat.emissive.setHex(0x0a2232);
+    bgTileMat.emissiveIntensity = 0.2;
+    bgTileMat.roughness = 0.16;
+    bgTileMat.clearcoat = 1.0;
+    bgTileMat.clearcoatRoughness = 0.11;
+    bgTileMat.envMapIntensity = 3.4;
+    bgTileMat.side = THREE.DoubleSide;
+    attachTilePorcelainSheen(bgTileMat, 'bghall');
+    const bgRidgeMat = glazedTileMat.clone();
+    bgRidgeMat.color.setHex(0x6eb0c6);
+    bgRidgeMat.emissive.setHex(0x091e2c);
+    bgRidgeMat.emissiveIntensity = 0.18;
+    bgRidgeMat.roughness = 0.2;
+    bgRidgeMat.clearcoat = 0.9;
+    bgRidgeMat.clearcoatRoughness = 0.14;
+    bgRidgeMat.envMapIntensity = 2.8;
+    // Reuse shared materials.caihuaTex directly (NEVER .clone() an async TextureLoader texture before onLoad!)
+    const bgCaihuaMat = new THREE.MeshStandardMaterial({
+      map: materials.caihuaTex,
+      emissive: new THREE.Color(0x244854),
+      emissiveIntensity: 0.46,
+      roughness: 0.62,
+      metalness: 0.08,
+      envMapIntensity: 0.34,
+    });
+    // Crisp legible dark-turquoise & antique-gold carved dougong under Shot A's upper-right palace eaves (NEVER crushed black triangle!)
+    const bgDougongJadeMat = new THREE.MeshStandardMaterial({
+      color: 0x3e7a86,
+      emissive: new THREE.Color(0x1a3e48),
+      emissiveIntensity: 0.44,
+      roughness: 0.6,
+      metalness: 0.06,
+      envMapIntensity: 0.34,
+    });
+    const bgSoffitMat = new THREE.MeshStandardMaterial({
+      map: materials.woodDiff,
+      normalMap: materials.woodNor,
+      normalScale: new THREE.Vector2(1.3, 1.3),
+      roughnessMap: materials.woodRough,
+      color: 0x6e4e3e,
+      emissive: new THREE.Color(0x241d18),
+      emissiveIntensity: 0.34,
+      roughness: 0.8,
+      metalness: 0.0,
+      envMapIntensity: 0.28,
+    });
+    // ZERO close-range PointLights on bgHall corners (eliminates the bright greenish-white specular/bloom light-leak spot on the upturned corner eave!)
+
+    if (typeof window !== 'undefined') {
+      const hallLoader = createWudangGltfLoader();
+      hallLoader.load('/models/taizipo_upper_hall.glb', (gltf) => {
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (!('isMesh' in obj) || !(obj as THREE.Mesh).isMesh) return;
+          const mObj = obj as THREE.Mesh;
+          mObj.castShadow = true;
+          mObj.receiveShadow = true;
+          const orig = Array.isArray(mObj.material) ? mObj.material : [mObj.material];
+          const mapped = orig.map((mat) => {
+            const mn = mat?.name ?? '';
+            if (mn.includes('PeacockTile')) return bgTileMat;
+            if (mn.includes('RidgeGlaze')) return bgRidgeMat;
+            if (mn.includes('HexiCaihua')) return bgCaihuaMat;
+            if (mn.includes('Dougong')) return bgDougongJadeMat;
+            return bgSoffitMat;
+          });
+          mObj.material = Array.isArray(mObj.material) ? mapped : (mapped[0] ?? bgTileMat);
+        });
+        bgHall.add(model);
+      });
+    }
+    scene.add(bgHall);
+  })();
+
+  // Left chiseled bluestone walkway + OPEN-AIR MING IMPERIAL COLONNADE
+  const walkL1 = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.34, 57.0), stoneMat);
+  walkL1.position.set(-5.04, -0.02, -21.8);
   walkL1.receiveShadow = true;
   scene.add(walkL1);
-  const curbL1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 57.0), stoneMat);
-  curbL1.position.set(-4.12, 0.09, -21.8);
+  // Weathered bluestone canal curb (slateWallMat with wet capillary waterline darkening)
+  const curbL1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 57.0), slateWallMat);
+  curbL1.position.set(-3.84, 0.08, -21.8);
   curbL1.receiveShadow = true;
+  curbL1.castShadow = true;
   scene.add(curbL1);
-  const parapetL1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 55.0), stoneMat);
-  parapetL1.position.set(-6.05, 0.45, -21.8);
-  parapetL1.castShadow = true;
-  parapetL1.receiveShadow = true;
-  scene.add(parapetL1);
-  const railCapL1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 55.0), copingMat);
-  railCapL1.position.set(-6.05, 0.78, -21.8);
+  // Sculpted Openwork Ming Stone Balustrade (透雕石栏杆 — true 3D open-air gaps between carved balusters so golden morning sunlight shafts slice directly across the left granite walkway!)
+  const parapetBaseL1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 55.2), slateWallMat);
+  parapetBaseL1.position.set(-6.12, 0.16, -21.8);
+  parapetBaseL1.castShadow = true;
+  parapetBaseL1.receiveShadow = true;
+  scene.add(parapetBaseL1);
+  const railCapL1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, 55.0), copingMat);
+  railCapL1.position.set(-6.12, 0.68, -21.8);
   railCapL1.castShadow = true;
   railCapL1.receiveShadow = true;
   scene.add(railCapL1);
 
   const colZList: number[] = [];
-  const midPostZList: number[] = [];
+  const lanternZList: number[] = [];
+  const balPostZList: number[] = [];
+  const balPanelZList: number[] = [];
   for (let z = 1.0; z >= -47.0; z -= 6.8) {
     colZList.push(z);
-    if (z - 3.4 >= -48.0) midPostZList.push(z - 3.4);
+    if (z - 3.4 >= -48.0) lanternZList.push(z - 3.4);
+    for (let sub = 1; sub <= 2; sub++) {
+      const bz = z - (6.8 * sub) / 3;
+      if (bz >= -48.0) balPostZList.push(bz);
+    }
+    for (let p = 0; p < 3; p++) {
+      const pz = z - (6.8 * (p + 0.5)) / 3;
+      if (pz >= -48.0) balPanelZList.push(pz);
+    }
   }
+  const instPlinthSquare = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.62, 0.16, 0.62),
+    slateWallMat,
+    colZList.length,
+  );
+  // Fuller sculpted carved Ming stone drum column base (鼓形柱础)
   const instPlinth = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.15, 0.17, 0.26, 14),
+    new THREE.CylinderGeometry(0.25, 0.33, 0.32, 18),
+    copingMat,
+    colZList.length,
+  );
+  const instDrumRim = new THREE.InstancedMesh(
+    new THREE.TorusGeometry(0.28, 0.058, 10, 20),
     copingMat,
     colZList.length,
   );
   const instPillar = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.125, 0.138, 3.16, 16),
+    new THREE.CylinderGeometry(0.145, 0.16, 3.3, 16),
     redPillarMat,
     colZList.length,
   );
   const instCollar = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.155, 0.155, 0.08, 14),
+    new THREE.CylinderGeometry(0.18, 0.18, 0.08, 14),
     bronzeMat,
     colZList.length,
   );
-  const instBracketCap = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.76, 0.13, 0.26),
-    timberMat,
-    colZList.length,
-  );
+  instPlinthSquare.castShadow = true;
+  instPlinthSquare.receiveShadow = true;
   instPlinth.castShadow = true;
   instPlinth.receiveShadow = true;
+  instDrumRim.castShadow = true;
+  instDrumRim.receiveShadow = true;
   instPillar.castShadow = true;
   instPillar.receiveShadow = true;
-  instBracketCap.castShadow = true;
 
   const colDummy = new THREE.Object3D();
   colZList.forEach((z, idx) => {
     colDummy.rotation.set(0, 0, 0);
     colDummy.scale.set(1, 1, 1);
-    colDummy.position.set(-6.05, 0.95, z);
+    colDummy.position.set(-6.05, 0.22, z);
+    colDummy.updateMatrix();
+    instPlinthSquare.setMatrixAt(idx, colDummy.matrix);
+    colDummy.position.set(-6.05, 0.42, z);
     colDummy.updateMatrix();
     instPlinth.setMatrixAt(idx, colDummy.matrix);
-    colDummy.position.set(-6.05, 2.64, z);
+    colDummy.rotation.set(Math.PI * 0.5, 0, 0);
+    colDummy.position.set(-6.05, 0.4, z);
+    colDummy.updateMatrix();
+    instDrumRim.setMatrixAt(idx, colDummy.matrix);
+    colDummy.rotation.set(0, 0, 0);
+    colDummy.position.set(-6.05, 2.24, z);
     colDummy.updateMatrix();
     instPillar.setMatrixAt(idx, colDummy.matrix);
-    colDummy.position.set(-6.05, 4.2, z);
+    colDummy.position.set(-6.05, 3.92, z);
     colDummy.updateMatrix();
     instCollar.setMatrixAt(idx, colDummy.matrix);
-    colDummy.position.set(-5.89, 4.285, z);
-    colDummy.updateMatrix();
-    instBracketCap.setMatrixAt(idx, colDummy.matrix);
   });
+  instPlinthSquare.instanceMatrix.needsUpdate = true;
   instPlinth.instanceMatrix.needsUpdate = true;
+  instDrumRim.instanceMatrix.needsUpdate = true;
   instPillar.instanceMatrix.needsUpdate = true;
   instCollar.instanceMatrix.needsUpdate = true;
-  instBracketCap.instanceMatrix.needsUpdate = true;
-  scene.add(instPlinth, instPillar, instCollar, instBracketCap);
+  scene.add(instPlinthSquare, instPlinth, instDrumRim, instPillar, instCollar);
 
-  const instMidPost = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.36, 0.94, 0.36),
-    stoneMat,
-    midPostZList.length,
+  // Chiseled neutral cool-grey Ming Wudang granite balustrade panels (sunlit cool limestone relief in Shot A, crisp balanced stone in Shot B)
+  const carvedParapetMat = new THREE.MeshStandardMaterial({
+    map: materials.balustradeDiff,
+    normalMap: materials.balustradeNor,
+    normalScale: new THREE.Vector2(2.4, 2.4),
+    roughnessMap: materials.stoneRough,
+    color: 0x8c9598,
+    emissive: new THREE.Color(0x161a1c),
+    emissiveIntensity: 0.22,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+  const instBalPanel = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.18, 0.44, 1.98),
+    carvedParapetMat,
+    balPanelZList.length,
   );
-  const instLotusBud = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.085, 12, 10),
-    bronzeMat,
-    midPostZList.length,
+  const instBalCarve = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.22, 0.055, 2.02),
+    copingMat,
+    balPanelZList.length,
   );
-  instMidPost.castShadow = true;
-  midPostZList.forEach((mz, idx) => {
+  const instBalInner = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.22, 0.055, 2.02),
+    copingMat,
+    balPanelZList.length,
+  );
+  instBalPanel.castShadow = true;
+  instBalPanel.receiveShadow = true;
+  instBalCarve.receiveShadow = true;
+  instBalInner.receiveShadow = true;
+  balPanelZList.forEach((pz, idx) => {
     colDummy.rotation.set(0, 0, 0);
     colDummy.scale.set(1, 1, 1);
-    colDummy.position.set(-6.05, 0.6, mz);
+    colDummy.position.set(-6.12, 0.43, pz);
+    colDummy.updateMatrix();
+    instBalPanel.setMatrixAt(idx, colDummy.matrix);
+    colDummy.position.set(-6.12, 0.63, pz);
+    colDummy.updateMatrix();
+    instBalCarve.setMatrixAt(idx, colDummy.matrix);
+    colDummy.position.set(-6.12, 0.23, pz);
+    colDummy.updateMatrix();
+    instBalInner.setMatrixAt(idx, colDummy.matrix);
+  });
+  instBalPanel.instanceMatrix.needsUpdate = true;
+  instBalCarve.instanceMatrix.needsUpdate = true;
+  instBalInner.instanceMatrix.needsUpdate = true;
+  scene.add(instBalPanel, instBalCarve, instBalInner);
+
+  const instMidPost = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.32, 0.82, 0.32),
+    copingMat,
+    balPostZList.length,
+  );
+  // Muted dark patinated antique-bronze / weathered stone lotus post finials (harmonizing with both Target A stone & Target B dark bronze — ZERO neon yellow!)
+  const weatheredFinialMat = new THREE.MeshStandardMaterial({
+    color: 0x6c5c40,
+    emissive: new THREE.Color(0x0b0804),
+    emissiveIntensity: 0.03,
+    roughness: 0.38,
+    metalness: 0.64,
+    envMapIntensity: 0.82,
+  });
+  const instLotusBud = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.08, 12, 10),
+    weatheredFinialMat,
+    balPostZList.length,
+  );
+  instMidPost.castShadow = true;
+  instMidPost.receiveShadow = true;
+  balPostZList.forEach((mz, idx) => {
+    colDummy.rotation.set(0, 0, 0);
+    colDummy.scale.set(1, 1, 1);
+    colDummy.position.set(-6.12, 0.56, mz);
     colDummy.updateMatrix();
     instMidPost.setMatrixAt(idx, colDummy.matrix);
-    colDummy.scale.set(1, 1.35, 1);
-    colDummy.position.set(-6.05, 1.15, mz);
+    colDummy.scale.set(1, 1.32, 1);
+    colDummy.position.set(-6.12, 1.02, mz);
     colDummy.updateMatrix();
     instLotusBud.setMatrixAt(idx, colDummy.matrix);
   });
@@ -669,45 +1249,304 @@ export function buildTerrace12Architecture({
   instLotusBud.instanceMatrix.needsUpdate = true;
   scene.add(instMidPost, instLotusBud);
 
-  // Upgrade Act 1 balustrade finials in-place via shared InstancedMesh GLB geometry
+  // Carved Ming lintel fascia (额枋) + light-tight outer eave fascia drop completely blocking low 15-deg sun leak onto inner purlins/rafters (ZERO LED glow strip!)
+  const colFrieze = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.82, 51.6), eaveSoffitMat);
+  colFrieze.position.set(-6.05, 4.16, -23.0);
+  colFrieze.castShadow = true;
+  colFrieze.receiveShadow = true;
+  scene.add(colFrieze);
+  const colOuterBlocker = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.88, 51.8), eaveSoffitMat);
+  colOuterBlocker.position.set(-7.04, 4.18, -23.0);
+  colOuterBlocker.castShadow = true;
+  scene.add(colOuterBlocker);
+  const colLowerRail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 51.4), timberMat);
+  colLowerRail.position.set(-6.05, 3.78, -23.0);
+  colLowerRail.castShadow = true;
+  colLowerRail.receiveShadow = true;
+  scene.add(colLowerRail);
+
+  // Authentic sculpted carved openwork Ming cloud-scroll spandrel brackets (透雕雀替 — pierced cloud-scroll cutouts letting morning sky glimmer through!)
+  const quetiShape = new THREE.Shape();
+  quetiShape.moveTo(0.0, 0.0);
+  quetiShape.lineTo(0.96, 0.0);
+  quetiShape.bezierCurveTo(0.88, -0.14, 0.74, -0.22, 0.58, -0.24);
+  quetiShape.bezierCurveTo(0.44, -0.26, 0.32, -0.35, 0.26, -0.5);
+  quetiShape.bezierCurveTo(0.18, -0.6, 0.08, -0.64, 0.0, -0.64);
+  quetiShape.closePath();
+  // Carved openwork scroll apertures (镂空雕花)
+  const qHole1 = new THREE.Path();
+  qHole1.absellipse(0.16, -0.2, 0.085, 0.095, 0, Math.PI * 2, false, 0);
+  const qHole2 = new THREE.Path();
+  qHole2.absellipse(0.46, -0.12, 0.13, 0.062, 0, Math.PI * 2, false, 0);
+  quetiShape.holes.push(qHole1, qHole2);
+  const quetiScrollGeo = new THREE.ExtrudeGeometry(quetiShape, {
+    depth: 0.14,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 12,
+  });
+  quetiScrollGeo.translate(0, 0, -0.07);
+  // Rotate so shape extends along +Z (colonnade axis) with thickness along X
+  quetiScrollGeo.rotateY(-Math.PI * 0.5);
+  const instQueti = new THREE.InstancedMesh(quetiScrollGeo, timberMat, colZList.length * 2);
+  const instTieBeam = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.18, 0.14, 0.14),
+    timberMat,
+    colZList.length,
+  );
+  colZList.forEach((z, idx) => {
+    for (let s = 0; s < 2; s++) {
+      const sign = s === 0 ? -1 : 1;
+      colDummy.position.set(-6.04, 3.76, z + sign * 0.14);
+      colDummy.rotation.set(0, sign > 0 ? 0 : Math.PI, 0);
+      colDummy.scale.set(1, 1, 1);
+      colDummy.updateMatrix();
+      instQueti.setMatrixAt(idx * 2 + s, colDummy.matrix);
+    }
+    colDummy.position.set(-5.48, 4.38, z);
+    colDummy.rotation.set(0, 0, -0.16);
+    colDummy.scale.set(1, 1, 1);
+    colDummy.updateMatrix();
+    instTieBeam.setMatrixAt(idx, colDummy.matrix);
+  });
+  instQueti.instanceMatrix.needsUpdate = true;
+  instQueti.castShadow = true;
+  instTieBeam.instanceMatrix.needsUpdate = true;
+  scene.add(instQueti, instTieBeam);
+
+  const colDougongZList: number[] = [];
+  for (let z = 1.6; z >= -48.0; z -= 1.36) colDougongZList.push(z);
+  const instColDougong = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.3, 0.2, 0.22),
+    timberMat,
+    colDougongZList.length,
+  );
+  colDougongZList.forEach((dz, idx) => {
+    colDummy.position.set(-5.68, 4.32, dz);
+    colDummy.rotation.set(0, 0, 0);
+    colDummy.scale.set(1, 1, 1);
+    colDummy.updateMatrix();
+    instColDougong.setMatrixAt(idx, colDummy.matrix);
+  });
+  instColDougong.instanceMatrix.needsUpdate = true;
+  instColDougong.castShadow = true;
+  scene.add(instColDougong);
+
+  // Light-tight wider roof shadow deck completely sealing direct morning sunlight off inner colonnade purlins & rafters (100% eliminates the continuous glowing orange strip along the eaves!)
+  const colShadowBlanket = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.16, 52.4), eaveSoffitMat);
+  colShadowBlanket.position.set(-5.85, 4.92, -23.0);
+  colShadowBlanket.rotation.z = -0.3;
+  colShadowBlanket.castShadow = true;
+  const colInnerBaffle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.54, 52.0), eaveSoffitMat);
+  colInnerBaffle.position.set(-4.52, 4.44, -23.0);
+  colInnerBaffle.castShadow = true;
+  scene.add(colShadowBlanket, colInnerBaffle);
+
+  const colInnerPurlin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 51.6), eaveSoffitMat);
+  colInnerPurlin.position.set(-5.42, 4.24, -23.0);
+  colInnerPurlin.castShadow = true;
+  colInnerPurlin.receiveShadow = true;
+  const colOuterPurlin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 51.6), eaveSoffitMat);
+  colOuterPurlin.position.set(-4.84, 4.08, -23.0);
+  colOuterPurlin.castShadow = true;
+  colOuterPurlin.receiveShadow = true;
+  scene.add(colInnerPurlin, colOuterPurlin);
+
+  const colRafterCount = 104;
+  const instColRafter = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.56, 0.082, 0.078),
+    eaveSoffitMat,
+    colRafterCount,
+  );
+  instColRafter.castShadow = true;
+  instColRafter.receiveShadow = true;
+  for (let i = 0; i < colRafterCount; i++) {
+    const rz = 2.4 - (i / (colRafterCount - 1)) * 50.8;
+    colDummy.position.set(-5.36, 4.24, rz);
+    colDummy.rotation.set(0, 0, -0.32);
+    colDummy.scale.set(1, 1, 1);
+    colDummy.updateMatrix();
+    instColRafter.setMatrixAt(i, colDummy.matrix);
+  }
+  instColRafter.instanceMatrix.needsUpdate = true;
+  scene.add(instColRafter);
+
+  // Warm amber-gold hexagonal Ming palace lanterns (宫灯) with glowing parchment gradient, rich dark burgundy tassels & soft localized warm pools onto shadowed walnut rafters!
+  const colLanternFrameMat = new THREE.MeshStandardMaterial({
+    color: 0x26150c,
+    roughness: 0.56,
+    metalness: 0.28,
+  });
+  const colLanternGlowMat = new THREE.ShaderMaterial({
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vN;
+      void main() {
+        vUv = uv;
+        vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vN;
+      void main() {
+        // Warm translucent parchment lantern gradient with glowing honey-gold core fading softly to amber edges (ZERO flat pale-yellow panels!)
+        float vGrad = 1.0 - abs(vUv.y - 0.5) * 2.0;
+        float hGrad = 1.0 - abs(fract(vUv.x * 6.0) - 0.5) * 1.45;
+        float coreMask = smoothstep(0.08, 0.96, vGrad) * clamp(hGrad, 0.26, 1.0) * (0.50 + 0.50 * abs(vN.z));
+        vec3 col = mix(vec3(0.84, 0.36, 0.06), vec3(2.15, 1.56, 0.70), coreMask * coreMask);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const colLanternFlameMat = new THREE.MeshBasicMaterial({ color: 0xffd274 });
+  const lanternHaloMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        // Gentle warm amber atmospheric lantern halation (soft wide glow, ZERO harsh orange ceiling blobs!)
+        float g = exp(-r2 * 2.35) * (1.0 - smoothstep(0.08, 1.0, r2));
+        gl_FragColor = vec4(vec3(1.0, 0.62, 0.20), g * 0.44);
+      }
+    `,
+  });
+
+  // Soft wide ambient warm lantern glow pools blending smoothly with colonnade timber bounce (eliminates localized bright orange ceiling hotspots!)
+  for (const lz of lanternZList) {
+    const colBounce = new THREE.PointLight(0xffb862, 2.4, 9.8, 1.15);
+    colBounce.position.set(-5.58, 3.24, lz);
+    scene.add(colBounce);
+  }
+
+  const colLanternAnchors: Array<{ grp: THREE.Group; fallback: THREE.Group; z: number }> = [];
+  for (const lz of lanternZList) {
+    const lGrp = new THREE.Group();
+    lGrp.position.set(-5.58, 3.32, lz);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.86, 6), bronzeMat);
+    rod.position.y = 0.64;
+    const tasselMat = new THREE.MeshStandardMaterial({
+      color: 0x6c1410,
+      emissive: new THREE.Color(0x280604),
+      emissiveIntensity: 0.28,
+      roughness: 0.82,
+    });
+    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.36, 6), tasselMat);
+    tassel.position.y = -0.48;
+    const fb = new THREE.Group();
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.34, 0.15, 6), colLanternFrameMat);
+    cap.position.y = 0.32;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.56, 6), colLanternGlowMat);
+    const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.15, 0.12, 6), colLanternFrameMat);
+    bot.position.y = -0.3;
+    fb.add(cap, core, bot);
+
+    // Rich honey-amber inner candle core visible through grand Ming palace lantern silk
+    const innerFlame = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), colLanternFlameMat);
+    const halo1 = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 1.64), lanternHaloMat);
+    const halo2 = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 1.64), lanternHaloMat);
+    halo2.rotation.y = Math.PI * 0.5;
+    // Slender delicate carved dark-wood lattice muntin bars framing the grand palace lantern core
+    for (let m = 0; m < 6; m++) {
+      const ang = (m * Math.PI) / 3;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.56, 0.011), colLanternFrameMat);
+      bar.position.set(Math.cos(ang) * 0.24, 0, Math.sin(ang) * 0.24);
+      lGrp.add(bar);
+    }
+    lGrp.add(rod, tassel, fb, innerFlame, halo1, halo2);
+    scene.add(lGrp);
+    colLanternAnchors.push({ grp: lGrp, fallback: fb, z: lz });
+  }
+
+  // Upgrade Act 1 balustrade finials, colonnade dougong & palace lanterns in-place via shared GLB kit
   onMingArchKitReady((kit) => {
     swapGeometrySafe(instLotusBud, kit.lotusFinial);
-    midPostZList.forEach((mz, idx) => {
-      colDummy.position.set(-6.05, 1.05, mz);
+    balPostZList.forEach((mz, idx) => {
+      colDummy.position.set(-6.12, 0.99, mz);
       colDummy.rotation.set(0, 0, 0);
-      colDummy.scale.set(1.08, 1.08, 1.08);
+      colDummy.scale.set(0.84, 0.84, 0.84);
       colDummy.updateMatrix();
       instLotusBud.setMatrixAt(idx, colDummy.matrix);
     });
     instLotusBud.instanceMatrix.needsUpdate = true;
+
+    swapGeometrySafe(instColDougong, kit.dougong);
+    colDougongZList.forEach((dz, idx) => {
+      colDummy.position.set(-5.76, 4.38, dz);
+      colDummy.rotation.set(0, Math.PI * 0.5, 0);
+      colDummy.scale.set(0.62, 0.64, 0.64);
+      colDummy.updateMatrix();
+      instColDougong.setMatrixAt(idx, colDummy.matrix);
+    });
+    instColDougong.instanceMatrix.needsUpdate = true;
+
+    for (const { grp: lGrp, fallback } of colLanternAnchors) {
+      fallback.visible = false;
+      const head = new THREE.Group();
+      head.scale.setScalar(1.46);
+      head.add(
+        new THREE.Mesh(kit.palaceLanternFrame, colLanternFrameMat),
+        new THREE.Mesh(kit.palaceLanternCore, colLanternGlowMat),
+      );
+      lGrp.add(head);
+    }
   });
 
-  const colBeam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 51.0), timberMat);
-  colBeam.position.set(-6.05, 4.435, -23.0);
+  const colBeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 51.6), eaveSoffitMat);
+  colBeam.position.set(-6.05, 4.46, -23.0);
   colBeam.castShadow = true;
   scene.add(colBeam);
-  const colGoldRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 51.0), bronzeMat);
-  colGoldRail.position.set(-5.84, 4.02, -23.0);
-  scene.add(colGoldRail);
 
   const colEaveIn = new THREE.Mesh(
-    makeMingCurvedEaveGeo(51.8, 1.55, 0.58, 0.065, 0.085, 1),
+    makeMingCurvedEaveGeo(51.8, 1.78, 0.68, 0.095, 0.11, 1),
     taizipoEaveMats,
   );
-  colEaveIn.position.set(-6.22, 4.54, -23.0);
+  colEaveIn.position.set(-6.22, 4.5, -23.0);
   colEaveIn.castShadow = true;
   colEaveIn.receiveShadow = true;
   scene.add(colEaveIn);
   const colEaveOut = new THREE.Mesh(
-    makeMingCurvedEaveGeo(51.8, 0.92, 0.58, 0.055, 0.085, -1),
+    makeMingCurvedEaveGeo(51.8, 0.96, 0.68, 0.065, 0.095, -1),
     taizipoEaveMats,
   );
-  colEaveOut.position.set(-6.22, 4.54, -23.0);
+  colEaveOut.position.set(-6.22, 4.5, -23.0);
   colEaveOut.castShadow = true;
   scene.add(colEaveOut);
-  const colRidgeGold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 51.9), bronzeMat);
-  colRidgeGold.position.set(-6.22, 5.16, -23.0);
+  const colRidgeGold = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 51.9), taizipoTileMat);
+  colRidgeGold.position.set(-6.22, 5.22, -23.0);
   scene.add(colRidgeGold);
+
+  // Dense crisp cylindrical glazed eave drip tile-ends (瓦当) & visible turquoise glazed eave fascia along the left colonnade inner eave edge
+  const colWadangCount = 216;
+  const instColWadang = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.068, 0.068, 0.16, 10),
+    taizipoTileMat,
+    colWadangCount,
+  );
+  for (let i = 0; i < colWadangCount; i++) {
+    const wz = 2.6 - (i / (colWadangCount - 1)) * 51.2;
+    colDummy.position.set(-4.44, 4.54, wz);
+    colDummy.rotation.set(0, 0, Math.PI * 0.5);
+    colDummy.scale.set(1, 1, 1);
+    colDummy.updateMatrix();
+    instColWadang.setMatrixAt(i, colDummy.matrix);
+  }
+  instColWadang.instanceMatrix.needsUpdate = true;
+  scene.add(instColWadang);
 
   // --- B. ETHEREAL WUDANG ASCENSION: 「太极浮石云桥 · 凌波登仙桥」 ---
   const CLOUD_STEP_COUNT = 14;
@@ -726,26 +1565,29 @@ export function buildTerrace12Architecture({
     const u = (i + 0.5) / CLOUD_STEP_COUNT;
     const yBase = TERRACE1_Y + (i + 1) * stepRise;
     const zMid = STAIR_Z0 - (i + 0.5) * stepRun;
-    const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.2;
-    const slabW = 4.28 - Math.sin(u * Math.PI) * 0.56;
-    const slabD = stepRun * 0.74;
+    const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.08;
+    const slabW = 5.45 - Math.sin(u * Math.PI) * 0.22;
+    const slabD = stepRun * 1.06;
 
     const stepGrp = new THREE.Group();
     stepGrp.position.set(sWaveX, yBase, zMid);
 
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(slabW, 0.13, slabD), stoneMat);
-    slab.position.y = -0.065;
+    // Solid heavy beveled weathered bluestone stair tread + enclosed vertical riser (eliminates slatted gaps!)
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(slabW, stepRise + 0.04, slabD), stoneMat);
+    slab.position.y = -(stepRise + 0.04) * 0.5;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
     stepGrp.add(slab);
 
     const under = new THREE.Mesh(
-      new THREE.BoxGeometry(slabW * 0.82, 0.06, slabD * 0.72),
-      copingMat,
+      new THREE.BoxGeometry(slabW * 0.96, 0.08, slabD * 0.94),
+      slateWallMat,
     );
-    under.position.y = -0.155;
+    under.position.y = -stepRise - 0.04;
     stepGrp.add(under);
 
-    const frontGold = new THREE.Mesh(new THREE.BoxGeometry(slabW + 0.04, 0.026, 0.036), bronzeMat);
-    frontGold.position.set(0, -0.01, slabD * 0.5 + 0.01);
+    const frontGold = new THREE.Mesh(new THREE.BoxGeometry(slabW + 0.02, 0.022, 0.032), copingMat);
+    frontGold.position.set(0, -0.012, slabD * 0.5 + 0.008);
     stepGrp.add(frontGold);
 
     scene.add(stepGrp);
@@ -757,12 +1599,43 @@ export function buildTerrace12Architecture({
     for (const ref of bridgeStepRefs) {
       swapGeometrySafe(ref.slab, kit.cloudBridgeStep);
       ref.slab.position.y = 0.0;
-      ref.slab.scale.set(ref.slabW, 1.0, ref.slabD);
+      ref.slab.scale.set(ref.slabW, 1.38, ref.slabD * 1.06);
       ref.slab.castShadow = true;
       ref.slab.receiveShadow = true;
-      ref.under.visible = false;
+      ref.under.visible = true;
     }
   });
+
+  // Solid stepped weathered bluestone cheek walls (垂带) flanking the central staircase
+  const stairTotalLen = Math.hypot(STAIR_Z0 - STAIR_Z1, TERRACE2_Y - TERRACE1_Y);
+  const stairSlopeAng = Math.atan2(TERRACE2_Y - TERRACE1_Y, STAIR_Z0 - STAIR_Z1);
+  for (const sd of [-1, 1] as const) {
+    const cheek = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.92, stairTotalLen + 0.4),
+      slateWallMat,
+    );
+    cheek.position.set(
+      sd * 2.94,
+      (TERRACE1_Y + TERRACE2_Y) * 0.5 + 0.14,
+      (STAIR_Z0 + STAIR_Z1) * 0.5,
+    );
+    cheek.rotation.x = stairSlopeAng;
+    cheek.castShadow = true;
+    cheek.receiveShadow = true;
+    const cheekCap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.1, stairTotalLen + 0.44),
+      slateWallMat,
+    );
+    cheekCap.position.set(
+      sd * 2.94,
+      (TERRACE1_Y + TERRACE2_Y) * 0.5 + 0.62,
+      (STAIR_Z0 + STAIR_Z1) * 0.5,
+    );
+    cheekCap.rotation.x = stairSlopeAng;
+    cheekCap.castShadow = true;
+    cheekCap.receiveShadow = true;
+    scene.add(cheek, cheekCap);
+  }
 
   const bridgeRailCollarGeo = new THREE.TorusGeometry(0.152, 0.022, 8, 16);
   const bridgeCapSeatGeo = new THREE.CylinderGeometry(0.145, 0.155, 0.05, 14);
@@ -838,12 +1711,24 @@ export function buildTerrace12Architecture({
     if (rp0 && rp1 && rp2) {
       const midPt = rp1.clone();
       const s1 = rp0.clone().lerp(midPt, 0.5);
-      s1.y -= 0.08;
+      s1.y -= 0.24;
       const s2 = midPt.clone().lerp(rp2, 0.5);
-      s2.y -= 0.08;
+      s2.y -= 0.24;
       const endDock = new THREE.Vector3(sd * 3.88, TERRACE2_Y + 1.24, STAIR_Z1 + 0.03);
-      const railCurve = new THREE.CatmullRomCurve3([rp0, s1, midPt, s2, rp2, endDock]);
-      scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 30, 0.032, 8, false), bronzeMat));
+      const s3 = rp2.clone().lerp(endDock, 0.5);
+      s3.y -= 0.16;
+      const railCurve = new THREE.CatmullRomCurve3([rp0, s1, midPt, s2, rp2, s3, endDock]);
+      const ceremonialRopeMat = new THREE.MeshStandardMaterial({
+        color: 0x8e723c,
+        emissive: new THREE.Color(0x1c1406),
+        emissiveIntensity: 0.14,
+        roughness: 0.44,
+        metalness: 0.64,
+        envMapIntensity: 0.78,
+      });
+      scene.add(
+        new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.022, 8, false), ceremonialRopeMat),
+      );
     }
     const jambRosette = new THREE.Mesh(
       new THREE.CylinderGeometry(0.125, 0.155, 0.08, 16),
@@ -919,17 +1804,17 @@ export function buildTerrace12Architecture({
         vec2 p = vUv * vec2(4.2, 2.0) + vec2(uTime * 0.06, 0.0);
         float f = n(p) * 0.62 + n(p * 2.2 + 3.0) * 0.38;
         vec2 c = (vUv - 0.5) * 2.0;
-        float edgeY = smoothstep(0.0, 0.34, vUv.y) * smoothstep(0.0, 0.34, 1.0 - vUv.y);
-        float mask = pow(1.0 - smoothstep(0.08, 0.94, dot(c, c)), 1.6) * edgeY * smoothstep(0.24, 0.80, f);
-        gl_FragColor = vec4(vec3(0.84, 0.88, 0.92), mask * 0.24);
+        float edgeY = smoothstep(0.0, 0.38, vUv.y) * smoothstep(0.0, 0.38, 1.0 - vUv.y);
+        float mask = pow(1.0 - smoothstep(0.08, 0.94, dot(c, c)), 1.7) * edgeY * smoothstep(0.26, 0.82, f);
+        gl_FragColor = vec4(vec3(0.90, 0.88, 0.83), mask * 0.14);
       }
     `,
   }) as TypedShaderMat<UnderCloudUniforms>;
 
   const underClouds: readonly (readonly [number, number, number, number, number])[] = [
-    [0, TERRACE2_Y - 2.35, STAIR_Z1 + 0.9, 10.5, 2.8],
-    [-4.2, TERRACE2_Y - 2.75, STAIR_Z1 - 0.6, 7.2, 2.4],
-    [4.2, TERRACE2_Y - 2.75, STAIR_Z1 - 0.6, 7.2, 2.4],
+    [0, TERRACE2_Y - 2.68, STAIR_Z1 + 0.9, 10.5, 2.4],
+    [-4.2, TERRACE2_Y - 2.85, STAIR_Z1 - 0.6, 7.2, 2.2],
+    [4.2, TERRACE2_Y - 2.85, STAIR_Z1 - 0.6, 7.2, 2.2],
   ];
   for (const [ux, uy, uz, uw, uh] of underClouds) {
     const um = new THREE.Mesh(new THREE.PlaneGeometry(uw, uh), underCloudMat);
@@ -1014,6 +1899,87 @@ export function buildTerrace12Architecture({
   zixiaoArch.position.set(0, TERRACE2_Y, STAIR_Z1 - 0.72);
   scene.add(zixiaoArch);
 
+  // Real 3D shadowed vaulted stone archway tunnel + recessed inner stone archway behind Zixiao Gatehouse
+  // Strictly gated in shader to Shot A entry vista (cameraPosition.z >= -11.5) so it renders cleanly in BOTH
+  // Shot A main view & water reflection while staying 100% invisible for Shot B's Taiji vortex and Act 2's walk-through!
+  const shotAVaultMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uStoneDiff: { value: materials.stoneDiff },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNorm;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNorm = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uStoneDiff;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNorm;
+      void main() {
+        if (cameraPosition.z < -11.5) discard;
+        vec3 tex = texture2D(uStoneDiff, vUv * 2.2).rgb;
+        float depthFrac = clamp((${(STAIR_Z1 - 0.72).toFixed(2)} - vWorldPos.z) / 3.8, 0.0, 1.0);
+        // Deep cool-umber shadowed masonry tunnel catching warm backlit golden bounce around the recessed inner arch
+        vec3 stone = tex * vec3(0.18, 0.16, 0.15);
+        float topShade = 0.68 + 0.32 * abs(vWorldNorm.x);
+        vec3 col = stone * topShade + vec3(0.20, 0.15, 0.08) * depthFrac * 0.54;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  // Half-cylinder along world Z covering arch top Y >= TERRACE2_Y + 3.1 (derived: theta in [-PI/2, PI/2], Rx(-PI/2) maps +z -> +Y, -y -> Z)
+  const vaultBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.86, 2.86, 3.8, 24, 1, true, -Math.PI * 0.5, Math.PI),
+    shotAVaultMat,
+  );
+  vaultBarrel.rotation.x = -Math.PI * 0.5;
+  vaultBarrel.position.set(0, TERRACE2_Y + 3.1, STAIR_Z1 - 2.62);
+  const vaultWallL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.15, 3.8), shotAVaultMat);
+  vaultWallL.position.set(-2.96, TERRACE2_Y + 1.55, STAIR_Z1 - 2.62);
+  const vaultWallR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.15, 3.8), shotAVaultMat);
+  vaultWallR.position.set(2.96, TERRACE2_Y + 1.55, STAIR_Z1 - 2.62);
+  // 3D stone tunnel floor + 2 carved intermediate stone barrel-vault ribs giving unmistakable nested architectural depth in Shot A!
+  const vaultFloor = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.16, 3.9), shotAVaultMat);
+  vaultFloor.position.set(0, TERRACE2_Y - 0.06, STAIR_Z1 - 2.62);
+  const vaultRibGeo = new THREE.TorusGeometry(2.74, 0.13, 8, 28, Math.PI);
+  const vaultRib1 = new THREE.Mesh(vaultRibGeo, shotAVaultMat);
+  vaultRib1.position.set(0, TERRACE2_Y + 3.1, STAIR_Z1 - 1.9);
+  const vaultRib2 = new THREE.Mesh(vaultRibGeo, shotAVaultMat);
+  vaultRib2.position.set(0, TERRACE2_Y + 3.1, STAIR_Z1 - 3.3);
+  scene.add(vaultBarrel, vaultWallL, vaultWallR, vaultFloor, vaultRib1, vaultRib2);
+
+  // Recessed inner secondary stone arch frame (z = STAIR_Z1 - 4.45) silhouetted cleanly through Shot A's backlit golden mist!
+  const innerArchShape = new THREE.Shape();
+  innerArchShape.moveTo(-3.1, 0);
+  innerArchShape.lineTo(3.1, 0);
+  innerArchShape.lineTo(3.1, 6.0);
+  innerArchShape.lineTo(-3.1, 6.0);
+  innerArchShape.closePath();
+  const innerArchHole = new THREE.Path();
+  innerArchHole.moveTo(-1.42, 0);
+  innerArchHole.lineTo(-1.42, 2.02);
+  innerArchHole.absarc(0, 2.02, 1.42, Math.PI, 0, true);
+  innerArchHole.lineTo(1.42, 0);
+  innerArchHole.closePath();
+  innerArchShape.holes.push(innerArchHole);
+  const innerArchMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(innerArchShape, { depth: 0.42, bevelEnabled: false }),
+    shotAVaultMat,
+  );
+  innerArchMesh.position.set(0, TERRACE2_Y, STAIR_Z1 - 4.52);
+  scene.add(innerArchMesh);
+
   const archPortalUniforms: ArchPortalUniforms = {
     uTime: { value: 0 },
     uOpen: { value: 0 },
@@ -1021,6 +1987,7 @@ export function buildTerrace12Architecture({
     uVortexVel: { value: 0.0 },
     uTaijiPhase: { value: 0.0 },
     uTaijiTex: { value: taijiArrayTex },
+    uMistVortexTex: { value: portalMistTex },
   };
   const archPortalMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -1042,6 +2009,7 @@ export function buildTerrace12Architecture({
       uniform float uVortexVel;
       uniform float uTaijiPhase;
       uniform sampler2D uTaijiTex;
+      uniform sampler2D uMistVortexTex;
       varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p) {
@@ -1097,21 +2065,50 @@ export function buildTerrace12Architecture({
                  * (0.42 + 0.46 * clamp(uVortexVel, 0.0, 1.2) + 0.26 * cMask) * taijiFade;
         }
 
-        vec3 mistCol = mix(vec3(0.32, 0.44, 0.56), vec3(0.86, 0.89, 0.91), smoothstep(0.22, 0.80, sw));
-        mistCol += vec3(0.92, 0.78, 0.48) * exp(-r * r * 4.5) * (0.08 + 0.10 * f);
-        mistCol += vec3(0.94, 0.82, 0.56) * exp(ad * 5.0) * 0.16;
-        mistCol = mix(mistCol, vec3(0.76, 0.56, 0.22), clamp(taijiA * 0.95, 0.0, 0.90));
+        // Distance-aware atmospheric archway transition:
+        // - From distant entry vista (Shot A, camZ > -6): warm sunlit golden morning mist inside a recessed inner courtyard archway silhouette!
+        // - Upon closer approach (Shot B, camZ < -13): crisp sculptural silver-pearl swirling Taiji cloud vortex with true mid-tone depth (NEVER clips to flat white in ACES/bloom!)
+        float shotAMix = smoothstep(-13.2, -5.2, cameraPosition.z);
+
+        float vAng = -uTime * 0.065 + cMask * (0.45 + 0.55 * uVortexVel);
+        float cV = cos(vAng), sV = sin(vAng);
+        vec2 pRel = (vUv - vec2(0.5, 0.48)) * vec2(0.90, 0.90);
+        vec2 mistUv = clamp(mat2(cV, -sV, sV, cV) * pRel + 0.5 + (vec2(f, sw) - 0.5) * 0.032, 0.01, 0.99);
+        vec3 vortexTex = texture2D(uMistVortexTex, mistUv).rgb;
+        float vLum = dot(vortexTex, vec3(0.299, 0.587, 0.114));
+        // Luminous pearlescent 3D Taiji cloud vortex with sculpted silver-white highlights & misty depth spilling softly onto the top stairs!
+        float swirlRidge = smoothstep(0.12, 0.82, vLum);
+        vec3 vortexCol = mix(vec3(0.32, 0.39, 0.46), vec3(0.95, 0.97, 0.99), swirlRidge);
+        float rimGlow = exp(ad * 2.2) * 0.28;
+        float rimAO = smoothstep(0.0, 0.40, -ad);
+        vortexCol = vortexCol * mix(0.84, 1.0, rimAO) + vec3(0.96, 0.95, 0.91) * rimGlow;
+        float lowerMist = (1.0 - smoothstep(0.0, 0.50, vUv.y)) * exp(-abs(vUv.x - 0.5) * 1.0);
+        vortexCol += vec3(0.16, 0.17, 0.18) * lowerMist;
+
+        // Shot A: deeply shadowed 3D vaulted stone tunnel framing a luminous backlit secondary archway spilling warm golden haze!
+        float innerAd = ly < 1.98 ? abs(lx) - 1.34 : length(vec2(lx, ly - 1.98)) - 1.34;
+        float inInnerArch = 1.0 - smoothstep(-0.24, 0.34, innerAd);
+        vec3 vaultMist = mix(vec3(0.46, 0.39, 0.30), vec3(1.24, 1.12, 0.86), inInnerArch * 0.92);
+        float floorHaze = (1.0 - smoothstep(0.0, 0.48, vUv.y)) * (0.70 + 0.30 * f);
+        vec3 distantVaultCol = mix(vaultMist, vec3(1.12, 1.00, 0.78), floorHaze * 0.65);
+
+        vec3 mistCol = mix(vortexCol, distantVaultCol, shotAMix);
+        float taijiVis = taijiA * (1.0 - shotAMix);
+        mistCol = mix(mistCol, vec3(0.90, 0.70, 0.34), clamp(taijiVis * 0.85, 0.0, 0.82));
 
         float cursorPart = exp(-cDist2 * 10.5) * uCursorUv.z * (0.46 + 0.34 * clamp(uVortexVel, 0.0, 1.2));
         float cursorGlow = exp(-abs(sqrt(cDist2) - 0.24) * 14.0) * uCursorUv.z * (0.18 + 0.34 * clamp(uVortexVel, 0.0, 1.2));
 
         float rr = r + (f - 0.5) * 0.34;
-        float baseAlpha = smoothstep(openRad - 0.07, openRad + 0.04, rr) * (0.50 + 0.24 * sw);
-        if (uOpen < 0.001) baseAlpha = 0.50 + 0.24 * sw;
+        float baseAlpha = smoothstep(openRad - 0.07, openRad + 0.04, rr) * (0.94 + 0.06 * sw);
+        if (uOpen < 0.001) baseAlpha = 0.94 + 0.06 * sw;
+        // In Shot A, keep outer tunnel mist super sheer (0.12 + soft floor veil) so the real 3D shadowed stone vault walls & inner arch frame show crisply like Target A!
+        float shotATrans = mix(0.12 + 0.38 * floorHaze, 0.86, inInnerArch);
+        baseAlpha *= mix(1.0, shotATrans, shotAMix);
         baseAlpha *= (1.0 - clamp(cursorPart, 0.0, 0.76));
         float ring = exp(-abs(rr - openRad) * 18.0) * step(0.002, uOpen) * (1.0 - uOpen);
         mistCol += vec3(0.96, 0.74, 0.32) * (ring * 0.9 + cursorGlow * 0.55);
-        float alpha = max(max(baseAlpha, ring * 0.82), max(taijiA * 0.86, cursorGlow * 0.42)) * smoothstep(0.0, 0.12, -ad);
+        float alpha = max(max(baseAlpha, ring * 0.82), max(taijiA * 0.86, cursorGlow * 0.42)) * smoothstep(0.0, 0.05, -ad) * smoothstep(0.0, 0.14, vUv.y);
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(mistCol, alpha);
       }
@@ -1122,6 +2119,91 @@ export function buildTerrace12Architecture({
   archPortalMesh.position.set(0, TERRACE2_Y + 3.05, STAIR_Z1 - 0.36);
   archPortalMesh.renderOrder = 4;
   scene.add(archPortalMesh);
+
+  // 3-layer organic volumetric mist spill rolling out of the archway threshold across the top 3 stone steps (100% DISSOLVES the hard horizontal top-step cutoff seam in BOTH Shot A & Shot B!)
+  const portalBloomMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      float pH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float pN(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(pH(i), pH(i + vec2(1.0, 0.0)), f.x), mix(pH(i + vec2(0.0, 1.0)), pH(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec2 c = (vUv - vec2(0.5, 0.42)) * vec2(1.9, 2.2);
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float wisp = pN(vUv * vec2(5.0, 3.5) + vW.zz * 0.3) * 0.6 + pN(vUv * vec2(10.0, 7.0) + 2.3) * 0.4;
+        float g = exp(-r2 * 2.2) * (1.0 - smoothstep(0.18, 1.0, r2)) * (0.58 + 0.42 * wisp);
+        float shotAMix = smoothstep(-13.2, -5.2, cameraPosition.z);
+        vec3 col = mix(vec3(0.92, 0.94, 0.95), vec3(0.98, 0.87, 0.68), shotAMix);
+        gl_FragColor = vec4(col, g * mix(0.68, 0.72, shotAMix));
+      }
+    `,
+  });
+  for (const [py, pz, pw, ph] of [
+    [TERRACE2_Y + 0.32, STAIR_Z1 + 0.22, 6.4, 2.9],
+    [TERRACE2_Y - 0.02, STAIR_Z1 + 1.05, 6.8, 2.5],
+    [TERRACE2_Y - 0.36, STAIR_Z1 + 2.05, 7.0, 2.2],
+  ] as const) {
+    const pMist = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), portalBloomMat);
+    pMist.position.set(0, py, pz);
+    pMist.renderOrder = 5;
+    scene.add(pMist);
+  }
+  // Low water-hugging golden morning mist softening the stair base & bronze stand into the water in Shot A (cleanly parted in Shot B!)
+  const stairBaseMistMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      float mH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float mN(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mH(i), mH(i + vec2(1.0, 0.0)), f.x), mix(mH(i + vec2(0.0, 1.0)), mH(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec2 c = (vUv - vec2(0.5, 0.36)) * vec2(1.85, 2.25);
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float w = mN(vUv * vec2(6.0, 3.0)) * 0.65 + mN(vUv * vec2(12.0, 6.0) + 1.7) * 0.35;
+        float shotA = smoothstep(-13.2, -5.2, cameraPosition.z);
+        float a = exp(-r2 * 2.4) * (1.0 - smoothstep(0.18, 1.0, r2)) * (0.52 + 0.48 * w) * 0.24 * shotA;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vec3(0.98, 0.88, 0.70), a);
+      }
+    `,
+  });
+  for (const [my, mz, mw, mh] of [
+    [0.85, -47.6, 10.5, 2.4],
+    [1.15, -50.2, 9.6, 2.6],
+  ] as const) {
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), stairBaseMistMat);
+    sm.position.set(-0.6, my, mz);
+    sm.renderOrder = 5;
+    scene.add(sm);
+  }
 
   zixiaoArch.castShadow = true;
   zixiaoArch.receiveShadow = true;
@@ -1138,14 +2220,150 @@ export function buildTerrace12Architecture({
     bGold.position.set(sd * 5.05, TERRACE2_Y - 0.1, BASTION_Z);
     scene.add(bastion, bCap, bGold);
   }
-  addCurvedArchRoof(scene, {
-    width: 14.3,
-    halfSpanZ: 1.12,
-    rise: 0.78,
-    yBase: TERRACE2_Y + 6.26,
+  const gateRoofFallback = addCurvedArchRoof(scene, {
+    width: 17.0,
+    halfSpanZ: 2.75,
+    rise: 2.86,
+    yBase: TERRACE2_Y + 6.42,
     zCenter: STAIR_Z1 - 0.36,
     castShadow: true,
   });
+
+  // Hero Museum-Grade Blender 3.4.1 Sculpted Zixiao Gatehouse Crown (/models/zixiao_gatehouse_crown.glb):
+  // Sweeping concave Ming Xieshan roof, 60 chunky 3D cylindrical barrel-tile ribs, scalloped wadang, 44 exposed curved rafters,
+  // 23 deeply sculpted 3-tier polychrome Ming dougong bracket clusters, ridge beasts & twin gilded curled dragon chiwen!
+  if (typeof window !== 'undefined') {
+    const gateCrownLoader = createWudangGltfLoader();
+    gateCrownLoader.load('/models/zixiao_gatehouse_crown.glb', (gltf) => {
+      const crown = gltf.scene;
+      crown.position.set(0, TERRACE2_Y + 6.58, STAIR_Z1 - 0.36);
+      const crownTileMat = glazedTileMat.clone();
+      crownTileMat.color.setHex(0x8ed4e8);
+      crownTileMat.emissive.setHex(0x0a2434);
+      crownTileMat.emissiveIntensity = 0.2;
+      crownTileMat.roughness = 0.16;
+      crownTileMat.clearcoat = 1.0;
+      crownTileMat.clearcoatRoughness = 0.11;
+      crownTileMat.envMapIntensity = 3.4;
+      crownTileMat.side = THREE.DoubleSide;
+      crownTileMat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vCTW;\nvarying vec3 vCTN;')
+          .replace(
+            '#include <beginnormal_vertex>',
+            `#include <beginnormal_vertex>
+             vCTN = normalize(mat3(modelMatrix) * objectNormal);`,
+          )
+          .replace(
+            '#include <worldpos_vertex>',
+            `#include <worldpos_vertex>
+             vCTW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vCTW;\nvarying vec3 vCTN;')
+          .replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+             vec3 cV = normalize(cameraPosition - vCTW);
+             vec3 cN = normalize(vCTN);
+             float cNdv = clamp(abs(dot(cN, cV)), 0.0, 1.0);
+             float cOm = max(1.0 - cNdv, 0.0001);
+             float cFres = cOm * cOm * cOm;
+             float cSky = smoothstep(0.05, 0.82, cN.y);
+             float cCrest = smoothstep(0.18, 0.82, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)) * 3.4);
+             diffuseColor.rgb *= mix(0.64, 1.16, cCrest);
+             totalEmissiveRadiance += vec3(0.46, 0.66, 0.82) * ((0.18 + 0.82 * cFres) * cSky * (0.35 + 0.65 * cCrest) * 0.48);`,
+          );
+      };
+      crownTileMat.customProgramCacheKey = () => 'wudang_crown_porcelain_v1';
+      const crownRidgeMat = glazedTileMat.clone();
+      crownRidgeMat.color.setHex(0x70b2c8);
+      crownRidgeMat.emissive.setHex(0x0a202e);
+      crownRidgeMat.emissiveIntensity = 0.18;
+      crownRidgeMat.roughness = 0.2;
+      crownRidgeMat.clearcoat = 0.9;
+      crownRidgeMat.clearcoatRoughness = 0.14;
+      crownRidgeMat.envMapIntensity = 2.8;
+      const crownSoffitMat = new THREE.MeshStandardMaterial({
+        map: materials.woodDiff,
+        normalMap: materials.woodNor,
+        normalScale: new THREE.Vector2(1.4, 1.4),
+        roughnessMap: materials.woodRough,
+        color: 0x5c3e30,
+        emissive: new THREE.Color(0x1e1612),
+        emissiveIntensity: 0.3,
+        roughness: 0.82,
+        metalness: 0.0,
+        envMapIntensity: 0.24,
+      });
+      const crownGoldMat = new THREE.MeshStandardMaterial({
+        color: 0xc8a454,
+        emissive: new THREE.Color(0x2c1d06),
+        emissiveIntensity: 0.22,
+        roughness: 0.3,
+        metalness: 0.84,
+        envMapIntensity: 1.15,
+      });
+      const crownDougongJade = new THREE.MeshStandardMaterial({
+        color: 0x3e888e,
+        emissive: new THREE.Color(0x1a4850),
+        emissiveIntensity: 0.55,
+        roughness: 0.56,
+        metalness: 0.08,
+        envMapIntensity: 0.32,
+      });
+      const crownCrimsonMat = new THREE.MeshStandardMaterial({
+        color: 0x983628,
+        emissive: new THREE.Color(0x2a0c08),
+        emissiveIntensity: 0.38,
+        roughness: 0.64,
+        metalness: 0.04,
+      });
+      const crownCaihuaMat = new THREE.MeshStandardMaterial({
+        map: materials.caihuaTex,
+        emissive: new THREE.Color(0x264c56),
+        emissiveIntensity: 0.58,
+        roughness: 0.58,
+        metalness: 0.1,
+      });
+      crown.traverse((obj) => {
+        if (!('isMesh' in obj) || !(obj as THREE.Mesh).isMesh) return;
+        const mObj = obj as THREE.Mesh;
+        mObj.castShadow = true;
+        mObj.receiveShadow = true;
+        const orig = Array.isArray(mObj.material) ? mObj.material : [mObj.material];
+        const mapped = orig.map((mat) => {
+          const mn = mat?.name ?? '';
+          if (mn.includes('PeacockTile')) return crownTileMat;
+          if (mn.includes('RidgeGlaze')) return crownRidgeMat;
+          if (mn.includes('GoldChiwen')) return crownGoldMat;
+          if (mn.includes('DougongJade')) return crownDougongJade;
+          if (mn.includes('CrimsonBeam')) return crownCrimsonMat;
+          if (mn.includes('HexiCaihua')) return crownCaihuaMat;
+          return crownSoffitMat;
+        });
+        mObj.material = Array.isArray(mObj.material) ? mapped : (mapped[0] ?? crownTileMat);
+      });
+      scene.add(crown);
+      gateRoofFallback.visible = false;
+    });
+  }
+
+  // Sleek symmetrical flanking courtyard side-pavilion turquoise roofs framing Zixiao Gatehouse cleanly (never chunky in Shot B!)
+  for (const sd of [-1, 1] as const) {
+    const flankGrp = new THREE.Group();
+    flankGrp.position.set(sd * 8.1, TERRACE2_Y + 3.95, STAIR_Z1 - 1.85);
+    addCurvedArchRoof(flankGrp, {
+      width: 4.6,
+      halfSpanZ: 1.45,
+      rise: 1.15,
+      yBase: 0.0,
+      zCenter: 0.0,
+      castShadow: false,
+      ceramicChiwen: true,
+    });
+    scene.add(flankGrp);
+  }
 
   const skylightCloudMat: SkylightCloudUniformContainer = {
     uniforms: { uTime: { value: 0 }, uMorningMix: { value: 0 } },
@@ -1182,21 +2400,25 @@ export function buildTerrace12Architecture({
       varying vec3 vW;
       void main() {
         vec3 V = normalize(cameraPosition - vW);
-        float face = pow(abs(dot(normalize(vN), V)), 0.85);
+        float face = pow(max(abs(dot(normalize(vN), V)), 0.0001), 0.70);
         float horiz = sin(vUv.x * 3.14159);
         horiz = horiz * horiz;
-        float vert = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y));
-        float rays = 0.65 + 0.35 * sin(vUv.x * 16.0 + uTime * 0.25);
-        float alpha = horiz * vert * face * rays * mix(0.055, 0.095, uMorningMix);
-        vec3 col = mix(vec3(0.98, 0.94, 0.84), vec3(1.00, 0.95, 0.82), uMorningMix);
+        float vert = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.64, 1.0, vUv.y));
+        float rays = 0.56 + 0.44 * sin(vUv.x * 7.5 + uTime * 0.10) * sin(vUv.x * 7.5 + uTime * 0.10);
+        float distBeamGate = vW.z > -60.0 ? smoothstep(-13.2, -5.2, cameraPosition.z) : 1.0;
+        float alpha = horiz * vert * face * rays * mix(0.54, 0.05, uMorningMix) * distBeamGate;
+        vec3 col = mix(vec3(1.12, 0.96, 0.66), vec3(1.00, 0.94, 0.80), uMorningMix);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   }) as TypedShaderMat<SunbeamUniforms>;
 
+  // Volumetric diagonal golden morning crepuscular sunbeams streaming through the left gorge mist & across the lower staircase in Shot A (cleanly parted in Shot B!)
   const beamConfigs: readonly SunbeamConfig[] = [
-    { pos: [-1.2, 4.2, -39.5], rot: [0.0, 0.25, -0.32], size: [5.5, 9.0] },
-    { pos: [0.6, 5.8, -56.0], rot: [0.0, -0.18, -0.28], size: [6.0, 10.5] },
+    { pos: [-7.8, 2.5, -22.0], rot: [0.0, 0.36, -0.68], size: [8.4, 7.2] },
+    { pos: [-6.4, 2.4, -36.5], rot: [0.0, 0.22, -0.64], size: [7.6, 6.4] },
+    { pos: [-3.4, 2.0, -45.6], rot: [0.0, 0.1, -0.62], size: [7.8, 5.8] },
+    { pos: [-1.1, 1.7, -49.2], rot: [0.0, 0.05, -0.58], size: [7.2, 5.2] },
     { pos: [-1.8, TERRACE2_Y + 3.0, -84.0], rot: [0.0, 0.18, -0.28], size: [4.6, 7.6] },
     { pos: [1.6, TERRACE2_Y + 3.0, -91.5], rot: [0.0, -0.16, -0.28], size: [5.0, 7.8] },
   ];

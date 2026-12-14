@@ -88,13 +88,13 @@ import {
 } from './preloader';
 import { createAppStore, type AppStore } from './store';
 
-const FOG_ACT1 = new THREE.Color(0xc4d4e0);
+const FOG_ACT1 = new THREE.Color(0xe5decb);
 const FOG_ACT2 = new THREE.Color(0xcadbe7);
 const FOG_ACT3 = new THREE.Color(0xa6bccd);
 const FOG_MIST_GATE = new THREE.Color(0xa2b6c8);
 const FOG_ACT4 = new THREE.Color(0xe4cca8);
 
-const TINT_ACT1 = new THREE.Color(0x5c798c);
+const TINT_ACT1 = new THREE.Color(0x161f21);
 const TINT_ACT2 = new THREE.Color(0x6e8fa3);
 const TINT_ACT3 = new THREE.Color(0x4b6374);
 const TINT_ACT4 = new THREE.Color(0x988164);
@@ -1279,7 +1279,7 @@ function bootWudangApp(): void {
     curFog.lerp(FOG_ACT4, warmFogMix);
     curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.78);
 
-    let baseDensity = THREE.MathUtils.lerp(0.0044, 0.0036, morningMix);
+    let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0036, morningMix);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0042, nanyanEnter);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0024, warmFogMix);
     const finalDensity = THREE.MathUtils.lerp(baseDensity, dawn.coldMistDensity, mistGateMix);
@@ -1305,40 +1305,40 @@ function bootWudangApp(): void {
 
     const animT = prefersReduced ? 0.0 : t;
     const sunX = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(-0.64, -0.44, morningMix),
+      THREE.MathUtils.lerp(-0.83, -0.44, morningMix),
       -0.32,
       warmLightMix,
     );
     const sunY = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(0.5, 0.74, morningMix),
+      THREE.MathUtils.lerp(0.26, 0.74, morningMix),
       0.44,
       warmLightMix,
     );
     const sunZ = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(0.36, 0.28, morningMix),
+      THREE.MathUtils.lerp(0.49, 0.28, morningMix),
       -0.82,
       warmLightMix,
     );
     materials.curSunDir.set(sunX, sunY, sunZ).normalize();
     materials.curSunColor.setRGB(
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.04, morningMix), 1.2, warmLightMix),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.95, 0.98, morningMix), 0.94, warmLightMix),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.88, morningMix), 0.64, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.14, 1.04, morningMix), 1.2, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.0, 0.98, morningMix), 0.94, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.8, 0.88, morningMix), 0.64, warmLightMix),
     );
     materials.dirLight.color.setRGB(
       1.0,
-      THREE.MathUtils.lerp(0.94, 0.85, warmLightMix),
-      THREE.MathUtils.lerp(0.82, 0.62, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.91, 0.94, morningMix), 0.85, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.82, morningMix), 0.62, warmLightMix),
     );
     materials.dirLight.intensity = THREE.MathUtils.lerp(
-      2.22,
+      THREE.MathUtils.lerp(2.65, 2.35, morningMix),
       prefersReduced ? 2.3 : 2.4,
-      Math.max(morningMix * 0.45, warmLightMix),
+      warmLightMix,
     );
     materials.hemiLight.intensity = THREE.MathUtils.lerp(
-      1.06,
+      THREE.MathUtils.lerp(1.22, 1.12, morningMix),
       prefersReduced ? 1.18 : 1.26,
-      Math.max(morningMix * 0.55, warmLightMix),
+      warmLightMix,
     );
     materials.artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
     envSystem.setTaijiInspectFade(inspecting?.kind === 'taiji_master' ? 1 : 0, dt);
@@ -1392,7 +1392,11 @@ function bootWudangApp(): void {
         })
       : { swapTo: null, swapMul: 1.0 };
     scene.environmentIntensity =
-      THREE.MathUtils.lerp(0.84, prefersReduced ? 1.06 : 1.14, warmLightMix) *
+      THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.22, 0.62, morningMix),
+        prefersReduced ? 1.06 : 1.14,
+        warmLightMix,
+      ) *
       (1.0 - 0.26 * mistGateMix) *
       (1.0 - 0.78 * dawn.envSwapDip) *
       envStep.swapMul;
