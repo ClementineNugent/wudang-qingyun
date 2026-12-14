@@ -1270,34 +1270,21 @@ function bootWudangApp(): void {
     const summitMix = dawn.dawnProgress;
     const nanyanMix = nanyanEnter * (1.0 - summitMix);
     const mistGateMix = dawn.coldMistMix;
-    const summitReveal = THREE.MathUtils.smoothstep(route.atmoP, 0.79, 0.855);
-    const warmFogMix = Math.max(
-      dawn.ridgeGlintMix * 0.28 + dawn.hallBodyMix * 0.72,
-      summitReveal * 0.92,
-    );
-    const warmWaterMix = Math.max(
-      dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78,
-      summitReveal * 0.92,
-    );
-    const warmLightMix = Math.max(
-      dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62,
-      summitReveal * 0.94,
-    );
+    // Preserve native origin/main cool-star-abyss (p=0.855, ridgeGlintMix=0.48, hallBodyMix=0 -> 13.4% warm) -> full molten golden sunrise reversal (p=0.918..0.958, hallBodyMix->1.0)!
+    const warmFogMix = dawn.ridgeGlintMix * 0.28 + dawn.hallBodyMix * 0.72;
+    const warmWaterMix = dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78;
+    const warmLightMix = dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62;
 
     curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
     curFog.lerp(FOG_ACT3, nanyanEnter);
     curFog.lerp(FOG_ACT4, warmFogMix);
-    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68 * (1.0 - summitReveal));
+    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68);
 
     let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0028, morningMix);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0032, nanyanEnter);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0014, warmFogMix);
     const gateMistDensity = Math.min(dawn.coldMistDensity, 0.0064);
-    const finalDensity = THREE.MathUtils.lerp(
-      baseDensity,
-      gateMistDensity,
-      mistGateMix * (1.0 - summitReveal),
-    );
+    const finalDensity = THREE.MathUtils.lerp(baseDensity, gateMistDensity, mistGateMix);
 
     if (scene.background instanceof THREE.Color) scene.background.copy(curFog);
     if (scene.fog instanceof THREE.FogExp2) {
@@ -1400,9 +1387,8 @@ function bootWudangApp(): void {
       journey.ensureEpilogueLoaded();
     }
 
-    const activeEnvSlot = dawn.envSlot === 'sunrise' || summitReveal > 0.35 ? 'sunrise' : dawn.envSlot;
     const envStep = ibl
-      ? ibl.syncEnvironmentForSlot(activeEnvSlot, activeEnvSlot === 'sunrise' ? 2.38 : 0.0, {
+      ? ibl.syncEnvironmentForSlot(dawn.envSlot, dawn.envSlot === 'sunrise' ? 2.38 : 0.0, {
           dt,
           reducedMotion: prefersReduced,
         })
@@ -1413,7 +1399,7 @@ function bootWudangApp(): void {
         prefersReduced ? 1.15 : 1.28,
         warmLightMix,
       ) *
-      (1.0 - 0.14 * mistGateMix * (1.0 - summitReveal)) *
+      (1.0 - 0.14 * mistGateMix) *
       (1.0 - 0.78 * dawn.envSwapDip) *
       envStep.swapMul;
 
@@ -1447,10 +1433,9 @@ function bootWudangApp(): void {
     const skyU = materials.skyDomeMat.uniforms;
     skyU.uTime.value = animT;
     skyU.uMorningMix.value = morningMix;
-    skyU.uDawnMix.value = Math.max(warmLightMix, summitReveal * 0.88) * (prefersReduced ? 0.55 : 1.0);
-    skyU.uRimWarm.value =
-      Math.max(dawn.cloudRimMix, summitReveal * 0.96) * (prefersReduced ? 0.45 : 1.0);
-    skyU.uColdMist.value = mistGateMix * (1.0 - summitReveal) * 0.25;
+    skyU.uDawnMix.value = warmLightMix * (prefersReduced ? 0.55 : 1.0);
+    skyU.uRimWarm.value = dawn.cloudRimMix * (prefersReduced ? 0.45 : 1.0);
+    skyU.uColdMist.value = mistGateMix * 0.25;
     skyU.uFogColor.value.copy(curFog);
 
     for (const cs of envSystem.cloudSheets) {

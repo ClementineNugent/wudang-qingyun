@@ -174,14 +174,14 @@ export function createPortalMaterials({
     envMapIntensity: 0.42,
   });
 
-  // Burnished antique bronze-wood diamond mullions & kick-panel medallions (satin carved antique patina — NEVER flat bright-yellow wireframe!)
+  // Burnished dark antique bronze-brass diamond mullions & kick-panel medallions (authentic Ming metalwork — NEVER flat bright yellow bars!)
   const giltWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x987842,
-    emissive: new THREE.Color(0x1c1206),
-    emissiveIntensity: 0.1,
-    roughness: 0.34,
-    metalness: 0.72,
-    envMapIntensity: 1.65,
+    color: 0x7c6034,
+    emissive: new THREE.Color(0x100a03),
+    emissiveIntensity: 0.05,
+    roughness: 0.32,
+    metalness: 0.78,
+    envMapIntensity: 1.75,
   });
 
   // Dark glossy slate-teal Ming ceramic mini-awning tiles harmonizing cleanly with wall coping & gatehouse roofs (NEVER flat cyan strip!)
@@ -473,30 +473,31 @@ function buildMingShutterLeaf(
         vec3 N = normalize(vN);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
         float om = max(1.0 - ndv, 0.0001);
-        // Rich smoked antique palace glass with unmistakable morning sky, cloud & courtyard greenery reflection (neither dead pitch-black nor frosted silver!)
-        float fres = clamp(0.24 + 0.40 * (om * om), 0.24, 0.64);
+        // Glossy dark smoked antique palace glass with unmistakable sky & cloud specular reflection (clearly reads as reflective glass over dark interior!)
+        float fres = clamp(0.22 + 0.36 * (om * om), 0.22, 0.58);
         vec3 R = reflect(-V, N);
         float skyH = clamp(R.y * 1.15 + vUv.y * 0.58, 0.0, 1.0);
         float cloudWisp = gNoise(vec2(vW.z * 0.72 + vUv.x * 2.0, vUv.y * 2.4)) * 0.62 + gNoise(vec2(vW.z * 1.8, vUv.y * 4.6)) * 0.38;
-        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.74) * 3.0;
+        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.72) * 3.4;
         float diagGlint = exp(-(dg * dg));
         float innerPost = 1.0 - smoothstep(0.0, 0.08, abs(fract(vUv.x * 2.0 + 0.25) - 0.5));
-        float innerWarm = smoothstep(0.16, 0.76, vUv.y) * (1.0 - innerPost * 0.55);
-        vec3 interiorCol = mix(vec3(0.032, 0.034, 0.028), vec3(0.095, 0.072, 0.044), innerWarm * 0.82);
-        vec3 gardenDark = vec3(0.055, 0.078, 0.058);
-        vec3 dawnSky = mix(vec3(0.36, 0.34, 0.28), vec3(0.30, 0.40, 0.50), smoothstep(0.14, 0.86, skyH));
-        dawnSky = mix(dawnSky, vec3(0.56, 0.52, 0.44), smoothstep(0.38, 0.78, cloudWisp) * 0.60);
-        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.14, 0.70, vUv.y + (cloudWisp - 0.5) * 0.24));
-        reflCol += vec3(0.30, 0.24, 0.16) * diagGlint * smoothstep(0.18, 0.86, vUv.y);
-        vec3 col = mix(interiorCol, reflCol, fres * (0.58 + 0.34 * smoothstep(0.16, 0.88, vUv.y)));
-        gl_FragColor = vec4(col, 0.86);
+        float innerWarm = smoothstep(0.16, 0.76, vUv.y) * (1.0 - innerPost * 0.60);
+        vec3 interiorCol = mix(vec3(0.012, 0.013, 0.015), vec3(0.038, 0.030, 0.020), innerWarm * 0.75);
+        vec3 gardenDark = vec3(0.025, 0.034, 0.036);
+        vec3 dawnSky = mix(vec3(0.32, 0.34, 0.36), vec3(0.26, 0.38, 0.50), smoothstep(0.14, 0.86, skyH));
+        dawnSky = mix(dawnSky, vec3(0.56, 0.52, 0.45), smoothstep(0.36, 0.76, cloudWisp) * 0.62);
+        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.14, 0.70, vUv.y + (cloudWisp - 0.5) * 0.22));
+        reflCol += vec3(0.34, 0.28, 0.20) * diagGlint * smoothstep(0.18, 0.86, vUv.y);
+        vec3 col = mix(interiorCol, reflCol, fres * (0.54 + 0.34 * smoothstep(0.16, 0.88, vUv.y)));
+        gl_FragColor = vec4(col, 0.90);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
   const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(innerSpan, uH), glassMat);
-  glassPane.position.set(cx, uMidY, zGeoOffset - 0.012);
+  glassPane.position.set(cx, uMidY, zGeoOffset - 0.004);
+  glassPane.renderOrder = 2;
   pivot.add(glassPane);
 
   addMergedByMaterial(pivot, parts, {
@@ -545,39 +546,49 @@ function buildMingWindowCanopy(
   },
 ): THREE.Group {
   const canopy = new THREE.Group();
-  const roofW = outerW + 0.22;
-  const slopeDepth = 0.44;
-  const slopeTilt = 0.46;
+  const roofW = outerW + 0.28;
+  const slopeDepth = 0.58;
+  const slopeTilt = 0.48;
   const eaveBaseZ = PORTAL_WALL_HALF_T + 0.01;
-  const roofMidY = lintelTopY + 0.12;
-  const roofMidZ = eaveBaseZ + slopeDepth * 0.4;
+  const roofMidY = lintelTopY + 0.14;
+  const roofMidZ = eaveBaseZ + slopeDepth * 0.42;
   const parts: THREE.Mesh[] = [];
 
   const soffit = new THREE.Mesh(
-    new THREE.BoxGeometry(roofW - 0.04, 0.08, slopeDepth - 0.02),
+    new THREE.BoxGeometry(roofW - 0.04, 0.1, slopeDepth - 0.02),
     soffitMat,
   );
-  soffit.position.set(0, roofMidY - 0.048, roofMidZ);
+  soffit.position.set(0, roofMidY - 0.056, roofMidZ);
   soffit.rotation.x = slopeTilt;
   parts.push(soffit);
 
-  const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.095, slopeDepth), tileCanopyMat);
-  roofDeck.position.set(0, roofMidY + 0.02, roofMidZ);
+  const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.125, slopeDepth), tileCanopyMat);
+  roofDeck.position.set(0, roofMidY + 0.024, roofMidZ);
   roofDeck.rotation.x = slopeTilt;
   parts.push(roofDeck);
+  // Dark carved mahogany gable bargeboards (搏风板) capping both ends of the window canopy (eliminates flat bright-grey geometric gable end-faces!)
+  for (const sx of [-1, 1] as const) {
+    const barge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.048, 0.19, slopeDepth + 0.06),
+      lacquerFrameMat,
+    );
+    barge.position.set(sx * (roofW * 0.5 + 0.012), roofMidY + 0.01, roofMidZ);
+    barge.rotation.x = slopeTilt;
+    parts.push(barge);
+  }
 
-  const ridgeY = roofMidY + Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.072;
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.1, 0.105, 0.13), tileCanopyMat);
+  const ridgeY = roofMidY + Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.085;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.12, 0.125, 0.15), tileCanopyMat);
   ridge.position.set(0, ridgeY, eaveBaseZ + 0.03);
-  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.08, 0.02, 0.132), tileCanopyMat);
-  ridgeGold.position.set(0, ridgeY + 0.052, eaveBaseZ + 0.03);
+  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.1, 0.024, 0.152), tileCanopyMat);
+  ridgeGold.position.set(0, ridgeY + 0.06, eaveBaseZ + 0.03);
   parts.push(ridge, ridgeGold);
 
-  const ribCount = Math.max(12, Math.round(roofW / 0.19));
+  const ribCount = Math.max(12, Math.round(roofW / 0.18));
   const frontY = roofMidY - Math.sin(slopeTilt) * slopeDepth * 0.5 + 0.01;
   const frontZ = roofMidZ + Math.cos(slopeTilt) * slopeDepth * 0.5 + 0.01;
-  const ribGeo = new THREE.CylinderGeometry(0.036, 0.038, slopeDepth + 0.02, 7);
-  const wadangGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.032, 10);
+  const ribGeo = new THREE.CylinderGeometry(0.046, 0.048, slopeDepth + 0.04, 7);
+  const wadangGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.042, 10);
 
   for (let i = 0; i <= ribCount; i++) {
     const rx = -roofW * 0.48 + roofW * 0.96 * (i / ribCount);
@@ -770,15 +781,15 @@ export function buildAct1PortalAssembly({
     receiveShadow: true,
   });
 
-  // 5. Outward-Folding 4-Leaf Ming Gilded-Lattice Bifold Doors
+  // 5. Outward-Folding 4-Leaf Ming Gilded-Lattice Bifold Doors (recessed cleanly flush inside jambs at rest!)
   const panelW = (win.w - 0.016) * 0.25;
   const leafH = win.h - 0.024;
-  const hingeZ = PORTAL_WALL_HALF_T + 0.068;
+  const hingeZ = PORTAL_WALL_HALF_T + 0.016;
   const leftBifold = buildMingBifoldPair(panelW, leafH, 1, shutterLacquerMat, giltWoodMat);
   leftBifold.outerPivot.position.set(-win.w * 0.5 + 0.006, 0, hingeZ);
   const rightBifold = buildMingBifoldPair(panelW, leafH, -1, shutterLacquerMat, giltWoodMat);
   rightBifold.outerPivot.position.set(win.w * 0.5 - 0.006, 0, hingeZ);
-  applyMingBifoldPose(leftBifold, rightBifold, 0.24);
+  applyMingBifoldPose(leftBifold, rightBifold, 0.0);
 
   // 6. Light-Tight 5-Sided Dark Chamber Behind Wall
   const chW = win.w * 2.25;

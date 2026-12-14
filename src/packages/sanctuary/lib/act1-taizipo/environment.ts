@@ -817,13 +817,13 @@ export function buildMountainEnvironment({
               ? (1.0 - shotAMtn * smoothstep(0.38, 0.68, vUv.y) * smoothstep(0.16, 0.34, vUv.x) * (1.0 - smoothstep(0.50, 0.68, vUv.x)))
               : 1.0;
             vec3 aerialTint = isDistantPeak > 0.5
-              ? mix(vec3(0.52, 0.55, 0.58), vec3(0.76, 0.72, 0.65), clamp(leftSun * 0.55 + baseMist * 0.42 + shotAMtn * 0.24, 0.0, 1.0))
-              : vec3(0.52, 0.52, 0.50);
+              ? mix(vec3(0.64, 0.64, 0.62), vec3(0.84, 0.78, 0.68), clamp(leftSun * 0.62 + baseMist * 0.46 + shotAMtn * 0.22, 0.0, 1.0))
+              : vec3(0.56, 0.55, 0.52);
             float distFog = isDistantPeak > 0.5
-              ? mix(0.22, 0.34, shotAMtn)
+              ? mix(0.38, 0.44, shotAMtn)
               : ${fogMix.toFixed(2)};
-            vec3 col = mix(rockCol, aerialTint, clamp(distFog + baseMist * (isDistantPeak > 0.5 ? 0.32 : 0.40), 0.0, 0.78));
-            float softAlpha = alpha * smoothstep(0.0, 0.20, smp.a) * mix(1.0, mix(0.98, 0.90, shotAMtn), isDistantPeak) * shotASpireFade;
+            vec3 col = mix(rockCol, aerialTint, clamp(distFog + baseMist * (isDistantPeak > 0.5 ? 0.36 : 0.40), 0.0, 0.84));
+            float softAlpha = alpha * smoothstep(0.0, 0.36, smp.a) * mix(1.0, mix(0.94, 0.88, shotAMtn), isDistantPeak) * shotASpireFade;
             gl_FragColor = vec4(col, softAlpha);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -953,14 +953,22 @@ export function buildMountainEnvironment({
     scene.add(gateLeftPine);
     mountainMats.push(gateLeftPineMat);
 
-    // Deep shadowed emerald Wudang pine framing the right stair post gap (hides raw grey rock bleed-through cleanly in Shot B!)
-    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.05, 0.98);
-    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 5.6), gateRightPineMat);
-    gateRightPine.position.set(4.9, 2.45, -50.6);
+    // Deep shadowed emerald Wudang pine & lower flanking foliage completely concealing the angular pale-grey rock wedge right of the stairs in Shot B!
+    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.05, 0.99);
+    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.2), gateRightPineMat);
+    gateRightPine.position.set(5.0, 2.25, -50.8);
     gateRightPine.rotation.y = -0.22;
     gateRightPine.renderOrder = -1;
     scene.add(gateRightPine);
     mountainMats.push(gateRightPineMat);
+
+    const gateRightLowPineMat = makePhotoCypressMat(cypressRightTex, 0.04, 0.99);
+    const gateRightLowPine = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.2), gateRightLowPineMat);
+    gateRightLowPine.position.set(4.55, 1.35, -50.2);
+    gateRightLowPine.rotation.y = -0.18;
+    gateRightLowPine.renderOrder = -1;
+    scene.add(gateRightLowPine);
+    mountainMats.push(gateRightLowPineMat);
 
     // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (100% off-screen in Shot B, zero blurry mist smear along wall tiles!)
     const rightPalacePineMat = makePhotoCypressMat(cypressRightTex, 0.1, 0.96);

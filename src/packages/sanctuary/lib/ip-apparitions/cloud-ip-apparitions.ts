@@ -156,7 +156,8 @@ export function buildCloudIpApparitions({
      Positioned squarely along the sightline through the open 6.8m colonnade
      bay (z = -26.2 .. -33.0) for unobstructed Song-garden '框景 / 借景' framing.
      ========================================================================== */
-  const MASTER_POS = new THREE.Vector3(-19.2, 2.35, -31.5);
+  // Restore exact origin/main coordinates (-15.2, 2.35, -41.5) matching hud-inspect-adapter.ts lookPos (-15.2, 4.35, -41.5) for 0° click-inspect alignment!
+  const MASTER_POS = new THREE.Vector3(-15.2, 2.35, -41.5);
   const masterVignette = new THREE.Group();
   masterVignette.name = 'CloudSeaTaijiMaster';
   masterVignette.position.copy(MASTER_POS);

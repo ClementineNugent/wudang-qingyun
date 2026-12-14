@@ -379,7 +379,7 @@ export function buildWindowsAndBeams({
       portalMistMat,
       leftBifold,
       rightBifold,
-      portalOpenT: 0.24,
+      portalOpenT: 0.0,
       inspectStartOpenT: 0.24,
       wasFocused: false,
       prevAnimVal: 1.0,
@@ -904,7 +904,8 @@ export function buildWindowsAndBeams({
         we.wasFocused = isFocused;
         we.prevAnimVal = we.animVal;
 
-        const walkOpen = 1.0 - THREE.MathUtils.smoothstep(distW, 8.0, 22.0);
+        // Keep Ming bifold casement doors flush-closed & recessed inside jambs while browsing (matching Target B v2!), opening gracefully on hover or click-inspect!
+        void distW;
         let targetOpenT: number;
         if (isFocused) {
           if (we.replayingCloseOpen) {
@@ -919,7 +920,7 @@ export function buildWindowsAndBeams({
             targetOpenT = THREE.MathUtils.lerp(we.inspectStartOpenT, 1.0, u * u * (3.0 - 2.0 * u));
           }
         } else {
-          targetOpenT = Math.min(0.82, Math.max(0.22 + walkOpen * 0.44, 0.22 + we.hoverVal * 0.56));
+          targetOpenT = Math.min(0.72, we.hoverVal * 0.68);
         }
         const openRate = we.replayingCloseOpen && we.animVal < 0.22 ? 9.5 : 5.2;
         we.portalOpenT = THREE.MathUtils.damp(we.portalOpenT, targetOpenT, openRate, dt);

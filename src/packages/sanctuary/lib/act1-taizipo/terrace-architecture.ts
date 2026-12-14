@@ -595,18 +595,18 @@ export function buildTerrace12Architecture({
     pGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pUvs, 2));
     pGeo.setIndex(pIdx);
     pGeo.computeVertexNormals();
-    // Exact target-calibrated shaded cool charcoal-granite ashlar plinth (Target plinth_r L=46/39) with realistic wet capillary waterline along bottom 26cm!
+    // Weathered pale-grey chiseled Wudang bluestone dado with mossy mortar depth & dark wet capillary waterline (matches Target A & B!)
     const wetPlinthMat = new THREE.MeshStandardMaterial({
       map: materials.stoneDiff,
       normalMap: materials.stoneNor,
       normalScale: new THREE.Vector2(3.1, 3.1),
       roughnessMap: materials.stoneRough,
-      color: 0xa8aeae,
-      emissive: new THREE.Color(0x262b2e),
-      emissiveIntensity: 0.32,
+      color: 0xc2c6c4,
+      emissive: new THREE.Color(0x303536),
+      emissiveIntensity: 0.34,
       roughness: 0.88,
-      metalness: 0.02,
-      envMapIntensity: 0.28,
+      metalness: 0.0,
+      envMapIntensity: 0.24,
     });
     wetPlinthMat.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
@@ -1461,17 +1461,17 @@ export function buildTerrace12Architecture({
         vec2 c = (vUv - 0.5) * 2.0;
         float r2 = dot(c, c);
         if (r2 > 1.0) discard;
-        // Warm amber atmospheric lantern halation & subtle golden bounce onto surrounding dark eaves!
-        float g = exp(-r2 * 1.95) * (1.0 - smoothstep(0.06, 1.0, r2));
-        gl_FragColor = vec4(vec3(1.0, 0.66, 0.24), g * 0.42);
+        // Tight localized warm amber lantern halation (preserves deep shadowed dark mahogany rafters between lanterns!)
+        float g = exp(-r2 * 2.35) * (1.0 - smoothstep(0.08, 1.0, r2));
+        gl_FragColor = vec4(vec3(1.0, 0.64, 0.22), g * 0.30);
       }
     `,
   });
 
-  // Rich warm amber palace-lantern pools illuminating the carved colonnade rafters, tie-beams & adjacent red columns cleanly!
+  // Tight localized warm amber palace-lantern pools immediately around each lantern (ZERO uniform orange ceiling flood!)
   for (const lz of lanternZList) {
-    const colBounce = new THREE.PointLight(0xffa642, 5.4, 9.6, 1.25);
-    colBounce.position.set(-5.48, 3.55, lz);
+    const colBounce = new THREE.PointLight(0xffa43e, 2.35, 5.2, 1.9);
+    colBounce.position.set(-5.54, 3.44, lz);
     scene.add(colBounce);
   }
 
@@ -2130,13 +2130,15 @@ export function buildTerrace12Architecture({
         vec2 wispP = vec2(cos(spiralPhi), sin(spiralPhi)) * (1.2 + r * 1.45) + cc * 0.72;
         float finePlume = fbm(wispP * 1.35 + vec2(f * 1.8, -sw * 1.6));
         float silkStrands = smoothstep(0.22, 0.84, fbm(wispP * 2.85 + vec2(finePlume * 2.1, uTime * 0.05)));
-        float swirlRidge = clamp(smoothstep(0.10, 0.86, vLum) * 0.56 + finePlume * 0.28 + silkStrands * 0.26, 0.0, 1.0);
-        vec3 vortexCol = mix(vec3(0.32, 0.37, 0.43), vec3(0.76, 0.78, 0.80), swirlRidge);
-        // Soft luminous bloom feathering along the inner stone arch jambs (replaces dark sharp semicircular cutout rim with ethereal misty bleed!)
-        float rimFeather = exp(ad * 2.8);
-        vortexCol = mix(vortexCol, vec3(0.74, 0.76, 0.78), rimFeather * 0.44);
-        float lowerMist = (1.0 - smoothstep(0.0, 0.46, vUv.y)) * exp(-abs(vUv.x - 0.5) * 1.15);
-        vortexCol = mix(vortexCol, vec3(0.74, 0.76, 0.77), lowerMist * 0.54);
+        // High-contrast ethereal milky-jade & cool-slate swirling mist vortex (linear 0.14..0.58 -> NEVER clips to flat white in ACES/sRGB, and reflects with dramatic sculptural swirl in water!)
+        float swirlRidge = clamp(smoothstep(0.08, 0.88, vLum) * 0.66 + finePlume * 0.20 + silkStrands * 0.18, 0.0, 1.0);
+        float swirlContrast = smoothstep(0.14, 0.86, swirlRidge);
+        vec3 vortexCol = mix(vec3(0.14, 0.21, 0.27), vec3(0.58, 0.62, 0.64), swirlContrast);
+        // Subtle recessed stone-arch depth vignette + soft misty inner edge (zero clipped flat-white disc!)
+        float rimFeather = exp(ad * 2.6);
+        vortexCol = mix(vortexCol * mix(0.68, 1.0, smoothstep(0.0, 0.45, -ad)), vec3(0.56, 0.60, 0.62), rimFeather * 0.22);
+        float lowerMist = (1.0 - smoothstep(0.0, 0.44, vUv.y)) * exp(-abs(vUv.x - 0.5) * 1.25);
+        vortexCol = mix(vortexCol, vec3(0.54, 0.58, 0.60), lowerMist * 0.42);
 
         // Shot A: true recessed 3D vaulted stone tunnel opening into a feathered sunlit misty inner courtyard archway (ZERO flat opaque cream oval card!)
         float innerAd = ly < 1.98 ? abs(lx) - 1.32 : length(vec2(lx, ly - 1.98)) - 1.32;
@@ -2469,8 +2471,8 @@ export function buildTerrace12Architecture({
         float vert = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.64, 1.0, vUv.y));
         float rays = 0.38 + 0.62 * pow(max(sin(vUv.x * 9.5 + uTime * 0.10) * sin(vUv.x * 9.5 + uTime * 0.10), 0.0001), 1.6);
         float distBeamGate = vW.z > -60.0 ? smoothstep(-13.2, -5.2, cameraPosition.z) : 1.0;
-        float alpha = horiz * vert * face * rays * mix(0.17, 0.05, uMorningMix) * distBeamGate;
-        vec3 col = mix(vec3(1.14, 0.90, 0.52), vec3(1.00, 0.94, 0.80), uMorningMix);
+        float alpha = horiz * vert * face * rays * mix(0.24, 0.05, uMorningMix) * distBeamGate;
+        vec3 col = mix(vec3(1.18, 0.94, 0.56), vec3(1.00, 0.94, 0.80), uMorningMix);
         gl_FragColor = vec4(col, alpha);
       }
     `,

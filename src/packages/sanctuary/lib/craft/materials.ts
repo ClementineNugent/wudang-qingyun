@@ -526,7 +526,7 @@ export function createOpeningMaterials({
           float patMacro = pFbm(patinaUv * 0.36 + vec2(1.7, 2.3));
           float patMid = pFbm(patinaUv * 1.8 + vec2(5.2, 7.1));
           float rainStreak = pFbm(vec2(patinaUv.x * 5.6, patinaUv.y * 0.44 + 1.1));
-          // Preserve full true RGB detail from our seamless photographed Ming plaster & bluestone ashlar maps + macro aged-plaster weathering & subtle peeling patches (breaks uniform sandy stucco!)
+          // Preserve full true RGB detail from our seamless photographed Ming plaster & bluestone ashlar maps + macro aged-plaster weathering (R63 Best-of-N — rich textured historic cinnabar, NEVER smooth salmon-orange!)
           vec3 basePhoto = tx * mix(vec3(1.0), vec3(0.80 + 0.38 * lumaMacro), 0.66) * (0.86 + 0.26 * lumaUltra);
           float ageVar = mix(0.82, 1.14, patMacro * 0.65 + lumaUltra * 0.35);
           vec3 texTint = basePhoto * mix(1.0, ageVar, uIsWall > 0.5 ? 0.84 : 0.52);
@@ -572,10 +572,10 @@ export function createOpeningMaterials({
           float dripMask = uIsWall > 0.5 ? (1.0 - smoothstep(0.0, 2.15, eaveDist)) * smoothstep(0.26, 0.70, lumaMacro) : 0.0;
           float mossMask = uIsWall > 0.5 ? wetBand * smoothstep(0.32, 0.72, lumaUltra) : 0.0;
 
-          // Real Three.js 9-tap Soft Distance-Attenuated Architectural PCF Shadow (natural soft penumbra on right red wall instead of razor-sharp CG shadow edge!)
+          // Crisp-yet-natural 9-tap Architectural PCF Shadow penumbra on red wall & walkways (ZERO smeared brown blur AND ZERO aliased jagged edge!)
           float dirShadow = 1.0;
           #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-            vec2 sTexel = vec2(3.85) / max(directionalLightShadows[ 0 ].shadowMapSize, vec2(1.0));
+            vec2 sTexel = vec2(1.75) / max(directionalLightShadows[ 0 ].shadowMapSize, vec2(1.0));
             vec4 sc0 = vDirectionalShadowCoord[ 0 ];
             float shSum = getShadow(
               directionalShadowMap[ 0 ],
@@ -707,17 +707,16 @@ export function createOpeningMaterials({
             lightAcc += vec3(0.38, 0.36, 0.33) * (0.28 + 0.72 * topCatch);
           }
 
-          // Natural inverse-square warm-amber sconce wash on shaded Zixiao Gatehouse piers (soft textured wall falloff, ZERO flat circular orange blotches!)
+          // Tight physically-grounded sconce wall falloff on Zixiao Gatehouse piers (ZERO oversized airbrush circular halos!)
           if (uIsWall > 0.5 && isZixiaoArch > 0.01) {
             vec3 dL1 = vW - vec3(-5.18, 7.45, -66.05);
             vec3 dL2 = vW - vec3( 5.18, 7.45, -66.05);
             float d1 = dot(dL1, dL1);
             float d2 = dot(dL2, dL2);
-            float gWide = exp(-d1 * 0.22) + exp(-d2 * 0.22);
-            float gCore = exp(-d1 * 0.92) + exp(-d2 * 0.92);
+            float gTight = exp(-d1 * 0.82) + exp(-d2 * 0.82);
             float lowerPierLift = 1.0 - smoothstep(2.4, 5.2, relY);
-            lightAcc += vec3(0.07, 0.05, 0.05) * lowerPierLift * isZixiaoArch * (1.0 - uMorningMix);
-            lightAcc += (vec3(1.32, 0.84, 0.36) * gWide * 0.44 + vec3(1.56, 1.06, 0.52) * gCore * 0.46) * isZixiaoArch;
+            lightAcc += vec3(0.08, 0.06, 0.05) * lowerPierLift * isZixiaoArch * (1.0 - uMorningMix);
+            lightAcc += vec3(1.48, 0.92, 0.38) * gTight * 0.72 * isZixiaoArch;
           }
 
           // Warm museum picture-lamp highlight + bold directional cast shadow & deep contact AO grounding every right-wall window & stone sill into the red masonry!
@@ -768,12 +767,12 @@ export function createOpeningMaterials({
               0.52
             );
             albedo = mix(albedo, crimsonWeathered * mix(0.84, 1.12, wallWarmMod), wallRedness * 0.90);
-            // Cooler-shaded historic imperial crimson on Zixiao Gatehouse piers so warm sconces & archway pop with focal contrast!
+            // Rich weathered historic imperial crimson on Zixiao Gatehouse piers (warm & legible like R63, never dark mud!)
             float gateDesat = isZixiaoArch * (1.0 - uMorningMix);
             if (gateDesat > 0.01) {
               float gLum = dot(albedo, vec3(0.299, 0.587, 0.114));
-              vec3 crimsonGate = mix(vec3(gLum) * vec3(0.96, 0.78, 0.80), albedo, 0.68) * vec3(0.76, 0.60, 0.64);
-              albedo = mix(albedo, crimsonGate, gateDesat * 0.90);
+              vec3 crimsonGate = mix(vec3(gLum) * vec3(0.98, 0.80, 0.80), albedo, 0.72) * vec3(0.88, 0.72, 0.72);
+              albedo = mix(albedo, crimsonGate, gateDesat * 0.82);
             }
           }
           vec3 col = albedo * lightAcc * fShadow + specBRDF;
@@ -814,12 +813,12 @@ export function createOpeningMaterials({
   }
 
   const redWallMat = makeArchitecturalMat({
-    baseColorHex: 0xd0beb6,
+    baseColorHex: 0xcab4ac,
     texMap: plasterDiff,
     norMap: plasterNor,
     roughMap: plasterRough,
     uvScale: 0.22,
-    bumpGain: 0.13,
+    bumpGain: 0.32,
     isWall: 1.0,
     spotGain: 1.0,
   });
@@ -1136,14 +1135,16 @@ export function createOpeningMaterials({
         vec2 suvMorn = vec2(fract(vUv.x - 0.08 + uTime * 0.0014), clamp(vUv.y, 0.01, 0.99));
         vec3 cMornPhoto = texture2D(uSkyMorning, suvMorn).rgb;
 
-        // Ultra-crisp 2K DSLR sunrise altocumulus sky plate mapped tightly to forward FOV (100% crisp fine cloud detail — ZERO blurry low-res sky mix!)
+        // Ultra-crisp 2K DSLR sunrise altocumulus sky plate mapped cleanly across both wide Act 4 FOV (53.5°, |az| <= 0.75) and high-pitch Act 2 roofs (el <= 0.68) with ZERO edge-clamp stretching!
         float az = atan(vDir.x, max(-vDir.z, 0.001));
         float el = atan(max(vDir.y, 0.0), max(length(vDir.xz), 0.001));
         vec2 heroUv = vec2(
-          clamp(0.50 + az / 0.96 + sin(uTime * 0.012) * 0.003, 0.004, 0.996),
-          clamp(0.02 + (el / 0.52) * 0.94, 0.004, 0.996)
+          clamp(0.50 + az / 1.56 + sin(uTime * 0.012) * 0.003, 0.006, 0.994),
+          clamp(0.02 + (el / 0.68) * 0.94, 0.006, 0.994)
         );
         vec3 heroSky = texture2D(uSkyHero, heroUv).rgb;
+        float heroElFade = 1.0 - smoothstep(0.46, 0.64, el);
+        float heroAzFade = 1.0 - smoothstep(0.56, 0.74, abs(az));
         float sunSide = clamp(-vDir.x * 0.72 - vDir.z * 0.68, 0.0, 1.0);
         // Crisp sunlit silver-white morning clouds in Shot A against clear morning cerulean blue, transitioning to champagne-ivory & dusty-periwinkle dawn in Shot B!
         float heroLuma = dot(heroSky, vec3(0.299, 0.587, 0.114));
@@ -1157,12 +1158,32 @@ export function createOpeningMaterials({
         vec3 crispSky = mix(balancedHero, airyPowderSky, urBlueMask * 0.86);
         float cloudPop = smoothstep(0.38, 0.82, heroLuma);
         crispSky = mix(crispSky, crispSky * vec3(1.18, 1.18, 1.16) + vec3(0.18, 0.18, 0.17), cloudPop * maoMask * mix(0.58, 0.78, shotASky));
-        float forwardBlend = smoothstep(-0.26, 0.22, -vDir.z) * (1.0 - smoothstep(0.56, 0.82, h));
-        vec3 fallbackSky = mix(vec3(0.88, 0.88, 0.87), vec3(0.58, 0.68, 0.80), smoothstep(0.06, 0.54, h));
-        vec3 cMorn = mix(mix(cMornPhoto, fallbackSky, 0.64), crispSky, forwardBlend * (1.0 - uMorningMix * 0.22));
+        float forwardBlend = smoothstep(-0.26, 0.22, -vDir.z) * heroElFade * heroAzFade;
+        vec3 fallbackSky = mix(vec3(0.88, 0.88, 0.87), vec3(0.48, 0.64, 0.82), smoothstep(0.08, 0.58, h));
+        vec3 cMorn = mix(mix(cMornPhoto, fallbackSky, 0.56), crispSky, forwardBlend * (1.0 - uMorningMix * 0.22));
 
-        cDawn = pow(max(cDawn, vec3(0.0001)), vec3(0.92, 0.99, 1.08)) * vec3(1.12, 1.01, 0.87);
-        vec3 col = mix(cMorn, cDawn, uDawnMix);
+        // High-dynamic-range Act 4 Golden Summit Sunrise Sky: crisp 2K cumulus clouds balancing cool slate-blue/lavender tops against fiery apricot-gold backlit undersides + dramatic solar sunburst & radial crepuscular rays!
+        vec3 dawnBase = pow(max(cDawn, vec3(0.0001)), vec3(0.94, 1.02, 1.12)) * vec3(1.06, 0.92, 0.82);
+        vec3 coolZenith = mix(vec3(0.46, 0.44, 0.54), vec3(0.24, 0.31, 0.46), smoothstep(0.16, 0.58, h));
+        vec3 warmHorizon = vec3(1.16, 0.74, 0.38);
+        vec3 dawnGrad = mix(warmHorizon, coolZenith, smoothstep(0.02, 0.48, h));
+        float dCloudBillow = smoothstep(0.34, 0.82, heroLuma);
+        float dCloudRim = smoothstep(0.52, 0.88, heroLuma) * (1.0 - smoothstep(0.18, 0.56, h));
+        vec3 dCloudDark = mix(vec3(0.30, 0.34, 0.48), vec3(0.54, 0.44, 0.50), smoothstep(0.05, 0.36, h));
+        vec3 dCloudLit = mix(vec3(0.98, 0.72, 0.46), vec3(1.24, 0.94, 0.58), dCloudRim);
+        vec3 dawnClouds = mix(dawnGrad, mix(dCloudDark, dCloudLit, dCloudBillow), forwardBlend * 0.78);
+        // Radiant sunrise starburst & wide radial crepuscular god-rays fanning directly from behind Tianzhu Golden Hall!
+        vec3 sunCoreDir = normalize(vec3(0.0, 0.13, -1.0));
+        float sunCos = max(dot(normalize(vDir), sunCoreDir), 0.0);
+        float sunBurst = pow(max(sunCos, 0.0001), 16.0) * 0.62 + pow(max(sunCos, 0.0001), 4.0) * 0.22;
+        float rayAng = atan(vDir.y - 0.12, vDir.x);
+        float fanRays = pow(max(0.5 + 0.5 * cos(rayAng * 9.0 + 0.4), 0.0001), 3.0) * 0.62
+                      + pow(max(0.5 + 0.5 * cos(rayAng * 15.0 - 0.8), 0.0001), 4.0) * 0.38;
+        float rayMask = smoothstep(0.52, 0.96, sunCos) * smoothstep(0.04, 0.42, h) * (1.0 - smoothstep(0.44, 0.72, h));
+        vec3 cDawnRich = mix(dawnBase, dawnClouds, 0.82)
+                       + vec3(1.18, 0.82, 0.42) * sunBurst
+                       + vec3(1.10, 0.78, 0.38) * fanRays * rayMask * 0.48;
+        vec3 col = mix(cMorn, cDawnRich, uDawnMix);
 
         // Luminous airy morning ivory-champagne horizon radiance
         float maoH = (h - 0.18) / 0.30;
