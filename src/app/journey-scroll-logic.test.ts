@@ -342,6 +342,34 @@ describe('src/app/journey-scroll-logic — summit & epilogue transitions', () =>
           deltaY: -(INSPECT_WHEEL_EXIT_MIN_DELTA + 1),
         }),
       ).toEqual({ kind: 'inspect-close' });
+
+      // Line-mode (Firefox, deltaY=3 lines = 78px) and page-mode (deltaY=1 page = 240px)
+      // wheels must clear the same pixel threshold as pixel-mode wheels (#63)
+      expect(
+        decideWheelScrollAction({
+          ...base,
+          nowMs: 200 + INSPECT_WHEEL_EXIT_COOLDOWN_MS + 1,
+          deltaY: 3,
+          deltaMode: 1,
+        }),
+      ).toEqual({ kind: 'inspect-close' });
+      expect(
+        decideWheelScrollAction({
+          ...base,
+          nowMs: 200 + INSPECT_WHEEL_EXIT_COOLDOWN_MS + 1,
+          deltaY: -1,
+          deltaMode: 2,
+        }),
+      ).toEqual({ kind: 'inspect-close' });
+      // A sub-threshold line-mode nudge (0.4 lines = 10.4px) still blocks
+      expect(
+        decideWheelScrollAction({
+          ...base,
+          nowMs: 200 + INSPECT_WHEEL_EXIT_COOLDOWN_MS + 1,
+          deltaY: 0.4,
+          deltaMode: 1,
+        }),
+      ).toEqual({ kind: 'inspect-block' });
     });
   });
 
