@@ -1,8 +1,10 @@
 /**
- * Shared WebGL2 Rift Film / Anime Cinema × Dual-Slot Live 3D Stage.
- * - `rift-film-3d`: 14.8s Rift cinema film (`THREE.VideoTexture`, portrait-safe framing) ->
- *   dawn-mist dissolve directly into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 landing onto Act 0 `p=0.00`).
- * - `anime-cinema-3d` (legacy): 2 layered anime key-art plates + 3 live 3D cuts.
+ * Shared WebGL2 Prologue Cinema × Dual-Slot Live 3D Stage.
+ * - `ginkgo-cinema-3d` (active default): real-time 3D Ginkgo-Taiji sequence (`createGinkgoPrologue3DRenderer`) ->
+ *   radial water-ripple portal dissolve directly into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 onto Act 0 `p=0.00`).
+ * - `rift-film-3d` (compatibility): 14.8s Rift cinema film (`THREE.VideoTexture`, portrait-safe framing) ->
+ *   dawn-mist dissolve directly into `live_xuanyue_3d`.
+ * - `anime-cinema-3d` (legacy compatibility): 2 layered anime key-art plates + 3 live 3D cuts.
  */
 
 import * as THREE from 'three';

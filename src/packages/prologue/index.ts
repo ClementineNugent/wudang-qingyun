@@ -1,9 +1,12 @@
 /**
  * @package @wudang/prologue
- * Public entry point for the 「国风破云 × 实时 3D 飞掠五境 → 落回玄岳门」 Anime Cinema × Live 3D Prologue.
- * Owns timeline decisions, 2-pass plate streaming, dual-slot WebGL2 compositor,
- * 3-cut live 3D fly-through (Zixiao, Xuanwu Summit, Xuanyue 1:1 landing), theater HUD,
- * and port-driven audio choreography.
+ * Public entry point for the 「听风入山 · 实时 3D 银杏太极 → 落回玄岳门」 Prologue Cinema.
+ * Active default mode (`ginkgo-cinema-3d`) renders a 4-chapter real-time WebGL2 3D
+ * Ginkgo-Taiji sequence (`createGinkgoPrologue3DRenderer` + `createGinkgoTaijiMasterRig`)
+ * dissolving via radial water-ripple portal into 1:1 live-3D Xuanyue landing (`LiveCutPort`),
+ * while retaining `rift-film-3d` and `anime-cinema-3d` compatibility pipelines.
+ * Owns timeline decisions, 2-pass plate streaming, single-pass WebGL2 compositor,
+ * live 3D cut rendering, theater HUD, and port-driven audio choreography.
  */
 
 export {

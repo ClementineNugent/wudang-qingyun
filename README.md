@@ -9,7 +9,7 @@
 
 ## 一、全站五幕与文化体验
 
-1. **序幕 · 听风入山（`src/packages/prologue`）**：实时 WebGL2 3D 银杏太极序幕（`ginkgo-cinema-3d`，四章：`听风 · 青铜太极铃 → 松间 · 孤崖云手接叶 → 画圆 · 以腰带臂朝阳太极 → 入山 · 一叶点水涟漪镜开玄岳`），共享主渲染上下文与 ACES/sRGB HDR 色调一致性，经径向水波门洞与单一 `AudioContext` 声景交叉淡化无缝落入 180M 玄岳门（同时保留 `rift-film-3d` 视频影院与 `anime-cinema-3d` 兼容管线）。
+1. **序幕 · 听风入山（`src/packages/prologue`）**：当前默认主模式为实时 WebGL2 3D 银杏太极序幕（`ginkgo-cinema-3d`，四章：`听风 · 青铜太极铃 → 松间 · 孤崖云手接叶 → 画圆 · 以腰带臂朝阳太极 → 入山 · 一叶点水涟漪镜开玄岳`），共享主渲染上下文与 ACES/sRGB HDR 色调一致性，经径向水波门洞与单一 `AudioContext` 声景交叉淡化 1:1 落入 180M 玄岳门；历史 `rift-film-3d` 视频影院与 `anime-cinema-3d` 五镜管线目前仍作为兼容模式保留，待后续统一决策是否退役（详见 [GLOSSARY.md](./GLOSSARY.md) 与 [ADR-0001](./docs/adr/0001-shared-webgl-context-and-aperture-crossing.md)）。
 2. **第一幕 · 玄岳镜池 & 太子坡九曲红墙（`src/packages/water`, `src/packages/sanctuary`）**：四阶地单活 `Reflector` 平面镜水（含软件 WebGL 青岚天光倒影回退 `uReflectorActive`）、第一镜池古画与武当实景光波水影（#33）、太子坡九曲黄河墙对开明窗、55m 弧形木檐弧长 UV 精修与可 3 层错落拆解的「一柱十二梁」（`/models/twelve_beams_baked.glb`）。
 3. **第二幕 · 紫霄皇家崇台（`src/packages/sanctuary`）**：十四级太极云阶、可交互「太极拨云」山门、紫霄宫重檐歇山 3D 殿宇与三处细察热区、云龙丹陛与明代铜香炉；并通过共享明代古建复用套件（`/models/ming_arch_kit.glb`，128 KB Meshopt）以 `InstancedMesh` 零额外 Draw Call 升级全站斗拱、鸱吻、莲花望柱、宫灯与浮石云阶，且提前预载并在殿门洞中透显第三幕南岩景深。
 4. **第三幕 · 南岩绝壁、红白鼯鼠与明代三天门（`src/packages/sanctuary`）**：
@@ -38,7 +38,7 @@
 │       ├── audio/                    # [Layer 1 声景] 单 AudioContext 空间混音、五声 Foley 与山林生态
 │       ├── shichen/                  # [Layer 1/2 时辰笺] 111°E 真太阳时百刻制、命定典藏、双面画布与 mesh3d.ts
 │       ├── water/                    # [Layer 2 镜水] 4 阶地单活 Reflector、FFT 涟漪、#33 实景水影与软渲染回退
-│       ├── prologue/                 # [Layer 2 序幕] 实时 3D 银杏太极序幕（ginkgo-prologue-3d / ginkgo-taiji-master）与 LiveCutPort
+│       ├── prologue/                 # [Layer 2 序幕] 实时 3D 银杏太极序幕（ginkgo-cinema-3d 主模式 + rift-film-3d / anime-cinema-3d 兼容）与 LiveCutPort
 │       ├── sanctuary/                # [Layer 2 五幕圣境] 预烘 PBR、ming-arch-kit、混态合批、红墙十二梁、紫霄、南岩、差异化三天门、金顶、recall.ts、postfx.ts
 │       └── epilogue/                 # [Layer 3 懒加载] 蓄气落印、34 景透视画廊、5 卷手札、5 件 3D 文创展馆
 ├── public/

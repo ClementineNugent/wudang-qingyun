@@ -1,8 +1,9 @@
 /**
- * Wudang Prologue Director — 「破卷入山 × 实时 3D 玄岳门落地」 Orchestrator.
- * Coordinates the 14.8s Rift cinema film (`VideoFilmController`), fallback plates,
+ * Wudang Prologue Director — 「听风入山 × 实时 3D 玄岳门落地」 Orchestrator.
+ * Coordinates the active `ginkgo-cinema-3d` real-time 3D Ginkgo-Taiji stage
+ * (plus compatibility `rift-film-3d` `VideoFilmController` and `anime-cinema-3d` fallback plates),
  * single-pass WebGL2 compositor stage, live 3D Xuanyue 1:1 landing (`Cinema3DCutRenderer`),
- * theater HUD, and synchronized dawn-mist audio crossfade into Terrace 1.
+ * theater HUD, and synchronized audio crossfade into Terrace 1.
  */
 
 import type * as THREE from 'three';

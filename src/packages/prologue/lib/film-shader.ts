@@ -1,9 +1,12 @@
 /**
- * Rift Film / Anime Cinema × Live 3D Single-Pass WebGL2 Compositor Shader.
- * - `rift-film-3d`: 14.8s 2.35:1 ink-Taiji / folding-fan / paper-rift film (`THREE.VideoTexture`)
- *   with responsive portrait ambient ink-mist framing, dissolving via luminous Act-1 dawn mist (`#ccdae4`)
+ * Prologue Cinema × Live 3D Single-Pass WebGL2 Compositor Shader.
+ * - `ginkgo-cinema-3d` (active default): composites linear HDR `live_ginkgo_3d` with ACESFilmic/sRGB
+ *   parity and dissolves through a screen-space radial ripple-refraction portal (`uRippleCenter`)
  *   straight into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 landing onto Act 0 `p=0.00`).
- * - `anime-cinema-3d` (legacy): 2 layered anime key-art plates + 3 live 3D cuts (Zixiao / Summit / Xuanyue).
+ * - `rift-film-3d` (compatibility): 14.8s 2.35:1 ink-Taiji / folding-fan / paper-rift film (`THREE.VideoTexture`)
+ *   with responsive portrait ambient ink-mist framing, dissolving via luminous Act-1 dawn mist (`#ccdae4`)
+ *   into `live_xuanyue_3d`.
+ * - `anime-cinema-3d` (legacy compatibility): 2 layered anime key-art plates + 3 live 3D cuts (Zixiao / Summit / Xuanyue).
  */
 
 export const vertexShader = /* glsl */ `
