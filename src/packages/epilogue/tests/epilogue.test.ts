@@ -1524,4 +1524,52 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('notifies onModalClosed with fromSealBloom flag and suppresses it during scrollToEpilogue', () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const audio = createStubAudio();
+    const onModalClosed = vi.fn();
+
+    try {
+      vi.useFakeTimers();
+      const atelier = mountEpilogueAtelier({
+        audio,
+        fetchFn,
+        onModalClosed,
+      });
+
+      // 1. Opened from summit quick button (fromSealBloom: true) -> closing notifies fromSealBloom: true
+      atelier.setSummitTriggerVisible(true);
+      document.getElementById('shichenQuickBtn')!.click();
+      vi.advanceTimersByTime(220);
+      expect(atelier.getState().modalOpen).toBe(true);
+      document.getElementById('shichenCloseBtn')!.click();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(onModalClosed).toHaveBeenCalledTimes(1);
+      expect(onModalClosed).toHaveBeenLastCalledWith({ fromSealBloom: true });
+
+      // 2. Opened from inside Epilogue (#epiOpenShichenBtn) -> closing notifies fromSealBloom: false
+      document.getElementById('epiOpenShichenBtn')!.click();
+      expect(atelier.getState().modalOpen).toBe(true);
+      document.getElementById('shichenBackdrop')!.click();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(onModalClosed).toHaveBeenCalledTimes(2);
+      expect(onModalClosed).toHaveBeenLastCalledWith({ fromSealBloom: false });
+
+      // 3. Explicit scrollToEpilogue() closing an open modal suppresses host onModalClosed
+      atelier.openShichenModal({ fromSealBloom: true });
+      expect(atelier.getState().modalOpen).toBe(true);
+      atelier.scrollToEpilogue();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(onModalClosed).toHaveBeenCalledTimes(2);
+
+      atelier.dispose();
+    } finally {
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
 });

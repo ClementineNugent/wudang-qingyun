@@ -72,6 +72,10 @@ body.locked {
   height: 100vh;
   height: 100dvh;
 }
+html:has(body.locked),
+html:has(body.interlude-active) {
+  overflow: hidden;
+}
 body.locked #audioBtn {
   display: none;
 }

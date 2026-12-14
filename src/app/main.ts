@@ -845,6 +845,17 @@ function createCinemaLiveCutPort({
 }
 
 function bootWudangApp(): void {
+  if (typeof history !== 'undefined' && 'scrollRestoration' in history) {
+    try {
+      history.scrollRestoration = 'manual';
+    } catch {
+      // Ignore restricted history API environments.
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
+  }
+
   const unbindFullscreen = bindFullscreen();
 
   const isMobile =
@@ -2442,6 +2453,9 @@ function bootWudangApp(): void {
 
   if (typeof window !== 'undefined') {
     window.addEventListener('pageshow', (e) => {
+      if (!store.state.runtime.entered && !store.state.runtime.inEpilogue) {
+        window.scrollTo(0, 0);
+      }
       if (e.persisted && !store.state.runtime.pageDisposed) {
         if (!store.state.runtime.interludeActive) store.state.runtime.glPaused = false;
         if (store.state.runtime.audioOn) void wudangAudio.setSoundEnabled(true, 0.25);

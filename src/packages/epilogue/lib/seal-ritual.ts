@@ -37,6 +37,7 @@ import type {
   OpenShichenModalOptions,
   RitualAndModalState,
   SealChargePhase,
+  ShichenModalCloseInfo,
 } from './types';
 
 const HOLD_DURATION_MS = 1200;
@@ -55,7 +56,7 @@ export interface SealAndModalOptions {
   readonly ensureArtworksPreloaded?: () => void;
   readonly isLightboxOpen?: () => boolean;
   readonly onModalOpened?: (() => void) | null;
-  readonly onModalClosed?: () => void;
+  readonly onModalClosed?: (info: ShichenModalCloseInfo) => void;
   readonly getFullState?: () => EpilogueState;
 }
 
@@ -64,7 +65,7 @@ export interface SealAndModalController {
   readonly openShichenModal: (
     opts?: OpenShichenModalOptions,
   ) => EpilogueState | RitualAndModalState;
-  readonly closeShichenModal: () => void;
+  readonly closeShichenModal: (opts?: { readonly suppressCallback?: boolean }) => void;
   readonly exportShichen: (format?: ShichenExportFormat) => ShichenExportMeta | null;
   readonly flipCardByStep: (dir?: number, withSound?: boolean) => void;
   readonly closeSavePreview: () => void;
@@ -137,6 +138,7 @@ export function createSealAndModalController({
 
   let triggerVisible = false;
   let modalOpen = false;
+  let modalOpenedFromSealBloom = false;
   let disposed = false;
   let activeConfig: ShichenConfig | null = null;
   let lastRenderMeta: ShichenRenderMeta | null = null;
@@ -828,6 +830,7 @@ export function createSealAndModalController({
     const wasModalOpen = modalOpen;
     activeConfig = buildResolvedShichenConfig(opts, getBehaviorStats);
     modalOpen = true;
+    modalOpenedFromSealBloom = Boolean(opts.fromSealBloom);
     try {
       onModalOpened?.();
     } catch {
@@ -1021,10 +1024,14 @@ export function createSealAndModalController({
     if (scBtn) requestAnimationFrame(() => scBtn.focus({ preventScroll: true }));
   }
 
-  function closeShichenModal(): void {
+  function closeShichenModal({
+    suppressCallback = false,
+  }: { readonly suppressCallback?: boolean } = {}): void {
     cancelPendingExport({ clearSnapshot: true });
     resetStampingState();
     if (!modalOpen) return;
+    const fromSealBloom = modalOpenedFromSealBloom;
+    modalOpenedFromSealBloom = false;
     closeSavePreview();
     modalOpen = false;
     stopCard3DLoop();
@@ -1064,7 +1071,9 @@ export function createSealAndModalController({
       }
     }
     modalReturnFocusEl = null;
-    onModalClosed();
+    if (!suppressCallback) {
+      onModalClosed({ fromSealBloom });
+    }
   }
 
   const exportShichen = (format: ShichenExportFormat = 'postcard'): ShichenExportMeta | null =>
@@ -1246,8 +1255,8 @@ export function createSealAndModalController({
 
   listen(flipBtn, 'click', () => flipCardByStep(1, true));
   listen(sealCycleBtn, 'click', () => triggerSealCycle());
-  listen(closeBtn, 'click', closeShichenModal);
-  listen(modalBackdrop, 'click', closeShichenModal);
+  listen(closeBtn, 'click', () => closeShichenModal());
+  listen(modalBackdrop, 'click', () => closeShichenModal());
   listen(exportWallBtn, 'click', () => exportShichen('wallpaper'));
   listen(exportCardBtn, 'click', () => exportShichen('postcard'));
 

@@ -18,6 +18,8 @@ body.interlude-active { overflow: hidden; }
 body.locked .brand-mark, body:not(.locked) .hero-identity,
 body.locked #routeBtn svg, body:not(.locked) #routeBtn svg,
 body:not(.locked):not(:fullscreen) #entryScreen,
+body.locked #openingTrack, body.locked #epilogueSection,
+body.interlude-active #epilogueSection,
 #entryScreen[hidden], .gate-layer[hidden], .wdi-root[hidden] { display: none; }
 body.locked .top-bar {
   background: none;
@@ -115,7 +117,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   -webkit-tap-highlight-color: transparent;
   color: var(--pr-ivory);
 }
-.gate-layer { z-index: 14; pointer-events: none; isolation: isolate; }
+.gate-layer { z-index: 28; pointer-events: none; isolation: isolate; }
 .gate-peaks, .gate-print, .gate-print img, .gate-hero-video, .gate-still, .gate-video, .gate-arch-wrap {
   position: absolute;
   inset: 0;

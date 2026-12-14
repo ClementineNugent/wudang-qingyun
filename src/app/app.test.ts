@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdaptiveQualityController } from './adaptive-quality';
@@ -1148,5 +1151,173 @@ describe('src/app/journey-controller & opening-adapter — Epilogue regressions'
 
     handle.dispose();
     expect(fakeDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('transitions to the split Golden-Hall + Epilogue seam without pausing WebGL in scrollToEpilogueSeam()', async () => {
+    const originalMatchMedia = window.matchMedia;
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((query: string) => ({
+          matches: false,
+          media: query,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      });
+    }
+    const origInnerH = window.innerHeight;
+    let fakeScrollY = 0;
+    const origScrollYDesc = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    const origPageYDesc = Object.getOwnPropertyDescriptor(window, 'pageYOffset');
+
+    try {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 720 });
+      Object.defineProperty(window, 'scrollY', {
+        configurable: true,
+        get: () => fakeScrollY,
+      });
+      Object.defineProperty(window, 'pageYOffset', {
+        configurable: true,
+        get: () => fakeScrollY,
+      });
+
+      const { createJourneyController } = await import('./journey-controller');
+      document.body.innerHTML = `
+        <div id="openingTrack"></div>
+        <section id="epilogueSection" inert></section>
+        <section id="heroVeil" class="entered"></section>
+        <div id="entryMistVeil" class="cleared"></div>
+        <div id="portalFlashVeil"></div>
+        <div id="gateLayer" hidden></div>
+        <div id="gatePeaks"></div>
+        <nav id="altRuler"></nav>
+        <div id="stageCaption"></div>
+        <div id="scrollCue"></div>
+        <div id="floatLabels"></div>
+        <div id="gl-stage"></div>
+      `;
+      const trackEl = document.getElementById('openingTrack')!;
+      const epilogueEl = document.getElementById('epilogueSection')!;
+      const stageEl = document.getElementById('gl-stage')!;
+      Object.defineProperty(trackEl, 'offsetHeight', { configurable: true, value: 18_720 });
+      Object.defineProperty(epilogueEl, 'offsetTop', { configurable: true, value: 18_720 });
+
+      const store = createAppStore();
+      store.state.runtime.entered = true;
+      store.state.runtime.heroReady = true;
+      store.state.route.currentP = 0.972;
+      store.state.route.targetP = 0.972;
+
+      const eventBus = createAppEventBus();
+      const enteredSpy = vi.fn();
+      eventBus.on('journey:epilogue-entered', enteredSpy);
+
+      const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((_x, y) => {
+        fakeScrollY = typeof y === 'number' ? y : 0;
+      });
+
+      const journey = createJourneyController({
+        store,
+        eventBus,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: {} as THREE.WebGLRenderer,
+        stageEl,
+        prefersReduced: true,
+        hud: {
+          gateLayer: document.getElementById('gateLayer'),
+          gatePeaks: document.getElementById('gatePeaks'),
+          altRulerEl: document.getElementById('altRuler'),
+          stageCaption: document.getElementById('stageCaption'),
+          scrollCue: document.getElementById('scrollCue'),
+          floatLabelsEl: document.getElementById('floatLabels'),
+          wakeAltRuler: vi.fn(),
+          closeDrawer: vi.fn(),
+          clear3DHoverChrome: vi.fn(),
+          updateStageUI: vi.fn(),
+        },
+        mirrorWater: {
+          mirrorTerrace1: null,
+          getActiveTerraceIdx: () => 4,
+          setActiveTerrace: vi.fn(),
+          triggerRipple: vi.fn(),
+          ancientMirror: { cancelDemo: vi.fn() },
+        } as unknown as MirrorWaterSystem,
+        wudangAudio: {
+          unlockFromGesture: vi.fn(),
+          isSoundOn: vi.fn(() => false),
+          setSoundEnabled: vi.fn(),
+          cancelPendingCues: vi.fn(),
+        } as unknown as SpatialAudioEngine,
+        audioAdapter: {
+          initAudio: vi.fn(async () => {}),
+          toggleAudio: vi.fn(),
+          syncAudioUI: vi.fn(),
+          syncAudioStemsForProgress: vi.fn(),
+          updateEpilogueAudio: vi.fn(),
+          playWaterDropChime: vi.fn(),
+          dispose: vi.fn(),
+        },
+        cinema3D: null,
+        renderOne3DFrame: vi.fn(),
+        completeHeroPreloader: vi.fn(),
+      });
+
+      journey.scrollToEpilogueSeam(true);
+
+      expect(scrollToSpy).toHaveBeenCalled();
+      expect(fakeScrollY).toBeGreaterThan(18_000);
+      expect(fakeScrollY).toBeLessThan(18_720);
+      expect(store.state.runtime.inEpilogue).toBe(true);
+      expect(store.state.runtime.epiloguePaused).toBe(false);
+      expect(store.state.route.currentP).toBeCloseTo(0.99, 4);
+      expect(document.body.classList.contains('in-epilogue')).toBe(true);
+      expect(epilogueEl.inert).toBe(false);
+      const stageOpacity = Number.parseFloat(stageEl.style.opacity);
+      expect(stageOpacity).toBeGreaterThan(0.5);
+      expect(stageOpacity).toBeLessThan(0.75);
+      expect(enteredSpy).toHaveBeenCalledTimes(1);
+
+      journey.dispose();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origInnerH });
+      if (origScrollYDesc) Object.defineProperty(window, 'scrollY', origScrollYDesc);
+      if (origPageYDesc) Object.defineProperty(window, 'pageYOffset', origPageYDesc);
+    }
+  });
+
+  it('prevents Hero gate from ever overlapping Epilogue after scroll-restored reloads', () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const repoRoot = path.resolve(here, '../..');
+    const prologueCss = fs.readFileSync(path.join(repoRoot, 'src/styles/prologue.css'), 'utf8');
+    const epilogueCss = fs.readFileSync(
+      path.join(repoRoot, 'src/styles/epilogue-shichen.css'),
+      'utf8',
+    );
+    const baseHudCss = fs.readFileSync(path.join(repoRoot, 'src/styles/base-hud.css'), 'utf8');
+    const mainTs = fs.readFileSync(path.join(repoRoot, 'src/app/main.ts'), 'utf8');
+
+    const gateZ = Number(prologueCss.match(/\.gate-layer\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    const epilogueZ = Number(
+      epilogueCss.match(/\.epilogue-section\s*\{[^}]*z-index:\s*(\d+)/)?.[1],
+    );
+    const heroZ = Number(prologueCss.match(/\.hero-veil\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+
+    expect(gateZ).toBeGreaterThan(epilogueZ);
+    expect(gateZ).toBeLessThan(heroZ);
+    expect(prologueCss).toContain('body.locked #openingTrack');
+    expect(prologueCss).toContain('body.locked #epilogueSection');
+    expect(prologueCss).toContain('body.interlude-active #epilogueSection');
+    expect(baseHudCss).toContain('html:has(body.locked)');
+    expect(mainTs).toContain("history.scrollRestoration = 'manual'");
   });
 });

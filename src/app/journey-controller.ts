@@ -34,18 +34,23 @@ import type { MirrorWaterSystem } from '../packages/water';
 import type { AppEventBus } from './event-bus';
 import {
   EPILOGUE_LOAD_RETRY_COOLDOWN_MS,
+  computePostcardEpilogueSeamY,
   computeSummitTriggerPolicy,
   decideScrollTriggerUpdate,
   decideTouchMoveAction,
   decideWheelScrollAction,
   evaluateEpilogueScrollPhase,
   selectTopArtworkFromDwell,
+  shouldAdvanceToEpilogueSeamAfterPostcard,
   shouldCaptureSummitTouch,
   shouldStartEpilogueLoad,
 } from './journey-scroll-logic';
 import type { AppStore } from './store';
 
 gsap.registerPlugin(ScrollTrigger);
+if (typeof window !== 'undefined' && typeof ScrollTrigger.clearScrollMemory === 'function') {
+  ScrollTrigger.clearScrollMemory('manual');
+}
 // Navigation/curtain transitions must track wall-clock time even when slow GPUs or
 // software WebGL frames exceed GSAP's default 500ms lagSmoothing threshold.
 gsap.ticker.lagSmoothing(0);
@@ -127,6 +132,7 @@ export interface JourneyController {
   syncEpilogueScrollState(force?: boolean): void;
   scrollToProgress(p: number, dur?: number): void;
   scrollToEpilogue(instant?: boolean): void;
+  scrollToEpilogueSeam(instant?: boolean): void;
   restore3DFromEpilogue(p?: number): void;
   reveal3DTerrace1(opts?: {
     readonly glide?: boolean;
@@ -271,6 +277,7 @@ export function createJourneyController({
   }
 
   const EPILOGUE_TRANSITION_ENTER_SEC = 1.15;
+  const POSTCARD_EPILOGUE_SEAM_SEC = 0.85;
 
   let isVirtualScrollSync = false;
   let virtualSyncUntil = 0;
@@ -412,6 +419,20 @@ export function createJourneyController({
             eventBus.emit('seal:charge-updated', { charge: u });
           },
           onModalOpened: () => closeDrawer(),
+          onModalClosed: ({ fromSealBloom }) => {
+            if (
+              shouldAdvanceToEpilogueSeamAfterPostcard({
+                disposed,
+                entered: state.runtime.entered,
+                interludeActive: state.runtime.interludeActive,
+                inEpilogue: state.runtime.inEpilogue,
+                fromSealBloom,
+                currentP: state.route.currentP,
+              })
+            ) {
+              scrollToEpilogueSeam(false);
+            }
+          },
           getBehaviorStats,
           audio: wudangAudio,
         });
@@ -1106,6 +1127,104 @@ export function createJourneyController({
     if (!wasInEpilogue) eventBus.emit('journey:epilogue-entered');
   }
 
+  function scrollToEpilogueSeam(instant = false): void {
+    cancelEpilogueTransition();
+    stopSummit();
+    if (state.route.portalZooming || state.runtime.interludeActive) {
+      skipInterludeImmediate();
+    }
+    if (!state.runtime.entered) enterExperience(false, { silent: true });
+    cancelEntryGlide();
+    cancelScrollTween();
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
+    closeDrawer();
+    clear3DHoverChrome();
+    if (gateLayer) {
+      gateLayer.hidden = true;
+      gateLayer.style.opacity = '';
+    }
+    wudangAudio.cancelPendingCues({ stopActiveVoices: true });
+    const wasInEpilogue = state.runtime.inEpilogue;
+    state.interaction.bgVisible = false;
+    state.runtime.inEpilogue = true;
+    state.runtime.epiloguePaused = false;
+    if (typeof document !== 'undefined') document.body.classList.add('in-epilogue');
+    syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });
+    ensureEpilogueLoaded({ force: true });
+    setSummitTriggerVisible(false);
+
+    const summitP = Math.max(state.route.currentP, SEAL);
+    const movedToSummit = summitP > state.route.currentP + 1e-4;
+    state.route.targetP = summitP;
+    state.route.currentP = summitP;
+    state.route.prevP = summitP;
+    state.route.atmoP = Math.max(state.route.atmoP, summitP);
+    state.route.jumpTargetP = null;
+    if (movedToSummit) {
+      const s = sampleRoute(summitP);
+      state.camera.curPos.set(s.pos[0], s.pos[1], s.pos[2]);
+      state.camera.curLook.set(s.look[0], s.look[1], s.look[2]);
+      camera.position.copy(state.camera.curPos);
+      camera.lookAt(state.camera.curLook);
+      setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
+      updateStageUI(summitP, s.alt);
+    }
+
+    ScrollTrigger.refresh();
+    invalidateTrackMaxScroll();
+    const maxS = getTrackMaxScroll();
+    const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (epilogueSectionEl) {
+      const seamY = computePostcardEpilogueSeamY({
+        maxScroll: maxS,
+        viewportHeight: winH,
+        epilogueOffsetTop: epilogueSectionEl.offsetTop,
+      });
+      if (realEpilogue) {
+        realEpilogue.ensureEpiloguePreloaded();
+      } else {
+        pendScroll = true;
+      }
+      if (instant || prefersReduced || typeof window === 'undefined') {
+        syncWindowScroll(seamY, 320);
+        syncEpilogueScrollState(true);
+      } else {
+        const startY = Math.min(seamY, Math.max(window.scrollY || 0, maxS));
+        epilogueHandoffUntil = now + POSTCARD_EPILOGUE_SEAM_SEC * 1000 + 180;
+        virtualSyncUntil = Math.max(virtualSyncUntil, epilogueHandoffUntil);
+        if ((window.scrollY || 0) < startY) {
+          syncWindowScroll(startY, 180);
+        }
+        const obj = { y: startY };
+        epilogueTransitionTween = gsap.to(obj, {
+          y: seamY,
+          duration: POSTCARD_EPILOGUE_SEAM_SEC,
+          ease: 'power3.out',
+          onUpdate: () => {
+            syncWindowScroll(obj.y, 180);
+            syncEpilogueScrollState(true);
+          },
+          onComplete: () => {
+            epilogueTransitionTween = null;
+            state.route.targetP = summitP;
+            state.route.currentP = summitP;
+            state.route.prevP = summitP;
+            state.route.atmoP = Math.max(state.route.atmoP, summitP);
+            syncWindowScroll(seamY, 320);
+            syncEpilogueScrollState(true);
+          },
+        });
+        syncEpilogueScrollState(true);
+      }
+    } else if (realEpilogue) {
+      realEpilogue.scrollToEpilogue();
+    } else {
+      pendScroll = true;
+    }
+    if (!wasInEpilogue) eventBus.emit('journey:epilogue-entered');
+  }
+
   function startPortalToInterlude({
     withSound = true,
   }: { readonly withSound?: boolean } = {}): void {
@@ -1215,6 +1334,7 @@ export function createJourneyController({
     if (!silent && state.runtime.preferredSound) void audioAdapter.initAudio();
     syncWindowScroll(0, 260);
     ScrollTrigger.refresh();
+    invalidateTrackMaxScroll();
     if (autoGlide) {
       scrollToProgress(0.0, 0.8);
     }
@@ -1565,6 +1685,7 @@ export function createJourneyController({
     syncEpilogueScrollState,
     scrollToProgress,
     scrollToEpilogue,
+    scrollToEpilogueSeam,
     restore3DFromEpilogue,
     reveal3DTerrace1,
     startPortalToInterlude,
