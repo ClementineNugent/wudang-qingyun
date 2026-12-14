@@ -23,11 +23,11 @@ _Avoid_: `waterPortal`, `mirrorMode`
 ## Prologue & Narrative Staging
 
 **Prologue Cinema**:
-The active real-time WebGL2 3D Ginkgo-Taiji prologue (`ginkgo-cinema-3d`, four chapters: `听风 · 青铜太极铃 → 松间 · 孤崖云手接叶 → 画圆 · 以腰带臂朝阳太极 → 入山 · 一叶点水涟漪镜开玄岳`) rendered via `createGinkgoPrologue3DRenderer` into a shared linear HDR Half-Float render target before handing off 1:1 into `live_xuanyue_3d` at Terrace 1, sharing the main WebGL2 renderer and single **Spatial Audio** `AudioContext`. Legacy `rift-film-3d` (14.8s local video) and `anime-cinema-3d` (five-cut anime/live-3D fly-through) pipelines remain supported in `src/packages/prologue` as compatibility modes pending retirement.
+The active 24.0s 2.35:1 cinema video prologue (`rift-film-3d`, `prologue-poxiao.mp4/.webm`, four chapters: `听风 · 月夜青铜太极铃 → 松间 · 孤崖云手接叶 → 回风 · 借月画圆破夜见晓 → 入山 · 一叶点水涟漪镜开玄岳`) composited via `THREE.VideoTexture` in the shared WebGL2 renderer and dissolved through a screen-space radial water-ripple refraction portal anchored at the ginkgo leaf touchdown UV into `live_xuanyue_3d` at Terrace 1, with calibrated loudness parity into the single **Spatial Audio** `AudioContext`. Legacy `ginkgo-cinema-3d` (real-time 3D) and `anime-cinema-3d` (five-cut anime/live-3D fly-through) pipelines remain supported in `src/packages/prologue` as compatibility modes.
 _Avoid_: intro slideshow, video player, splash screen
 
 **Aperture Crossing**:
-The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that carries the radial water-ripple portal transition from `live_ginkgo_3d` (or the dawn-mist dissolve in legacy compatibility modes) into the live 3D Xuanyue camera landing 1:1 onto Act 0 (`p = 0.00`) while retracting the cinema letterbox bars and dissolving the film grade into the interactive viewport.
+The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that carries the radial water-ripple refraction portal transition from `film_rift` / `live_ginkgo_3d` into the live 3D Xuanyue camera landing 1:1 onto Act 0 (`p = 0.00`) while retracting the cinema letterbox bars, dissolving prologue HUD chrome early during the ripple overlap, and matching the interactive viewport pixel-for-pixel.
 _Avoid_: `portalZoom`, `fadeOut`
 
 **Bifold Palace Portal**:
