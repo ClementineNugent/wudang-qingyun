@@ -142,7 +142,6 @@ export function buildAct4Jinding({
     ensureKarstTexturesLoaded,
     addSculptedKarstCrag,
     addBox,
-    buildMinimalLantern,
     makePanoramicPhotoMat,
   } = shared;
 
@@ -309,18 +308,36 @@ export function buildAct4Jinding({
     instRimFinial.instanceMatrix.needsUpdate = true;
   });
 
-  // Compact weathered stone pedestal plinth strictly BELOW the Sky-Mirror water plane so ZERO slab z-fights or breaks the 360° mirror!
+  // Tucked dark wet-bluestone foundation skirt strictly underneath the scaled 0.8x Golden Hall pedestal & stairs (flush with circular rim at z=-228.2, ZERO rectangular slab jutting into the Sky-Mirror!)
+  const wetPedestalSkirtMat = new THREE.MeshStandardMaterial({
+    color: 0x34383e,
+    roughness: 0.78,
+    metalness: 0.04,
+    envMapIntensity: 0.2,
+    fog: false,
+  });
   const northApron = addBox(
     summitRimGroup,
-    12.4,
-    0.26,
+    11.1,
+    0.42,
     7.2,
-    marbleDeckMat,
+    wetPedestalSkirtMat,
     0.0,
-    TERRACE4_Y - 0.22,
-    -231.0,
+    TERRACE4_Y - 0.2,
+    -232.8,
   );
   northApron.receiveShadow = true;
+  const stairWaterSkirt = addBox(
+    summitRimGroup,
+    3.36,
+    0.42,
+    1.22,
+    wetPedestalSkirtMat,
+    0.0,
+    TERRACE4_Y - 0.2,
+    -228.72,
+  );
+  stairWaterSkirt.receiveShadow = true;
 
   // Crisp dark damp bluestone inner waterline coping ring framing the unbroken 360° Sky-Mirror edge cleanly beneath the white marble balustrade
   const instRimWaterEdge = new THREE.InstancedMesh(
@@ -464,7 +481,26 @@ export function buildAct4Jinding({
     });
   }
 
-  // Warm glowing bronze-and-amber summit palace lanterns symmetrically framing Shot A & Shot B balustrades
+  // Monumental sculpted dark-bronze Ming pagoda palace lanterns with tight warm amber window halation (ZERO skinny sticks or giant fuzzy peach blobs!)
+  const lanternBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x27231e,
+    roughness: 0.56,
+    metalness: 0.72,
+    envMapIntensity: 0.52,
+  });
+  const lanternStonePlinthMat = new THREE.MeshStandardMaterial({
+    color: 0x525558,
+    roughness: 0.84,
+    metalness: 0.04,
+    envMapIntensity: 0.26,
+  });
+  const lanternWindowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd584,
+    emissive: 0xff9b28,
+    emissiveIntensity: 1.85,
+    roughness: 0.42,
+    metalness: 0.0,
+  });
   const lanternGlowHaloMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -479,25 +515,67 @@ export function buildAct4Jinding({
         vec2 c = (vUv - 0.5) * 2.0;
         float r2 = dot(c, c);
         if (r2 > 1.0) discard;
-        float flick = 0.92 + 0.08 * sin(uTime * 2.6);
-        float a = (exp(-r2 * 4.6) * 0.68 + exp(-r2 * 1.55) * 0.32) * (1.0 - smoothstep(0.48, 1.0, r2)) * flick;
+        float flick = 0.94 + 0.06 * sin(uTime * 2.6);
+        // Tight realistic amber window halation (NO giant foggy peach orb!)
+        float a = (exp(-r2 * 11.5) * 0.42 + exp(-r2 * 3.8) * 0.14) * (1.0 - smoothstep(0.38, 1.0, r2)) * flick;
         if (a < 0.004) discard;
-        vec3 col = mix(vec3(1.04, 0.52, 0.12), vec3(1.24, 0.90, 0.44), exp(-r2 * 5.2));
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.74));
+        vec3 col = mix(vec3(0.96, 0.46, 0.10), vec3(1.14, 0.78, 0.32), exp(-r2 * 8.0));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.34));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
+
+  const addSummitPagodaLantern = (lx: number, baseY: number, lz: number): void => {
+    const lg = new THREE.Group();
+    lg.position.set(lx, baseY, lz);
+    const addCyl = (
+      rTop: number,
+      rBot: number,
+      h: number,
+      segs: number,
+      yMid: number,
+      mat: THREE.Material,
+    ): void => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, segs), mat);
+      m.position.y = yMid;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      lg.add(m);
+    };
+    // Carved stepped octagonal weathered stone plinth grounding the lantern solidly
+    addCyl(0.32, 0.36, 0.14, 8, 0.07, lanternStonePlinthMat);
+    addCyl(0.24, 0.29, 0.12, 8, 0.2, lanternStonePlinthMat);
+    // Sturdy fluted dark-bronze Ming pedestal & lotus collar (NOT a skinny stick!)
+    addCyl(0.14, 0.21, 0.16, 8, 0.34, lanternBronzeMat);
+    addCyl(0.088, 0.11, 0.62, 8, 0.72, lanternBronzeMat);
+    addCyl(0.24, 0.12, 0.12, 6, 1.08, lanternBronzeMat); // carved hexagonal lotus lantern tray
+    // Warm amber frosted lantern window chamber + 6 dark-bronze corner mullions & horizontal lattice
+    addCyl(0.19, 0.19, 0.42, 6, 1.35, lanternWindowMat);
+    for (let si = 0; si < 6; si++) {
+      const ang = (si / 6) * Math.PI * 2;
+      const stile = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.44, 0.036), lanternBronzeMat);
+      stile.position.set(Math.sin(ang) * 0.205, 1.35, Math.cos(ang) * 0.205);
+      stile.rotation.y = ang;
+      lg.add(stile);
+    }
+    addCyl(0.225, 0.225, 0.035, 6, 1.35, lanternBronzeMat); // mid lattice band
+    addCyl(0.235, 0.235, 0.05, 6, 1.57, lanternBronzeMat); // upper frieze cornice
+    // Sweeping 2-tier upturned hexagonal dark-bronze Ming pagoda roof (攒尖亭顶) + bronze lotus spire finial!
+    addCyl(0.21, 0.44, 0.18, 6, 1.68, lanternBronzeMat);
+    addCyl(0.06, 0.23, 0.16, 6, 1.84, lanternBronzeMat);
+    addCyl(0.014, 0.055, 0.18, 8, 1.99, lanternBronzeMat);
+    summitRimGroup.add(lg);
+  };
+
   for (const deg of [45, 151, 209, 315] as const) {
     const rad = (deg * Math.PI) / 180;
-    const lx = Math.sin(rad) * (RIM_RADIUS - 0.58);
-    const lz = SUMMIT_CENTER_Z + Math.cos(rad) * (RIM_RADIUS - 0.58);
-    // Low carved marble pedestal grounding each dark-bronze standing summit palace lantern cleanly beside the balustrade
-    addBox(summitRimGroup, 0.32, 0.24, 0.32, marbleStoneMat, lx, TERRACE4_Y + 0.12, lz);
-    buildMinimalLantern(lx, TERRACE4_Y + 0.22, lz, 1.02, true, 0, summitRimGroup);
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.65), lanternGlowHaloMat);
-    halo.position.set(lx, TERRACE4_Y + 1.44, lz);
+    const lx = Math.sin(rad) * (RIM_RADIUS - 0.62);
+    const lz = SUMMIT_CENTER_Z + Math.cos(rad) * (RIM_RADIUS - 0.62);
+    addSummitPagodaLantern(lx, TERRACE4_Y, lz);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), lanternGlowHaloMat);
+    halo.position.set(lx, TERRACE4_Y + 1.35, lz);
     halo.lookAt(0, TERRACE4_Y + 1.85, SUMMIT_CENTER_Z + 8.0);
     halo.renderOrder = 4;
     summitRimGroup.add(halo);
@@ -779,53 +857,62 @@ export function buildAct4Jinding({
         float az = atan(vDir.x, -vDir.z); // 0 = north directly behind Golden Hall & Xuanwu
         float forwardMask = smoothstep(-0.30, 0.35, -vDir.z);
 
-        // TRUE LINEAR-SPACE DUAL-PHASE SKY:
-        // uWarmMix = 0 (Shot A, p=0.855): hushed deep cool twilight sapphire-indigo (清冷星渊)!
-        // uWarmMix = 1 (Shot B, p~0.94): serene cerulean zenith vs blazing golden-apricot sunrise cumulus clouds!
-        vec3 zenithCol  = mix(vec3(0.038, 0.085, 0.21), vec3(0.09, 0.21, 0.42), uWarmMix);
-        vec3 upperBlue  = mix(vec3(0.095, 0.165, 0.31), vec3(0.22, 0.26, 0.40), uWarmMix);
-        vec3 peachBand  = mix(vec3(0.195, 0.275, 0.41), vec3(0.84, 0.44, 0.20), uWarmMix);
-        vec3 sunHorCol  = mix(vec3(0.32, 0.39, 0.50), vec3(1.26, 0.68, 0.24), uWarmMix);
+        // TRUE LINEAR-SPACE DUAL-PHASE SKY calibrated to actual visible camera elevation h in [0.00..0.38]:
+        // uWarmMix = 0 (Shot A, p=0.855): crisp deep cool slate-indigo twilight (#2a3b5c -> #526686) + pinpoint twilight stars!
+        // uWarmMix = 1 (Shot B, p~0.94): rich serene slate-blue twilight upper sky + high-contrast violet-shadowed & fiery-gold cumulus!
+        vec3 zenithCol  = mix(vec3(0.020, 0.044, 0.122), vec3(0.045, 0.095, 0.215), uWarmMix);
+        vec3 upperBlue  = mix(vec3(0.044, 0.082, 0.192), vec3(0.095, 0.155, 0.295), uWarmMix);
+        vec3 peachBand  = mix(vec3(0.092, 0.148, 0.272), vec3(0.42, 0.29, 0.30), uWarmMix);
+        vec3 sunHorCol  = mix(vec3(0.165, 0.232, 0.355), vec3(0.88, 0.48, 0.18), uWarmMix);
 
-        vec3 skyGrad = mix(sunHorCol, peachBand, smoothstep(0.02, 0.16, h));
-        skyGrad = mix(skyGrad, upperBlue, smoothstep(0.14, 0.34, h));
-        skyGrad = mix(skyGrad, zenithCol, smoothstep(0.28, 0.62, h));
+        vec3 skyGrad = mix(sunHorCol, peachBand, smoothstep(0.015, 0.105, h));
+        skyGrad = mix(skyGrad, upperBlue, smoothstep(0.095, 0.215, h));
+        skyGrad = mix(skyGrad, zenithCol, smoothstep(0.20, 0.38, h));
 
-        // Subtle cool-indigo atmospheric pocket directly behind Xuanwu so cloud spirit pops dramatically!
-        float xuanwuPocket = exp(-((az * az) * 3.8 + ((h - 0.27) * (h - 0.27)) * 22.0));
-        skyGrad = mix(skyGrad, vec3(0.12, 0.19, 0.34), xuanwuPocket * (0.28 + 0.22 * uWarmMix));
+        // Cool twilight slate-indigo atmospheric pocket directly behind Xuanwu so backlit cumulus spirit pops cleanly!
+        float xuanwuPocket = exp(-((az * az) * 3.4 + ((h - 0.24) * (h - 0.24)) * 24.0));
+        skyGrad = mix(skyGrad, vec3(0.065, 0.115, 0.235), xuanwuPocket * (0.24 + 0.34 * uWarmMix));
 
-        // Seamless sculpted cumulus cloud banks framing left & right sky with crisp blue sky breaks!
-        vec2 cUv = vec2(vDir.x * 3.4 + uTime * 0.005, h * 6.0);
-        vec2 cWarp = vec2(scFbm(cUv * 1.3 + vec2(1.4, 2.8)) - 0.5, scFbm(cUv * 1.3 + vec2(5.2, 0.9)) - 0.5);
-        float cDensity = scFbm(cUv + cWarp * 0.78);
-        float cDetail = scFbm(cUv * 2.5 - cWarp * 0.48);
-        float puffField = cDensity * 0.70 + cDetail * 0.30;
+        // Delicate scattered pinpoint twilight stars (rich across Shot A zenith; faint lingering stars in Shot B's upper-right blue sky!)
+        vec2 starCell = floor(vec2(az * 72.0, h * 96.0));
+        vec2 starFrac = fract(vec2(az * 72.0, h * 96.0)) - 0.5;
+        float starRnd = scHash(starCell);
+        float starBit = step(0.986, starRnd) * exp(-dot(starFrac, starFrac) * 74.0) * smoothstep(0.14, 0.32, h);
+        float starTwinkle = 0.72 + 0.28 * sin(uTime * 1.9 + starRnd * 40.0);
+        float shotBStars = 0.42 * smoothstep(0.06, 0.42, az) * smoothstep(0.18, 0.30, h);
+        skyGrad += vec3(0.88, 0.93, 1.0) * starBit * starTwinkle * mix(0.88, shotBStars, uWarmMix);
 
-        float flankWeight = 0.34 + 0.66 * smoothstep(0.16, 0.56, abs(vDir.x));
-        float cloudBandY = smoothstep(0.06, 0.16, h) * (1.0 - smoothstep(0.48, 0.80, h));
-        float cloudMask = smoothstep(0.38, 0.70, puffField * (0.72 + 0.42 * flankWeight)) * cloudBandY;
+        // Seamless sculpted high-contrast cumulus cloud banks framing left & right of Golden Hall & Xuanwu with open blue sky breaks!
+        vec2 cUv = vec2(vDir.x * 3.6 + uTime * 0.005, h * 7.2);
+        vec2 cWarp = vec2(scFbm(cUv * 1.35 + vec2(1.4, 2.8)) - 0.5, scFbm(cUv * 1.35 + vec2(5.2, 0.9)) - 0.5);
+        float cDensity = scFbm(cUv + cWarp * 0.82);
+        float cDetail = scFbm(cUv * 2.6 - cWarp * 0.48);
+        float puffField = cDensity * 0.68 + cDetail * 0.32;
 
-        vec2 toSun = vec2(-vDir.x, 0.09 - h);
-        float sunDist = length(vec2(vDir.x * 1.32, (h - 0.09) * 1.85));
-        vec2 sunStep = (toSun / max(length(toSun), 0.12)) * 0.18;
-        float cTowardSun = scFbm((cUv + sunStep) + cWarp * 0.78);
-        float selfLit = clamp((cDensity - cTowardSun) * 3.0 + 0.42, 0.0, 1.0);
-        float sunProximity = exp(-sunDist * sunDist * 1.65);
+        // Flanking cumulus banks on left & right shoulders (|az| ~ 0.16..0.62) leaving open twilight sky cleanly behind upper Xuanwu!
+        float flankWeight = 0.26 + 0.74 * smoothstep(0.12, 0.44, abs(az));
+        float cloudBandY = smoothstep(0.035, 0.105, h) * (1.0 - smoothstep(0.24, 0.40, h));
+        float cloudMask = smoothstep(0.40, 0.68, puffField * (0.72 + 0.44 * flankWeight)) * cloudBandY;
 
-        // Cool twilight silver-slate clouds at p=0.855 -> blazing apricot-gold sunlit cumulus clouds at p=0.94!
-        vec3 cloudBelly = mix(vec3(0.11, 0.15, 0.24), vec3(0.16, 0.13, 0.21), uWarmMix);
-        vec3 cloudMid   = mix(vec3(0.28, 0.34, 0.44), vec3(0.60, 0.33, 0.24), uWarmMix);
-        vec3 cloudRim   = mix(vec3(0.62, 0.68, 0.76), vec3(1.38, 0.72, 0.24), uWarmMix);
-        vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.16, 0.66, selfLit));
-        float rimWeight = clamp(sunProximity * (0.50 + 0.50 * selfLit) + (1.0 - smoothstep(0.07, 0.32, h)) * 0.36, 0.0, 1.0);
-        cloudCol = mix(cloudCol, cloudRim, rimWeight * (0.48 + 0.52 * (1.0 - smoothstep(0.45, 0.78, cDensity))));
+        vec2 toSun = vec2(-vDir.x, 0.075 - h);
+        float sunDist = length(vec2(vDir.x * 1.45, (h - 0.075) * 2.4));
+        vec2 sunStep = (toSun / max(length(toSun), 0.12)) * 0.20;
+        float cTowardSun = scFbm((cUv + sunStep) + cWarp * 0.82);
+        float selfLit = clamp((cDensity - cTowardSun) * 3.6 + 0.36, 0.0, 1.0);
+        float sunProximity = exp(-sunDist * sunDist * 2.1);
 
-        vec3 finalCol = mix(skyGrad, cloudCol, cloudMask * 0.92);
-        // Keep deep twilight indigo clean at Shot A while letting coordinator's upgraded 2K skyDomeMat stars/clouds blend seamlessly!
-        float horizonFade = smoothstep(0.005, 0.065, h) * (1.0 - smoothstep(0.74, 0.96, h));
-        float baseAlpha = mix(0.62, 0.68, uWarmMix);
-        float alpha = clamp((baseAlpha + 0.28 * cloudMask) * horizonFade * forwardMask * env, 0.0, 0.94);
+        // Cool slate-indigo twilight clouds (Shot A) -> dramatic dark cool-violet-bellied vs fiery amber-gold-rimmed cumulus (Shot B)!
+        vec3 cloudBelly = mix(vec3(0.055, 0.088, 0.172), vec3(0.095, 0.082, 0.148), uWarmMix);
+        vec3 cloudMid   = mix(vec3(0.135, 0.195, 0.310), vec3(0.42, 0.24, 0.22), uWarmMix);
+        vec3 cloudRim   = mix(vec3(0.28, 0.36, 0.49), vec3(1.22, 0.64, 0.20), uWarmMix);
+        vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.22, 0.70, selfLit));
+        float rimWeight = clamp(sunProximity * (0.48 + 0.52 * selfLit) + (1.0 - smoothstep(0.05, 0.20, h)) * 0.28, 0.0, 1.0);
+        cloudCol = mix(cloudCol, cloudRim, rimWeight * (0.42 + 0.58 * (1.0 - smoothstep(0.44, 0.76, cDensity))));
+
+        vec3 finalCol = mix(skyGrad, cloudCol, cloudMask * mix(0.46, 0.92, uWarmMix));
+        float horizonFade = smoothstep(0.005, 0.055, h) * (1.0 - smoothstep(0.74, 0.96, h));
+        float baseAlpha = mix(0.88, 0.95, uWarmMix);
+        float alpha = clamp((baseAlpha + 0.05 * cloudMask) * horizonFade * forwardMask * env, 0.0, 0.98);
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(finalCol, alpha);
         #include <tonemapping_fragment>
@@ -852,16 +939,16 @@ export function buildAct4Jinding({
   }> = [];
   const upperCloudSpecs = [
     {
-      x: -32.0,
-      y: TERRACE4_Y + 18.0,
+      x: -24.0,
+      y: TERRACE4_Y + 11.8,
       z: -252.0,
-      w: 54.0,
-      h: 24.0,
-      op: 0.52,
+      w: 36.0,
+      h: 17.5,
+      op: 0.48,
       texIdx: 0,
       phase: 0.3,
     },
-    { x: 33.0, y: TERRACE4_Y + 17.0, z: -253.0, w: 56.0, h: 24.0, op: 0.52, texIdx: 1, phase: 1.9 },
+    { x: 24.5, y: TERRACE4_Y + 11.4, z: -253.0, w: 38.0, h: 17.5, op: 0.48, texIdx: 1, phase: 1.9 },
   ] as const;
   for (const uc of upperCloudSpecs) {
     const tex = puffTexs[uc.texIdx % Math.max(1, puffTexs.length)] ?? photoFallbackTex;
@@ -891,10 +978,10 @@ export function buildAct4Jinding({
           float soft = 1.0 - smoothstep(0.16, 0.96, r2);
           float sunEdge = smoothstep(0.10, 0.88, 1.0 - vUv.y * 0.78);
           float puffLuma = dot(s.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 shadowCloud = mix(vec3(0.14, 0.16, 0.20), vec3(0.16, 0.10, 0.12), uWarm);
-          vec3 litCloud = mix(vec3(0.62, 0.60, 0.58), vec3(1.08, 0.56, 0.20), uWarm);
-          vec3 col = mix(shadowCloud, litCloud, clamp(puffLuma * 0.55 + sunEdge * 0.50, 0.0, 1.0));
-          float a = clamp(s.a * soft * uOpacity, 0.0, 0.62);
+          vec3 shadowCloud = mix(vec3(0.08, 0.10, 0.16), vec3(0.09, 0.075, 0.135), uWarm);
+          vec3 litCloud = mix(vec3(0.42, 0.45, 0.54), vec3(1.12, 0.60, 0.20), uWarm);
+          vec3 col = mix(shadowCloud, litCloud, clamp(puffLuma * 0.48 + sunEdge * 0.46, 0.0, 1.0));
+          float a = clamp(s.a * soft * uOpacity, 0.0, 0.56);
           if (a < 0.008) discard;
           gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
@@ -924,38 +1011,40 @@ export function buildAct4Jinding({
       uniform float uSummitMix;
       varying vec2 vUv;
       void main() {
-        // Focused radiant golden sunrise sunburst peeking RIGHT over the Golden Hall's main ridge + crisp upward crepuscular god-rays (耶稣光)!
-        vec2 origin = vec2(0.50, 0.34);
-        vec2 d = (vUv - origin) * vec2(1.56, 1.24);
+        // Volumetric crepuscular god-rays (耶稣光) fanning UPWARD from behind Golden Hall ridge & BEHIND Xuanwu so Xuanwu silhouettes dramatically!
+        vec2 origin = vec2(0.50, 0.28);
+        vec2 d = (vUv - origin) * vec2(1.70, 1.32);
         float r2 = dot(d, d);
         float r = sqrt(r2);
         if (r > 1.05) discard;
         float ang = r > 1e-4 ? atan(d.y, d.x) : 0.0;
 
-        // Crisp jewel-like golden sunrise star-burst right over the Golden Hall's main ridge (matching act4_target_b.jpg!)
-        float starCore = exp(-r2 * 115.0) * 1.45;
-        float coreGlow = exp(-r2 * 26.0) * 0.42;
-        float midScatter = exp(-r2 * 6.8) * 0.14;
+        // Subtle warm solar corona behind the ridge (ZERO blown-out white blob bleaching Xuanwu!)
+        float innerSun = exp(-r2 * 140.0) * 0.58;
+        float tightHalo = exp(-r2 * 28.0) * 0.16;
 
-        // Crisp golden crepuscular god-rays fanning UPWARD & DIAGONALLY across the blue dawn sky (never washing out pine peaks below!)
-        float b1 = 0.5 + 0.5 * sin(ang * 14.0 + 0.35 + uTime * 0.03);
-        float b2 = 0.5 + 0.5 * sin(ang * 23.0 - 1.15 - uTime * 0.02);
-        float b3 = 0.5 + 0.5 * cos(ang * 9.0 + 0.8);
-        float rayShafts = (b1 * b1 * b1 * b1 * 0.58 + b2 * b2 * b2 * 0.26 + b3 * b3 * 0.16);
-        float upperFan = smoothstep(-0.04, 0.22, d.y);
-        float fanMask = smoothstep(0.03, 0.13, r) * (1.0 - smoothstep(0.30, 0.98, r)) * (0.10 + 0.90 * upperFan);
+        // Velvety diagonal golden crepuscular sunbeams fanning upward with crisp cool-blue sky breaks
+        float b1 = max(0.5 + 0.5 * sin(ang * 15.0 + 0.35 + uTime * 0.03), 0.0);
+        float b2 = max(0.5 + 0.5 * sin(ang * 25.0 - 1.15 - uTime * 0.02), 0.0);
+        float b3 = max(0.5 + 0.5 * cos(ang * 9.0 + 0.8), 0.0);
+        float b12 = b1 * b1;
+        float b22 = b2 * b2;
+        float b32 = b3 * b3;
+        float rayShafts = b12 * b12 * 0.52 + b22 * b22 * 0.30 + b32 * b32 * 0.18;
+        float upperFan = smoothstep(-0.02, 0.16, d.y);
+        float fanMask = smoothstep(0.02, 0.12, r) * (1.0 - smoothstep(0.28, 0.96, r)) * upperFan;
         float rays = rayShafts * fanMask;
 
-        float shimmer = 0.95 + 0.05 * sin(uTime * 0.36);
-        float radialMask = 1.0 - smoothstep(0.58, 1.0, r);
+        float shimmer = 0.96 + 0.04 * sin(uTime * 0.36);
+        float radialMask = 1.0 - smoothstep(0.60, 1.0, r);
         float env = smoothstep(0.02, 0.48, uSummitMix);
-        float intensity = (starCore + coreGlow + midScatter + rays * 0.52) * shimmer * radialMask * env;
+        float intensity = (innerSun + tightHalo + rays * 0.28) * shimmer * radialMask * env;
 
-        vec3 rayCol = vec3(1.12, 0.62, 0.18);
-        vec3 coreCol = vec3(1.55, 1.24, 0.72);
-        vec3 col = mix(rayCol, coreCol, clamp(exp(-r2 * 18.0), 0.0, 1.0));
+        vec3 rayCol = vec3(1.16, 0.68, 0.24);
+        vec3 coreCol = vec3(1.68, 1.28, 0.72);
+        vec3 col = mix(rayCol, coreCol, clamp(exp(-r2 * 38.0), 0.0, 1.0));
 
-        float alpha = clamp(intensity * 0.74, 0.0, 0.64);
+        float alpha = clamp(intensity * 0.58, 0.0, 0.58);
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -963,20 +1052,158 @@ export function buildAct4Jinding({
       }
     `,
   });
-  const dawnHalo = new THREE.Mesh(new THREE.PlaneGeometry(132, 62), dawnHaloMat);
-  dawnHalo.position.set(0, TERRACE4_Y + 13.8, -242.5);
-  dawnHalo.renderOrder = 2;
+  // Place god-ray fan BEHIND Xuanwu (z=-251, renderOrder=1) ray-collinear with the ridge sunburst star so backlit cloud Xuanwu silhouettes crisply in front of the golden sunrise rays!
+  const dawnHalo = new THREE.Mesh(new THREE.PlaneGeometry(118, 56), dawnHaloMat);
+  dawnHalo.position.set(0, TERRACE4_Y + 25.4, -251.0);
+  dawnHalo.renderOrder = 1;
   dawnHalo.visible = false;
   root.add(dawnHalo);
 
-  // 3-Layer Pine-Forested Wudang Karst Mountain Peaks + Sunlit Sea-of-Clouds Valleys (Bold lush dark-pine Wudang silhouettes!)
+  // Jewel-like pinpoint golden sunburst star perched MILLIMETER-EXACTLY ON the Golden Hall's upper main ridge (act4_target_b.jpg!)
+  const ridgeSunStarMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uSummitMix: { value: 0.0 } },
+    vertexShader: PASS_UV_VERT,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uSummitMix;
+      varying vec2 vUv;
+      void main() {
+        vec2 d = (vUv - 0.5) * 2.0;
+        float r2 = dot(d, d);
+        float r = sqrt(r2);
+        if (r > 1.0) discard;
+        float ang = r > 1e-4 ? atan(d.y, d.x) : 0.0;
+        float env = smoothstep(0.06, 0.55, uSummitMix);
+        if (env < 0.005) discard;
+        float s6 = max(0.5 + 0.5 * cos(ang * 6.0 + 0.25), 0.0);
+        float s6_2 = s6 * s6;
+        float s6_4 = s6_2 * s6_2;
+        float s6_8 = s6_4 * s6_4;
+        float core = exp(-r2 * 48.0) * 2.4;
+        float halo = exp(-r2 * 10.5) * 0.68;
+        float spikes = s6_8 * s6_4 * exp(-r2 * 5.2) * 0.92;
+        float flick = 0.96 + 0.04 * sin(uTime * 1.4);
+        float intensity = (core + halo + spikes) * (1.0 - smoothstep(0.55, 1.0, r)) * flick * env;
+        vec3 col = mix(vec3(1.24, 0.72, 0.22), vec3(2.0, 1.82, 1.32), clamp(exp(-r2 * 18.0), 0.0, 1.0));
+        float alpha = clamp(intensity * 0.84, 0.0, 0.94);
+        if (alpha < 0.005) discard;
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const ridgeSunStar = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 5.8), ridgeSunStarMat);
+  ridgeSunStar.position.set(0.0, TERRACE4_Y + 8.62, -233.2);
+  ridgeSunStar.renderOrder = 4;
+  ridgeSunStar.visible = false;
+  root.add(ridgeSunStar);
+
+  // Real Photographic Stratified Pine-Forested Wudang Granite Cliffs & Distant Misty Karst Peaks (ZERO blurry Play-Doh lumps!)
+  const makeStratifiedCliffMat = (
+    flipX: boolean,
+    uMin: number,
+    uMax: number,
+  ): THREE.ShaderMaterial =>
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uMap: { value: photoFallbackTex },
+        uLoaded: { value: 0.0 },
+        uTime: { value: 0 },
+        uWarmMix: { value: 0 },
+        uSummitMix: { value: 0 },
+        uFogColor: { value: baseFogColor.clone() },
+      },
+      vertexShader: PASS_UV_VERT,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform float uLoaded;
+        uniform float uTime;
+        uniform float uWarmMix;
+        uniform float uSummitMix;
+        uniform vec3 uFogColor;
+        varying vec2 vUv;
+        void main() {
+          float vis = smoothstep(0.04, 0.48, uSummitMix);
+          if (vis < 0.005 || uLoaded < 0.5) discard;
+          float sx = ${flipX ? '1.0 - vUv.x' : 'vUv.x'};
+          float u = mix(${uMin.toFixed(3)}, ${uMax.toFixed(3)}, sx);
+          // Skip the bottom 13% pre-baked white fade of wudang_canyon_cliff.webp so our shader blends it organically into Sea of Clouds!
+          float v = mix(0.14, 0.99, vUv.y);
+          vec4 tx = texture2D(uMap, vec2(u, v));
+          if (tx.a < 0.04) discard;
+
+          // Linear-space photographic stratified granite cliff & dark gnarled pine grading:
+          // Shot A (uWarmMix=0): deep cool sapphire-indigo twilight cliffs & dark pines (act4_target_a.jpg)!
+          // Shot B (uWarmMix=1): sunlit olive-emerald Wudang pines & warm golden-grazed stratified limestone cliffs (act4_target_b.jpg)!
+          vec3 lin = tx.rgb;
+          float lum = dot(lin, vec3(0.30, 0.58, 0.12));
+          vec3 coolCliff = mix(lin * vec3(0.18, 0.27, 0.42), vec3(lum) * vec3(0.14, 0.22, 0.36), 0.34);
+          vec3 warmCliff = lin * vec3(0.76, 0.72, 0.56);
+          // Subtle warm sunrise rim kissing upper pine crowns & sun-facing inner cliff edge
+          float sunEdge = smoothstep(0.35, 0.95, sx) * smoothstep(0.25, 0.85, vUv.y);
+          warmCliff += vec3(0.28, 0.16, 0.05) * sunEdge * smoothstep(0.12, 0.65, lum);
+          vec3 col = mix(coolCliff, warmCliff, uWarmMix);
+
+          // Organic valley Sea-of-Clouds wrap along lower cliff base (vUv.y < 0.30)
+          float mistWisp = 0.5 + 0.5 * sin(vUv.x * 16.0 + uTime * 0.09) * cos(vUv.y * 12.0 - uTime * 0.06);
+          float baseMist = 1.0 - smoothstep(0.06, 0.30 + 0.06 * mistWisp, vUv.y);
+          vec3 valleyCloud = mix(vec3(0.28, 0.36, 0.50), vec3(0.96, 0.78, 0.56), uWarmMix);
+          col = mix(col, valleyCloud, baseMist * 0.84);
+
+          // Soft inner valley edge feathering so cliff plates blend invisibly into sky & valley clouds (keep outer rocky cliff solid!)
+          float sideFade = ${flipX ? 'smoothstep(0.0, 0.14, vUv.x)' : '(1.0 - smoothstep(0.86, 1.0, vUv.x))'};
+          float botFade = smoothstep(0.0, 0.08, vUv.y);
+          float a = tx.a * sideFade * botFade * vis * 0.98;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(col, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+
+  // Asymmetric natural-skyline UV crops (ZERO vertical rock cut seams & ZERO mirrored overhang twin!):
+  // Right flank (+X): dramatic stratified bluff & trailing pines [0.26..0.94];
+  // Left flank (-X): lush pine-forested lower granite peak [0.55..0.96] whose own skyline slopes naturally down into the valley mist!
+  const leftCliffMat = makeStratifiedCliffMat(false, 0.26, 0.94);
+  const rightCliffMat = makeStratifiedCliffMat(true, 0.55, 0.96);
+  fogAwareMats.push(leftCliffMat, rightCliffMat);
+
+  // Curved flanking photographic Wudang granite cliff plates framing BOTH Shot A & Shot B organically & asymmetrically!
+  const leftPineCliff = new THREE.Mesh(
+    new THREE.CylinderGeometry(52.0, 52.0, 21.5, 32, 1, true, Math.PI * 0.68, Math.PI * 0.27),
+    leftCliffMat,
+  );
+  leftPineCliff.position.set(0, TERRACE4_Y + 4.2, SUMMIT_CENTER_Z);
+  leftPineCliff.renderOrder = 2;
+  leftPineCliff.visible = false;
+  root.add(leftPineCliff);
+
+  const rightPineCliff = new THREE.Mesh(
+    new THREE.CylinderGeometry(52.0, 52.0, 27.5, 32, 1, true, Math.PI * 1.07, Math.PI * 0.28),
+    rightCliffMat,
+  );
+  rightPineCliff.position.set(0, TERRACE4_Y + 6.4, SUMMIT_CENTER_Z);
+  rightPineCliff.renderOrder = 2;
+  rightPineCliff.visible = false;
+  root.add(rightPineCliff);
+
+  // Distant Misty Wudang Karst Mountain Silhouettes behind the valley Sea of Clouds (speckle-free atmospheric depth!)
   const summitPeaksMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.BackSide,
     uniforms: {
       uMap: { value: photoFallbackTex },
-      uLoaded: { value: 1.0 },
+      uLoaded: { value: 0.0 },
       uTime: { value: 0 },
       uWarmMix: { value: 0 },
       uSummitMix: { value: 0 },
@@ -992,6 +1219,8 @@ export function buildAct4Jinding({
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uLoaded;
       uniform float uTime;
       uniform float uWarmMix;
       uniform float uSummitMix;
@@ -999,113 +1228,37 @@ export function buildAct4Jinding({
       varying vec2 vUv;
       varying vec3 vLocalDir;
 
-      float pkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float pkNoise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(pkHash(i), pkHash(i + vec2(1.0, 0.0)), f.x),
-          mix(pkHash(i + vec2(0.0, 1.0)), pkHash(i + vec2(1.0, 1.0)), f.x),
-          f.y
-        );
-      }
-      float pkFbm(vec2 p) {
-        float v = 0.52 * pkNoise(p);
-        p = p * 2.08 + vec2(3.7, 1.9);
-        v += 0.28 * pkNoise(p);
-        p = p * 2.12 + vec2(7.1, 4.3);
-        v += 0.14 * pkNoise(p);
-        p = p * 2.16 + vec2(2.3, 6.1);
-        v += 0.06 * pkNoise(p);
-        return v;
-      }
-
-      // Organic pine-forested Wudang karst peak profile (bold dramatic peaks flanking left & right + fine serrated pine canopy!)
-      float wudangRidge(float az, float freq, float phase, float baseH, float amp, float pineDetail) {
-        float macro = pkFbm(vec2(az * freq + phase, phase * 0.7));
-        float peaks = 0.5 + 0.5 * sin(az * (freq * 1.95) + phase * 1.4 + macro * 2.4);
-        float crags = 0.5 + 0.5 * cos(az * (freq * 3.4) - phase * 0.9);
-        float steep = pow(max(peaks, 0.0001), 1.35) * 0.54 + pow(max(crags, 0.0001), 1.6) * 0.22 + macro * 0.24;
-        // Crisp serrated pine-canopy treeline along Wudang crests
-        float canopy = (pkNoise(vec2(az * 62.0 + phase * 3.1, 1.7)) - 0.5) * pineDetail
-                     + (pkNoise(vec2(az * 130.0 - phase * 1.9, 4.3)) - 0.5) * (pineDetail * 0.45);
-        // Open low sunlit valley directly behind central Golden Hall so golden eaves & sea of clouds breathe cleanly, rising boldly on flanks!
-        float flankRise = mix(0.22, 1.0, smoothstep(0.18, 0.52, abs(az)));
-        float outerBoost = 1.0 + 0.34 * smoothstep(0.42, 0.88, abs(az));
-        return baseH + steep * amp * flankRise * outerBoost + canopy * flankRise;
-      }
-
       void main() {
         float vis = smoothstep(0.04, 0.48, uSummitMix);
-        if (vis < 0.005) discard;
+        if (vis < 0.005 || uLoaded < 0.5) discard;
         float az = atan(vLocalDir.x, -vLocalDir.z); // 0 = directly north behind Golden Hall
         float y = vUv.y;
 
-        // 3 distinct depth ranges of crisp lush pine-forested Wudang karst peaks rising boldly ABOVE the billowing valley sea-of-clouds!
-        float hFar  = wudangRidge(az, 1.55, 1.2, 0.28, 0.36, 0.008);
-        float hMid  = wudangRidge(az, 2.05, 4.8, 0.22, 0.40, 0.016);
-        float hNear = wudangRidge(az, 2.55, 9.1, 0.16, 0.46, 0.024);
+        // Linear multi-ridge Wudang karst silhouette mapping across entire front viewport (ZERO cosine-stationary smooth domes!)
+        float frontU = clamp((az + 0.85) / 1.70, 0.0, 1.0);
+        float texU = mix(0.46, 0.98, frontU);
+        float centerDip = mix(0.22, 0.02, smoothstep(0.12, 0.44, abs(az)));
+        float texV = clamp(mix(0.15, 0.99, y) + centerDip, 0.01, 0.99);
+        vec4 pk = texture2D(uMap, vec2(texU, texV));
+        if (pk.a < 0.04) discard;
 
-        // Razor-crisp pine-canopy treeline edges (ZERO foggy blurry silhouettes!)
-        float mFar  = 1.0 - smoothstep(hFar  - 0.004, hFar  + 0.004, y);
-        float mMid  = 1.0 - smoothstep(hMid  - 0.003, hMid  + 0.003, y);
-        float mNear = 1.0 - smoothstep(hNear - 0.0025, hNear + 0.0025, y);
+        // Smooth atmospheric silhouette grading (layered distant Wudang mountain peaks emerging above the Sea of Clouds!)
+        float lum = min(dot(pk.rgb, vec3(0.30, 0.58, 0.12)), 0.38) / 0.38;
+        vec3 coolDist = mix(vec3(0.09, 0.15, 0.27), vec3(0.19, 0.26, 0.39), lum);
+        vec3 warmDist = mix(vec3(0.14, 0.16, 0.21), vec3(0.38, 0.29, 0.24), lum);
+        float sunSide = exp(-az * az * 1.8);
+        warmDist += vec3(0.24, 0.13, 0.05) * (0.35 + 0.65 * sunSide);
+        vec3 col = mix(coolDist, warmDist, uWarmMix);
 
-        float sunSide = exp(-az * az * 1.35);
-        float forestTexNear = pkFbm(vec2(az * 42.0, y * 28.0));
-        float forestTexMid  = pkFbm(vec2(az * 28.0 + 4.1, y * 20.0));
-        float cliffStrata   = smoothstep(0.44, 0.68, pkFbm(vec2(az * 16.0, y * 40.0)));
+        // Luminous Sea-of-Clouds valley mist wrapping lower distant mountain bases
+        float wisp = 0.5 + 0.5 * sin(az * 9.0 + uTime * 0.08 + y * 8.0);
+        float baseMist = 1.0 - smoothstep(0.08, 0.32 + 0.06 * wisp, y);
+        vec3 mistCol = mix(vec3(0.26, 0.34, 0.48), vec3(0.92, 0.72, 0.50), uWarmMix);
+        col = mix(col, mistCol, baseMist * 0.84);
 
-        // Layer 3 (Far): dreamy misty slate-blue & dusty-lavender distant Wudang peaks
-        vec3 colFar = mix(vec3(0.16, 0.21, 0.29), vec3(0.38, 0.32, 0.34), 0.28 + 0.55 * sunSide * uWarmMix);
-        float farRim = smoothstep(hFar - 0.035, hFar, y);
-        colFar += vec3(0.24, 0.14, 0.06) * farRim * (0.4 + 0.6 * sunSide) * uWarmMix;
-
-        // Layer 2 (Mid): rich misty dark pine-slate Wudang karst slopes with warm dawn rim-light
-        vec3 colMid = mix(vec3(0.045, 0.075, 0.074), vec3(0.12, 0.14, 0.10), smoothstep(0.22, 0.78, forestTexMid));
-        float midRim = smoothstep(hMid - 0.042, hMid, y);
-        colMid = mix(colMid, vec3(0.24, 0.22, 0.24), (0.16 + 0.28 * sunSide) * uWarmMix);
-        colMid += vec3(0.26, 0.16, 0.05) * midRim * (0.4 + 0.6 * sunSide) * uWarmMix;
-
-        // Layer 1 (Near): bold lush deep-emerald Wudang pine forests & stratified limestone crags framing left & right flanks!
-        vec3 pineDark   = vec3(0.015, 0.034, 0.026);
-        vec3 pineBright = vec3(0.065, 0.092, 0.050);
-        vec3 cliffGrey  = vec3(0.095, 0.098, 0.092);
-        vec3 colNear = mix(pineDark, pineBright, smoothstep(0.22, 0.78, forestTexNear));
-        colNear = mix(colNear, cliffGrey, cliffStrata * 0.28 * smoothstep(0.32, 0.72, y));
-        float nearRim = smoothstep(hNear - 0.038, hNear, y);
-        colNear += vec3(0.28, 0.17, 0.05) * nearRim * (0.35 + 0.65 * sunSide) * uWarmMix;
-
-        // Billowing white-and-peach Sea of Clouds tucked strictly in the LOWER valleys so dark pine summits stand proud & crisp!
-        float wisp1 = pkFbm(vec2(az * 4.8 + uTime * 0.012, y * 9.0));
-        float wisp2 = pkFbm(vec2(az * 7.8 - uTime * 0.010, y * 12.0 + 2.3));
-        vec3 cloudShadow = mix(vec3(0.26, 0.30, 0.40), vec3(0.30, 0.28, 0.38), uWarmMix);
-        vec3 cloudLit    = mix(vec3(0.86, 0.88, 0.92), vec3(1.04, 0.84, 0.62), uWarmMix * 0.88);
-        vec3 valleyCol   = mix(cloudShadow, cloudLit, smoothstep(0.22, 0.76, wisp1 * 0.60 + wisp2 * 0.40));
-
-        vec3 col = colFar;
-        float alpha = mFar * 0.88;
-
-        // Sea-of-clouds ribbon softly separating far & mid mountain chains
-        float bandFar = (1.0 - smoothstep(0.18, 0.34 + 0.05 * wisp1, y)) * alpha;
-        col = mix(col, valleyCol, bandFar * 0.74);
-
-        // Composite mid pine peaks + rolling valley cloud-sea
-        col = mix(col, colMid, mMid);
-        alpha = max(alpha, mMid * 0.96);
-        float bandMid = (1.0 - smoothstep(0.11, 0.24 + 0.05 * wisp2, y)) * mMid;
-        col = mix(col, valleyCol * 1.04, bandMid * 0.76);
-
-        // Composite crisp near dark-pine peaks + billowing cloud-sea lapping strictly along lowest valleys (y < 0.19)
-        col = mix(col, colNear, mNear);
-        alpha = max(alpha, mNear * 0.99);
-        float bandNear = 1.0 - smoothstep(0.05, 0.17 + 0.045 * wisp1, y);
-        col = mix(col, valleyCol * 1.06, bandNear * (0.78 + 0.14 * wisp2));
-        alpha = max(alpha, bandNear * (0.78 + 0.18 * wisp1));
-
-        float botFade = smoothstep(0.0, 0.04, y);
-        float topFade = 1.0 - smoothstep(0.88, 0.99, y);
-        alpha *= botFade * topFade * vis * 0.99;
+        float botFade = smoothstep(0.0, 0.06, y);
+        float topFade = 1.0 - smoothstep(0.86, 0.99, y);
+        float alpha = pk.a * botFade * topFade * vis * 0.84;
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -1115,11 +1268,11 @@ export function buildAct4Jinding({
   });
   fogAwareMats.push(summitPeaksMat);
   const summitPeakHorizon = new THREE.Mesh(
-    new THREE.CylinderGeometry(66.0, 66.0, 34.0, 112, 1, true),
+    new THREE.CylinderGeometry(72.0, 72.0, 23.0, 96, 1, true),
     summitPeaksMat,
   );
-  summitPeakHorizon.position.set(0, TERRACE4_Y + 7.2, SUMMIT_CENTER_Z);
-  summitPeakHorizon.renderOrder = 2;
+  summitPeakHorizon.position.set(0, TERRACE4_Y + 3.6, SUMMIT_CENTER_Z);
+  summitPeakHorizon.renderOrder = 1;
   summitPeakHorizon.visible = false;
   root.add(summitPeakHorizon);
 
@@ -1710,6 +1863,25 @@ export function buildAct4Jinding({
       t.needsUpdate = true;
       return t;
     };
+    // Deferred crisp stratified pine-cliff & distant karst peak textures (ZERO cold-start downloads!)
+    loadDeferredTex(
+      '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      { srgb: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping },
+      (tex) => {
+        for (const m of [leftCliffMat, rightCliffMat]) {
+          if (m.uniforms.uMap) m.uniforms.uMap.value = tex;
+          if (m.uniforms.uLoaded) m.uniforms.uLoaded.value = 1.0;
+        }
+      },
+    );
+    loadDeferredTex(
+      '/real_v7/zixiao_diorama/wudang_karst_peaks.webp',
+      { srgb: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping },
+      (tex) => {
+        if (summitPeaksMat.uniforms.uMap) summitPeaksMat.uniforms.uMap.value = tex;
+        if (summitPeaksMat.uniforms.uLoaded) summitPeaksMat.uniforms.uLoaded.value = 1.0;
+      },
+    );
     loadDeferredTex('/pbr/baked/ming_balustrade_diff.webp', { srgb: true }, (tex) => {
       marblePanelMat.map = tex;
       marblePanelMat.needsUpdate = true;
@@ -1768,6 +1940,9 @@ export function buildAct4Jinding({
     summitSkyCloudsDome.visible = false;
     for (const uc of upperSkyClouds) uc.mesh.visible = false;
     dawnHalo.visible = false;
+    ridgeSunStar.visible = false;
+    leftPineCliff.visible = false;
+    rightPineCliff.visible = false;
     summitPeakHorizon.visible = false;
     outerHorizonRing.visible = false;
     taijiCanopy.visible = false;
@@ -1881,11 +2056,23 @@ export function buildAct4Jinding({
     dawnHaloMat.uniforms.uTime!.value = animT;
     dawnHaloMat.uniforms.uSummitMix!.value = haloDrive * haloScale;
     dawnHalo.visible = haloDrive * haloScale > 0.005 && camZ < -150.0;
+    ridgeSunStarMat.uniforms.uTime!.value = animT;
+    ridgeSunStarMat.uniforms.uSummitMix!.value = haloDrive * haloScale;
+    ridgeSunStar.visible = haloDrive * haloScale > 0.01 && camZ < -150.0;
 
+    const peakVisVal = visSummitMix * (1.0 - effColdMist * 0.9);
+    const showPeaks = visSummitMix > 0.01 && camZ < -145.0;
+    for (const cm of [leftCliffMat, rightCliffMat]) {
+      cm.uniforms.uTime!.value = animT;
+      cm.uniforms.uWarmMix!.value = warmMix;
+      cm.uniforms.uSummitMix!.value = peakVisVal;
+    }
+    leftPineCliff.visible = showPeaks;
+    rightPineCliff.visible = showPeaks;
     summitPeaksMat.uniforms.uTime!.value = animT;
     summitPeaksMat.uniforms.uWarmMix!.value = warmMix;
-    summitPeaksMat.uniforms.uSummitMix!.value = visSummitMix * (1.0 - effColdMist * 0.9);
-    summitPeakHorizon.visible = visSummitMix > 0.01 && camZ < -145.0;
+    summitPeaksMat.uniforms.uSummitMix!.value = peakVisVal;
+    summitPeakHorizon.visible = showPeaks;
 
     // Keep legacy beige outerScrollRing disabled so our crisp pine-forested Wudang peaks & billowing cloud-sea breathe cleanly!
     outerScrollMat.uniforms.uSummitMix!.value = 0.0;
@@ -1897,10 +2084,8 @@ export function buildAct4Jinding({
     moteMat.uniforms.uSummitMix!.value = bodyLit * tierDecorScale;
     summitMotes.visible = tierDecorScale > 0.02 && bodyLit > 0.18;
 
-    // Update 7 gliding Song-ink Cloud Cranes flanking left & right of Golden Hall across Shot A & Shot B
-    const craneOp =
-      THREE.MathUtils.smoothstep(-camZ, 174.0, 186.0) *
-      THREE.MathUtils.smoothstep(bodyLit, 0.22, 0.72);
+    // Update 7 gliding Song-ink Cloud Cranes flanking left & right of Golden Hall cleanly in BOTH Shot A & Shot B
+    const craneOp = THREE.MathUtils.smoothstep(-camZ, 174.0, 186.0) * (0.58 + 0.42 * bodyLit);
     summitCranesGroup.visible = inSummitZone && craneOp > 0.005;
     if (summitCranesGroup.visible) {
       craneBodyMat.opacity = craneOp;
