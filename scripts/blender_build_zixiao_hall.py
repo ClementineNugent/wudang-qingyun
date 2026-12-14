@@ -109,6 +109,8 @@ def generate_hall_textures(tex_dir: Path):
     src_tile_n = REPO_ROOT / "public" / "pbr" / "baked" / "glazed_tile_nor.webp"
     src_plaster_d = REPO_ROOT / "public" / "pbr" / "baked" / "ming_plaster_diff.webp"
     src_plaster_n = REPO_ROOT / "public" / "pbr" / "baked" / "ming_plaster_nor.webp"
+    src_stone_d = REPO_ROOT / "public" / "pbr" / "baked" / "bluestone_diff.webp"
+    src_stone_n = REPO_ROOT / "public" / "pbr" / "baked" / "bluestone_nor.webp"
 
     im_hall = Image.open(src_hall).convert("RGB")
 
@@ -126,18 +128,18 @@ def generate_hall_textures(tex_dir: Path):
         grain = _tileable_fbm(W, H, [(4, 16), (12, 48)], seed=seed)
         yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
         lacquer_v = 0.78 + 0.22 * np.sin(yy * math.pi)
-        bg_r = (16.0 + grain * 10.0) * lacquer_v
-        bg_g = (14.5 + grain * 8.5) * lacquer_v
-        bg_b = (12.0 + grain * 7.0) * lacquer_v
+        bg_r = (11.0 + grain * 7.5) * lacquer_v
+        bg_g = (11.5 + grain * 7.0) * lacquer_v
+        bg_b = (12.5 + grain * 6.5) * lacquer_v
         out_im = Image.fromarray(
             np.uint8(np.clip(np.stack([bg_r, bg_g, bg_b], axis=-1), 0, 255))
         )
         d = ImageDraw.Draw(out_im)
-        # Ornate carved antique-gold double border + corner ruyi key-fret
-        d.rectangle([10, 10, W - 11, H - 11], outline=(196, 156, 82), width=12)
-        d.rectangle([28, 28, W - 29, H - 29], outline=(148, 116, 58), width=4)
-        for cx, cy, sx, sy in [(28, 28, 1, 1), (W - 29, 28, -1, 1), (28, H - 29, 1, -1), (W - 29, H - 29, -1, -1)]:
-            d.line([(cx, cy + sy * 36), (cx + sx * 36, cy + sy * 36), (cx + sx * 36, cy)], fill=(182, 144, 72), width=4)
+        # Slimmer antique recessed bronze-gold double border + corner key-fret (ZERO bulky yellow frame!)
+        d.rectangle([8, 8, W - 9, H - 9], outline=(164, 130, 68), width=7)
+        d.rectangle([22, 22, W - 23, H - 23], outline=(126, 98, 50), width=3)
+        for cx, cy, sx, sy in [(22, 22, 1, 1), (W - 23, 22, -1, 1), (22, H - 23, 1, -1), (W - 23, H - 23, -1, -1)]:
+            d.line([(cx, cy + sy * 28), (cx + sx * 28, cy + sy * 28), (cx + sx * 28, cy)], fill=(154, 120, 62), width=3)
 
         if font_kaiti:
             f_sz = 232 if is_center else 222
@@ -173,19 +175,17 @@ def generate_hall_textures(tex_dir: Path):
     p_c = build_horizontal_plaque("都清外雲", seed=51, is_center=True)
     p_r = build_horizontal_plaque("天六判始", seed=59, is_center=False)
 
-    # Upper vertical plaque: Authentic deep lapis-indigo lacquer with ornate carved gold cloud-border & luminous gold `紫霄殿`
-    p_t_hi = Image.new("RGB", (512, 1024), (20, 34, 68))
+    # Upper vertical plaque: Deep midnight-indigo lacquer with slim antique gold border & carved `紫霄殿`
+    p_t_hi = Image.new("RGB", (512, 1024), (14, 24, 52))
     td = ImageDraw.Draw(p_t_hi)
-    # Subtle lacquered indigo depth + vertical gradient
     for yy_i in range(1024):
         t_v = yy_i / 1023.0
-        sh = int(14 * math.sin(t_v * math.pi))
-        td.line([(0, yy_i), (512, yy_i)], fill=(18 + sh // 2, 31 + sh, 64 + int(sh * 1.2)))
-    # Ornate carved antique-gold double border + decorative cloud-scroll corners
-    td.rectangle([14, 14, 497, 1009], outline=(206, 166, 86), width=18)
-    td.rectangle([42, 42, 469, 981], outline=(168, 132, 66), width=6)
-    for cx_c, cy_c in ((68, 68), (443, 68), (68, 955), (443, 955)):
-        td.rounded_rectangle([cx_c - 18, cy_c - 18, cx_c + 18, cy_c + 18], radius=6, outline=(212, 172, 92), width=5)
+        sh = int(10 * math.sin(t_v * math.pi))
+        td.line([(0, yy_i), (512, yy_i)], fill=(12 + sh // 2, 22 + sh, 48 + int(sh * 1.1)))
+    td.rectangle([12, 12, 499, 1011], outline=(172, 138, 72), width=11)
+    td.rectangle([34, 34, 477, 989], outline=(136, 108, 54), width=4)
+    for cx_c, cy_c in ((56, 56), (455, 56), (56, 967), (455, 967)):
+        td.rounded_rectangle([cx_c - 14, cy_c - 14, cx_c + 14, cy_c + 14], radius=5, outline=(176, 142, 74), width=4)
 
     font_p = _find_cjk_font()
     if font_p:
@@ -263,20 +263,34 @@ def generate_hall_textures(tex_dir: Path):
     im_wall_d = Image.open(src_plaster_d).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
     im_wall_n = Image.open(src_plaster_n).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
     w_arr = np.asarray(im_wall_d, dtype=np.float32)
-    # Deep weathered imperial Zixiao terracotta-cinnabar plaster (matches act2_target_a/b!)
-    w_arr[:, :, 0] *= 0.48
-    w_arr[:, :, 1] *= 0.30
-    w_arr[:, :, 2] *= 0.25
+    # Deep weathered historic Zixiao terracotta-cinnabar plaster (muted antique tone, never bright crimson!)
+    w_arr[:, :, 0] *= 0.42
+    w_arr[:, :, 1] *= 0.25
+    w_arr[:, :, 2] *= 0.20
     p_wall_b = tex_dir / "hall_red_wall_base.jpg"
     p_wall_n = tex_dir / "hall_red_wall_nor.jpg"
     Image.fromarray(np.uint8(np.clip(w_arr, 0, 255))).save(p_wall_b, quality=90)
     im_wall_n.save(p_wall_n, quality=88)
 
     # -------------------------------------------------------------------------
-    # E. REAL MING HEXI CAIHUA (和玺彩画) PAINTED BEAM FRIEZE (readable under warm eave bounce!)
+    # D2. WEATHERED GREY WUDANG BLUESTONE FOR COLUMN BASES (柱础) & SILLS!
+    # -------------------------------------------------------------------------
+    im_st_d = Image.open(src_stone_d).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+    im_st_n = Image.open(src_stone_n).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+    st_arr = np.asarray(im_st_d, dtype=np.float32)
+    st_arr[:, :, 0] *= 0.62
+    st_arr[:, :, 1] *= 0.64
+    st_arr[:, :, 2] *= 0.64
+    p_stone_b = tex_dir / "hall_bluestone_base.jpg"
+    p_stone_n = tex_dir / "hall_bluestone_nor.jpg"
+    Image.fromarray(np.uint8(np.clip(st_arr, 0, 255))).save(p_stone_b, quality=90)
+    im_st_n.save(p_stone_n, quality=88)
+
+    # -------------------------------------------------------------------------
+    # E. REAL MING HEXI CAIHUA (和玺彩画) PAINTED BEAM FRIEZE
     # -------------------------------------------------------------------------
     im_ch = Image.open(src_caihua).convert("RGB").resize((1024, 256), Image.Resampling.LANCZOS)
-    ch_arr = np.asarray(im_ch, dtype=np.float32) * 0.90
+    ch_arr = np.asarray(im_ch, dtype=np.float32) * 0.78
     p_caihua = tex_dir / "hall_hexi_caihua.jpg"
     Image.fromarray(np.uint8(np.clip(ch_arr, 0, 255))).save(p_caihua, quality=92)
 
@@ -308,6 +322,8 @@ def generate_hall_textures(tex_dir: Path):
         "tile_nor": str(p_tile_n),
         "wall_base": str(p_wall_b),
         "wall_nor": str(p_wall_n),
+        "stone_base": str(p_stone_b),
+        "stone_nor": str(p_stone_n),
         "caihua_base": str(p_caihua),
         "floor_base": str(p_floor_b),
     }
@@ -329,6 +345,8 @@ def ensure_textures(tex_dir: Path):
             "tile_nor": str(tex_dir / "hall_glazed_tile_nor.jpg"),
             "wall_base": str(tex_dir / "hall_red_wall_base.jpg"),
             "wall_nor": str(tex_dir / "hall_red_wall_nor.jpg"),
+            "stone_base": str(tex_dir / "hall_bluestone_base.jpg"),
+            "stone_nor": str(tex_dir / "hall_bluestone_nor.jpg"),
             "caihua_base": str(tex_dir / "hall_hexi_caihua.jpg"),
             "floor_base": str(tex_dir / "hall_floor_base.jpg"),
         }
@@ -885,6 +903,19 @@ def build_ming_hip_roof_bmesh(
                         for lp in f.loops:
                             lp[uv_tr].uv = (0.5, 0.5)
 
+        # Central Imperial Glazed Pagoda Ridge Finial (`宝顶 / 火焰宝珠`) crowning midpoint of upper main ridge (act2_target_a/b!)
+        bd_z = z_top - ridge_sag + 0.40
+        add_cylinder(bm_trim, 0.0, y_center, bd_z, bd_z + 0.14, 0.25, 0.20, segs=8)
+        add_cylinder(bm_trim, 0.0, y_center, bd_z + 0.14, bd_z + 0.28, 0.17, 0.24, segs=8)
+        ret_orb = bmesh.ops.create_icosphere(bm_trim, subdivisions=1, radius=0.22)
+        bmesh.ops.scale(bm_trim, verts=ret_orb["verts"], vec=(1.0, 1.0, 1.25))
+        bmesh.ops.translate(bm_trim, verts=ret_orb["verts"], vec=(0.0, y_center, bd_z + 0.46))
+        for v in ret_orb["verts"]:
+            for f in v.link_faces:
+                for lp in f.loops:
+                    lp[uv_tr].uv = (0.5, 0.5)
+        add_cylinder(bm_trim, 0.0, y_center, bd_z + 0.66, bd_z + 1.08, 0.11, 0.018, segs=8)
+
 
 # ---------------------------------------------------------------------------
 # 4. DENSE POLYCHROME MING DOUGONG BRACKETS + CARVED FRETWORK SPANDRELS
@@ -954,9 +985,17 @@ def build_zixiao_hall():
         metallic=0.0, roughness=0.88,
         base_tex=tex["wall_base"], nor_tex=tex["wall_nor"], nor_strength=1.15
     )
-    mat_pillar = make_pbr("MAT_Hall_CinnabarPillar", srgb_to_lin("#581D15"), metallic=0.02, roughness=0.70)
-    mat_stone_base = make_pbr("MAT_Hall_HanbaiyuBase", srgb_to_lin("#7C8287"), metallic=0.0, roughness=0.90)
-    mat_stone_sill = make_pbr("MAT_Hall_GraniteSill", srgb_to_lin("#747A80"), metallic=0.0, roughness=0.90)
+    mat_pillar = make_pbr("MAT_Hall_CinnabarPillar", srgb_to_lin("#521A13"), metallic=0.02, roughness=0.72)
+    mat_stone_base = make_pbr(
+        "MAT_Hall_HanbaiyuBase", (1.0, 1.0, 1.0, 1.0),
+        metallic=0.0, roughness=0.92,
+        base_tex=tex["stone_base"], nor_tex=tex["stone_nor"], nor_strength=1.45
+    )
+    mat_stone_sill = make_pbr(
+        "MAT_Hall_GraniteSill", (1.0, 1.0, 1.0, 1.0),
+        metallic=0.0, roughness=0.92,
+        base_tex=tex["stone_base"], nor_tex=tex["stone_nor"], nor_strength=1.35
+    )
     mat_lattice = make_pbr(
         "MAT_Hall_Lattice", (1.0, 1.0, 1.0, 1.0),
         metallic=0.02, roughness=0.78,
@@ -969,7 +1008,7 @@ def build_zixiao_hall():
     )
     mat_caihua = make_pbr(
         "MAT_Hall_HexiCaihua", (1.0, 1.0, 1.0, 1.0),
-        metallic=0.06, roughness=0.68,
+        metallic=0.05, roughness=0.72,
         base_tex=tex["caihua_base"]
     )
     mat_plaques = make_pbr(
@@ -977,7 +1016,7 @@ def build_zixiao_hall():
         metallic=0.14, roughness=0.42,
         base_tex=tex["plaques_atlas"]
     )
-    mat_gold = make_pbr("MAT_Hall_AntiqueGold", srgb_to_lin("#A68442"), metallic=0.80, roughness=0.40)
+    mat_gold = make_pbr("MAT_Hall_AntiqueGold", srgb_to_lin("#7E6334"), metallic=0.78, roughness=0.44)
     mat_tile = make_pbr(
         "MAT_Hall_PeacockGlazeTile", (1.0, 1.0, 1.0, 1.0),
         metallic=0.04, roughness=0.44,
@@ -985,10 +1024,11 @@ def build_zixiao_hall():
         double_sided=True
     )
     mat_ridge_glaze = make_pbr("MAT_Hall_RidgeGoldGlaze", srgb_to_lin("#1D4E55"), metallic=0.06, roughness=0.44, double_sided=True)
-    mat_cedar = make_pbr("MAT_Hall_DarkCedar", srgb_to_lin("#2E1B12"), metallic=0.0, roughness=0.88, double_sided=True)
-    mat_rafters = make_pbr("MAT_Hall_EaveRafters", srgb_to_lin("#6A3D28"), metallic=0.0, roughness=0.82, double_sided=True)
-    mat_dougong_teal = make_pbr("MAT_Hall_DougongPolychrome", srgb_to_lin("#246068"), metallic=0.04, roughness=0.68)
-    mat_dougong_red = make_pbr("MAT_Hall_DougongCrimson", srgb_to_lin("#6B241A"), metallic=0.03, roughness=0.70)
+    # Deep shadowed aged walnut-umber eaves & rafters (ZERO pale pinkish-white sawtooth teeth!)
+    mat_cedar = make_pbr("MAT_Hall_DarkCedar", srgb_to_lin("#150E09"), metallic=0.0, roughness=0.92, double_sided=True)
+    mat_rafters = make_pbr("MAT_Hall_EaveRafters", srgb_to_lin("#291A12"), metallic=0.0, roughness=0.88, double_sided=True)
+    mat_dougong_teal = make_pbr("MAT_Hall_DougongPolychrome", srgb_to_lin("#18444A"), metallic=0.04, roughness=0.72)
+    mat_dougong_red = make_pbr("MAT_Hall_DougongCrimson", srgb_to_lin("#451812"), metallic=0.03, roughness=0.74)
     mat_floor = make_pbr(
         "MAT_Hall_InteriorFloor", (1.0, 1.0, 1.0, 1.0),
         metallic=0.04, roughness=0.78,
@@ -1028,28 +1068,29 @@ def build_zixiao_hall():
 
     # Front 6 main exterior columns (5 bays: X = ±2.30, ±6.10, ±9.90) + Rear outer columns
     for cx in (-9.90, -6.10, -2.30, 2.30, 6.10, 9.90):
-        # Pale sculpted Hanbaiyu stone drum base (柱础) matching act2_target_a/b!
-        add_cylinder(bm_base, cx, -0.18, 0.0, 0.24, 0.39, 0.34, segs=12)
-        add_cylinder(bm_base, cx, -0.18, 0.22, 0.40, 0.32, 0.26, segs=12)
+        # Carved weathered grey bluestone square plinth + stepped octagonal lotus drum base (`柱础`, ZERO bare white cylinders!)
+        add_box(bm_base, cx, -0.18, 0.11, 0.78, 0.78, 0.22, uv_box=0.8)
+        add_cylinder(bm_base, cx, -0.18, 0.20, 0.42, 0.36, 0.27, segs=8)
         add_cylinder(bm_pil,  cx, -0.18, 0.36, 5.95, 0.245, 0.218, segs=14)
         if abs(cx) >= 5.5:
-            add_cylinder(bm_base, cx, HALL_D - 0.12, 0.0, 0.38, 0.35, 0.27, segs=10)
+            add_box(bm_base, cx, HALL_D - 0.12, 0.11, 0.72, 0.72, 0.22, uv_box=0.8)
+            add_cylinder(bm_base, cx, HALL_D - 0.12, 0.20, 0.40, 0.33, 0.26, segs=8)
             add_cylinder(bm_pil,  cx, HALL_D - 0.12, 0.36, 5.95, 0.23, 0.21, segs=12)
 
     # 6 Monumental Interior Ming Cinnabar 金柱 Pillars (X = ±2.75, Y = 1.60 / 4.70 / 8.05)
     for py in (1.60, 4.70, 8.05):
         for sd in (-1.0, 1.0):
             px = sd * 2.75
-            add_cylinder(bm_base, px, py, 0.0, 0.40, 0.32, 0.25, segs=12)
+            add_cylinder(bm_base, px, py, 0.0, 0.40, 0.32, 0.25, segs=10)
             add_cylinder(bm_pil,  px, py, 0.36, 5.00, 0.21, 0.19, segs=14)
 
-    # Upper Story Second-Tier Red Clerestory Pavilion (X in [-7.80, +7.80], Y in [0.98, 7.42], Z in [6.85, 9.45])
+    # Upper Story Second-Tier Clerestory Pavilion packed with HeXi Caihua bands + dark framed mullions (ZERO bare bright-red wall!)
     add_box(bm_wall, 0.0, HALL_Y_MID, 8.12, 15.60, 6.44, 2.55, uv_box=0.25)
     for ux in (-7.65, -4.60, -1.65, 1.65, 4.60, 7.65):
-        add_cylinder(bm_pil, ux, 0.88, 6.85, 9.42, 0.195, 0.175, segs=10)
-    # Recessed lower sill band + upper HeXi Caihua painted beam frieze directly crowning the upper red wall!
-    add_box(bm_wall, 0.0, 0.78, 7.20, 15.70, 0.20, 0.52, uv_box=0.35)
-    add_uv_quad_box(bm_up_ch, 0.0, 0.80, 9.04, 15.50, 0.24, 0.56, 0.0, 3.0, 0.02, 0.98)
+        add_cylinder(bm_pil, ux, 0.86, 6.85, 9.42, 0.195, 0.175, segs=10)
+    # Lower painted HeXi Caihua frieze band + Upper painted HeXi Caihua architrave directly below dense upper dougong!
+    add_uv_quad_box(bm_up_ch, 0.0, 0.80, 7.42, 15.50, 0.24, 0.56, 0.0, 3.0, 0.02, 0.98)
+    add_uv_quad_box(bm_up_ch, 0.0, 0.80, 9.04, 15.50, 0.24, 0.62, 0.0, 3.0, 0.02, 0.98)
 
     join_meshes([
         make_obj("W_Red", bm_wall, mat_red_wall, smooth=False),
@@ -1083,6 +1124,19 @@ def build_zixiao_hall():
             use_lit = allow_lit and (count == 1 or (x0 < -2.4 and i >= 2))
             bm_target = bm_lat_lit if use_lit else bm_lat
             add_uv_quad_box(bm_target, cx, 0.08, 2.22, pw - 0.035, 0.10, 3.92, 0.01, 0.99, 0.01, 0.99)
+
+    # Upper Story Clerestory Recessed Carved Lattice Panels (packs the bare upper wall between lower & upper eaves!)
+    upper_cl_bays = [
+        (-7.42, -4.82, 3),
+        (-4.38, -1.88, 3),
+        ( 1.88,  4.38, 3),
+        ( 4.82,  7.42, 3),
+    ]
+    for x0, x1, cnt in upper_cl_bays:
+        pw = (x1 - x0) / cnt
+        for i in range(cnt):
+            cx = x0 + (i + 0.5) * pw
+            add_uv_quad_box(bm_lat, cx, 0.82, 8.20, pw - 0.05, 0.10, 1.08, 0.02, 0.98, 0.42, 0.96)
 
     # Real Ming HeXi Caihua (和玺彩画) painted architrave frieze above ALL 5 bays (Z = 4.28..5.44)
     add_uv_quad_box(bm_frieze, 0.0, -0.02, 4.86, 19.65, 0.24, 1.12, 0.0, 4.0, 0.02, 0.98)
@@ -1118,24 +1172,25 @@ def build_zixiao_hall():
     #   Top-Right (都清外雲): x=1032..2040, y=8..504   -> u=[0.504, 0.996], v=[0.508, 0.992]
     #   Bot-Left  (天六判始): x=8..1016,    y=520..1016 -> u=[0.004, 0.496], v=[0.008, 0.492]
     #   Bot-Right (紫霄殿):   x=1032..1528, y=520..1016 -> u=[0.504, 0.746], v=[0.008, 0.492]
+    # Refined harmonized plaque proportions (~14% slimmer lower plaques nesting cleanly inside HeXi Caihua beam bays + slim antique gold molding!)
     plaque_specs = [
-        (-4.20, -0.52, 4.92, 3.44, 1.18, math.radians(-11.0), 0.004, 0.496, 0.508, 0.992),  # 協贊中天
-        ( 0.00, -0.58, 5.02, 3.84, 1.32, math.radians(-11.0), 0.504, 0.996, 0.508, 0.992),  # 雲外清都
-        ( 4.20, -0.52, 4.92, 3.44, 1.18, math.radians(-11.0), 0.004, 0.496, 0.008, 0.492),  # 始判六天
-        ( 0.00,  0.40, 8.20, 1.04, 2.08, math.radians( -6.0), 0.504, 0.746, 0.008, 0.492),  # 紫霄殿
+        (-4.20, -0.48, 4.94, 2.94, 0.98, math.radians(-10.0), 0.004, 0.496, 0.508, 0.992),  # 協贊中天
+        ( 0.00, -0.54, 5.02, 3.30, 1.08, math.radians(-10.0), 0.504, 0.996, 0.508, 0.992),  # 雲外清都
+        ( 4.20, -0.48, 4.94, 2.94, 0.98, math.radians(-10.0), 0.004, 0.496, 0.008, 0.492),  # 始判六天
+        ( 0.00,  0.44, 8.22, 0.98, 1.98, math.radians( -6.0), 0.504, 0.746, 0.008, 0.492),  # 紫霄殿
     ]
     for cx, cy, cz, w, h, tilt, u0, u1, v0, v1 in plaque_specs:
-        add_uv_quad_box(bm_plq, cx, cy, cz, w, 0.11, h, u0, u1, v0, v1, tilt_x=tilt)
+        add_uv_quad_box(bm_plq, cx, cy, cz, w, 0.09, h, u0, u1, v0, v1, tilt_x=tilt)
         rot = Matrix.Rotation(tilt, 3, "X")
         c = Vector((cx, cy, cz))
         for bx, bz, bw, bh in [
-            (0,  h * 0.5 + 0.055, w + 0.24, 0.12),
-            (0, -h * 0.5 - 0.055, w + 0.24, 0.12),
-            (-w * 0.5 - 0.055, 0, 0.12, h + 0.14),
-            ( w * 0.5 + 0.055, 0, 0.12, h + 0.14),
+            (0,  h * 0.5 + 0.028, w + 0.11, 0.056),
+            (0, -h * 0.5 - 0.028, w + 0.11, 0.056),
+            (-w * 0.5 - 0.028, 0, 0.056, h + 0.08),
+            ( w * 0.5 + 0.028, 0, 0.056, h + 0.08),
         ]:
-            p = c + rot @ Vector((bx, 0.01, bz))
-            add_box(bm_plq_frame, p.x, p.y, p.z, bw, 0.15, bh, rot_euler=(tilt, 0, 0))
+            p = c + rot @ Vector((bx, 0.008, bz))
+            add_box(bm_plq_frame, p.x, p.y, p.z, bw, 0.12, bh, rot_euler=(tilt, 0, 0))
 
     join_meshes([
         make_obj("Plq_Faces", bm_plq, mat_plaques, smooth=False),

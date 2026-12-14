@@ -264,10 +264,84 @@ export function evalDanbiReliefHeight(u: number, v: number): number {
   return Math.min(1.0, Math.max(0.0, h * 0.88 + grain * 0.12));
 }
 
+export function applyWudangBluestoneCraftShader(
+  mat: THREE.MeshStandardMaterial,
+  {
+    cacheKey,
+    baseY,
+    indirectScale = 0.5,
+    directScale = 1.3,
+    mossGain = 0.24,
+    mortarGain = 0.2,
+  }: {
+    readonly cacheKey: string;
+    readonly baseY: number;
+    readonly indirectScale?: number;
+    readonly directScale?: number;
+    readonly mossGain?: number;
+    readonly mortarGain?: number;
+  },
+): THREE.MeshStandardMaterial {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vStoneW;\nvarying vec3 vStoneWN;',
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+         vStoneWN = normalize(mat3(modelMatrix) * objectNormal);`,
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+         vStoneW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vStoneW;
+         varying vec3 vStoneWN;
+         float stHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         // World-space weathered mossy grey Wudang bluestone ashlar blocks, dark mortar seams & damp base patina (ZERO pinkish lavender!)
+         vec2 blockCoord = vec2(vStoneW.x * 1.15 + vStoneW.z * 0.95, (vStoneW.y - ${baseY.toFixed(2)}) * 2.65);
+         float rowIdx = floor(blockCoord.y);
+         vec2 ashCell = vec2(blockCoord.x + mod(rowIdx, 2.0) * 0.5, blockCoord.y);
+         vec2 cellId = floor(ashCell);
+         vec2 cellF = fract(ashCell);
+         float blockVar = 0.88 + 0.24 * stHash(cellId);
+         float mortarH = smoothstep(0.0, 0.055, cellF.y) * (1.0 - smoothstep(0.945, 1.0, cellF.y));
+         float mortarV = smoothstep(0.0, 0.032, cellF.x) * (1.0 - smoothstep(0.968, 1.0, cellF.x));
+         float mortar = mix(1.0 - ${mortarGain.toFixed(2)}, 1.0, mortarH * mortarV);
+         float baseDamp = 1.0 - smoothstep(-0.08, 0.88, vStoneW.y - ${baseY.toFixed(2)});
+         float mossNoise = stHash(floor(vStoneW.xz * 2.2) + floor(vStoneW.y * 2.0));
+         // Neutral-cool aged granite-limestone tint + subtle damp olive-moss weathering along terrace bases
+         diffuseColor.rgb *= vec3(0.96, 0.98, 0.94) * blockVar * mortar;
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.64, 0.52), baseDamp * ${mossGain.toFixed(2)} * (0.55 + 0.45 * mossNoise));`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+         // Liberate real directional shadow-map contrast from bright hemisphere ambient wash!
+         reflectedLight.indirectDiffuse *= ${indirectScale.toFixed(2)};
+         reflectedLight.directDiffuse *= ${directScale.toFixed(2)};`,
+      );
+  };
+  mat.customProgramCacheKey = () => cacheKey;
+  mat.needsUpdate = true;
+  return mat;
+}
+
 export function buildSculpted3DDanbiGeometry(
   width: number,
   length: number,
-  reliefDepth = 0.072,
+  reliefDepth = 0.095,
 ): THREE.BufferGeometry {
   const segX = 64;
   const segZ = 128;
@@ -275,21 +349,28 @@ export function buildSculpted3DDanbiGeometry(
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
+  const cols = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const u = uv.getX(i);
     // Flip v so v=0 is TOP of ramp (-Z) and v=1 is BOTTOM (+Z, facing camera!)
     const v = 1.0 - uv.getY(i);
     const h = evalDanbiReliefHeight(u, v);
     pos.setY(i, h * reliefDepth);
+    // High-contrast carved stone crevice AO baked into vertex colors (neutral-warm granite, ZERO violet!)
+    const cavity = 0.34 + 0.72 * Math.pow(h, 1.15);
+    cols[i * 3] = Math.min(1.0, cavity * 0.96);
+    cols[i * 3 + 1] = Math.min(1.0, cavity * 0.96);
+    cols[i * 3 + 2] = Math.min(1.0, cavity * 0.91);
   }
   pos.needsUpdate = true;
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
   return geo;
 }
 
 export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   if (typeof document === 'undefined') {
-    return createBlankMapSet([142, 148, 152]);
+    return createBlankMapSet([146, 148, 144]);
   }
   const W = 512;
   const H = 1024;
@@ -300,7 +381,7 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   diffCv.height = rghCv.height = H;
   const dCtx = diffCv.getContext('2d');
   const gCtx = rghCv.getContext('2d');
-  if (!dCtx || !gCtx) return createBlankMapSet([142, 148, 152]);
+  if (!dCtx || !gCtx) return createBlankMapSet([146, 148, 144]);
 
   const dImg = dCtx.createImageData(W, H);
   const gImg = gCtx.createImageData(W, H);
@@ -314,18 +395,18 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
       const micro = vnoise(u * 32, v * 64, 32, 64) * 0.55 + vnoise(u * 96, v * 192, 96, 192) * 0.45;
       hBuf[y * W + x] = h * 0.86 + micro * 0.14;
 
-      // Cool weathered grey Wudang bluestone with deep dark carved crevice AO (ZERO flat beige sticker!)
-      const ao = 0.4 + 0.6 * Math.pow(h, 0.82);
-      const weather = 0.88 + (micro - 0.5) * 0.2;
+      // High-contrast chiseled weathered grey Wudang bluestone (dark carved stone beds vs crisp sunlit dragon crests — ZERO lavender!)
+      const ao = 0.26 + 0.74 * Math.pow(h, 1.18);
+      const weather = 0.86 + (micro - 0.5) * 0.24;
       const tone = ao * weather;
-      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(166 * tone)));
-      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(172 * tone)));
-      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(176 * tone)));
+      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(176 * tone)));
+      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(176 * tone)));
+      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(168 * tone)));
       dImg.data[idx + 3] = 255;
 
       const rv = Math.min(
         255,
-        Math.max(185, Math.round((0.94 - h * 0.14 + (0.5 - micro) * 0.08) * 255)),
+        Math.max(182, Math.round((0.95 - h * 0.16 + (0.5 - micro) * 0.08) * 255)),
       );
       gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
       gImg.data[idx + 3] = 255;
@@ -333,7 +414,7 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   }
   dCtx.putImageData(dImg, 0, 0);
   gCtx.putImageData(gImg, 0, 0);
-  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 8.5, false, false);
+  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 11.2, false, false);
 
   return {
     map: toTex(diffCv, true, maxAniso, false),
@@ -1054,26 +1135,46 @@ export function buildMingCloisterWings({
   wallRough.repeat.set(9, 1.6);
   wallRough.needsUpdate = true;
 
-  const courtyardWallMat = new THREE.MeshStandardMaterial({
-    map: wallDiff,
-    normalMap: wallNor,
-    normalScale: new THREE.Vector2(1.45, 1.45),
-    roughnessMap: wallRough,
-    color: 0x949ba0,
-    roughness: 0.9,
-    metalness: 0.0,
-    envMapIntensity: 0.16,
-  });
-  const poolCurbMat = new THREE.MeshStandardMaterial({
-    map: materials.stoneDiff,
-    normalMap: materials.stoneNor,
-    normalScale: new THREE.Vector2(1.35, 1.35),
-    roughnessMap: materials.stoneRough,
-    color: 0x9ea5aa,
-    roughness: 0.88,
-    metalness: 0.0,
-    envMapIntensity: 0.16,
-  });
+  const courtyardWallMat = applyWudangBluestoneCraftShader(
+    new THREE.MeshStandardMaterial({
+      map: wallDiff,
+      normalMap: wallNor,
+      normalScale: new THREE.Vector2(1.55, 1.55),
+      roughnessMap: wallRough,
+      color: 0x8f938f,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
+    }),
+    {
+      cacheKey: 'wudang_act2_courtyard_wall_v1',
+      baseY: TERRACE2_Y,
+      indirectScale: 0.52,
+      directScale: 1.28,
+      mossGain: 0.3,
+      mortarGain: 0.24,
+    },
+  );
+  const poolCurbMat = applyWudangBluestoneCraftShader(
+    new THREE.MeshStandardMaterial({
+      map: materials.stoneDiff,
+      normalMap: materials.stoneNor,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: materials.stoneRough,
+      color: 0x959994,
+      roughness: 0.88,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
+    }),
+    {
+      cacheKey: 'wudang_act2_pool_curb_v1',
+      baseY: TERRACE2_Y,
+      indirectScale: 0.52,
+      directScale: 1.28,
+      mossGain: 0.28,
+      mortarGain: 0.2,
+    },
+  );
 
   for (const sd of [-1, 1] as const) {
     const sideDeck = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.36, wingLen + 0.7), stoneMat);
