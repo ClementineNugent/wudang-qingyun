@@ -117,20 +117,20 @@ export function attachTianzhuGoldenHall3D({
   hall3DRoot.add(hitMesh3D);
   interactables.push(hitMesh3D);
 
-  // Soft elevated front morning skylight fill (hoisted to top scene, visible=true permanently -> ZERO NUM_DIR_LIGHTS recompile!)
+  // Warm golden sunrise front-bounce & sky-mirror reflection fill (hoisted to top scene, visible=true permanently -> ZERO NUM_DIR_LIGHTS recompile!)
   const lightHost = root.parent ?? root;
   const bounceTarget = new THREE.Object3D();
-  bounceTarget.position.set(0.0, TERRACE4_Y + 4.2, GOLDEN_HALL_WORLD_Z);
+  bounceTarget.position.set(0.0, TERRACE4_Y + 4.4, GOLDEN_HALL_WORLD_Z);
   lightHost.add(bounceTarget);
 
-  const summitBounceLight = new THREE.DirectionalLight(0xffcb8c, 0.0);
-  summitBounceLight.position.set(0.0, TERRACE4_Y + 9.6, -206.0);
+  const summitBounceLight = new THREE.DirectionalLight(0xffcb7e, 0.0);
+  summitBounceLight.position.set(-7.5, TERRACE4_Y + 8.6, -202.0);
   summitBounceLight.castShadow = false;
   summitBounceLight.target = bounceTarget;
   summitBounceLight.visible = true;
   lightHost.add(summitBounceLight);
 
-  // Focused warm burnt-amber 600-year Eternal Lamp glow inside the ajar central bronze lattice doors
+  // Focused warm golden-amber 600-year Eternal Lamp radiance inside the ajar central bronze lattice doors
   const lampHaloMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -152,22 +152,66 @@ export function attachTianzhuGoldenHall3D({
       uniform float uStrength;
       varying vec2 vUv;
       void main() {
-        vec2 c = (vUv - vec2(0.5, 0.44)) * vec2(2.05, 1.85);
+        vec2 c = (vUv - vec2(0.5, 0.46)) * vec2(2.05, 1.75);
         float r2 = dot(c, c);
         if (r2 > 1.0) discard;
-        float flick = 0.88 + 0.12 * sin(uTime * 2.9) * cos(uTime * 1.65 + 0.6);
-        float a = exp(-r2 * 5.2) * (1.0 - smoothstep(0.28, 1.0, r2)) * flick * uStrength * 0.38;
+        float flick = 0.90 + 0.10 * sin(uTime * 2.9) * cos(uTime * 1.65 + 0.6);
+        float core = exp(-r2 * 6.5) * 0.65;
+        float aura = exp(-r2 * 2.6) * 0.42;
+        float a = (core + aura) * (1.0 - smoothstep(0.32, 1.0, r2)) * flick * uStrength * 0.66;
         if (!(a >= 0.004)) discard;
-        gl_FragColor = vec4(0.98, 0.48, 0.12, a);
+        vec3 col = mix(vec3(0.96, 0.46, 0.10), vec3(1.18, 0.82, 0.34), clamp(core * 1.6, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.72));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
-  const lampHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.3), lampHaloMat);
-  lampHaloMesh.position.set(0.0, 3.1, 2.55);
+  const lampHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.2), lampHaloMat);
+  lampHaloMesh.position.set(0.0, 3.18, 2.38);
   lampHaloMesh.renderOrder = 3;
   hall3DRoot.add(lampHaloMesh);
+
+  // Subtle warm golden sanctuary doorway light spill across the top marble landing & Danbi steps
+  const doorSpillMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uStrength: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uStrength;
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - vec2(0.5, 0.18)) * vec2(2.2, 1.35);
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float flick = 0.92 + 0.08 * sin(uTime * 2.4 + 0.7);
+        float spill = exp(-r2 * 3.8) * smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.35, 1.0, r2));
+        float a = spill * flick * uStrength * 0.34;
+        if (!(a >= 0.004)) discard;
+        gl_FragColor = vec4(vec3(1.06, 0.64, 0.20), clamp(a, 0.0, 0.38));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const doorSpillMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.4), doorSpillMat);
+  doorSpillMesh.rotation.x = -Math.PI * 0.5;
+  doorSpillMesh.position.set(0.0, 1.76, 4.15);
+  doorSpillMesh.renderOrder = 3;
+  hall3DRoot.add(doorSpillMesh);
 
   // Shared uniforms driving continuous Three-Heaven-Gates mist veil + staggered ridge->body dawn light!
   const veilUniforms = {
@@ -234,11 +278,11 @@ export function attachTianzhuGoldenHall3D({
           float p1 = texture2D(uMap, fract(uv1)).r;
           float p2 = texture2D(uMap, fract(uv2)).r;
           float billow = smoothstep(0.14, 0.78, p1 * 0.65 + p2 * 0.35);
-          // Linear-space calibration matched to FOG_MIST_GATE (0.36, 0.47, 0.58): cool slate belly, warm gold rim
-          vec3 bellyCol = mix(uFogColor * 0.84, vec3(0.24, 0.33, 0.43), 0.38 * (1.0 - uWarmTint));
-          vec3 rimCol = mix(uFogColor * 1.06, vec3(0.96, 0.64, 0.28), uWarmTint);
-          vec3 col = mix(bellyCol, rimCol, smoothstep(0.26, 0.90, vUv.y));
-          float a = clamp(oval * (0.36 + 0.64 * billow) * uOpacity, 0.0, uMaxAlpha);
+          // Linear-space sunlit golden-apricot rim & warm mountain-mist belly (zero flat cold-grey fog wall!)
+          vec3 bellyCol = mix(uFogColor * 0.78, vec3(0.46, 0.38, 0.40), 0.42 + 0.25 * uWarmTint);
+          vec3 rimCol = mix(uFogColor * 1.04, vec3(1.06, 0.76, 0.42), clamp(uWarmTint * 1.15, 0.0, 1.0));
+          vec3 col = mix(bellyCol, rimCol, smoothstep(0.22, 0.88, vUv.y));
+          float a = clamp(oval * (0.34 + 0.66 * billow) * uOpacity, 0.0, uMaxAlpha);
           if (!(a >= 0.006)) discard;
           gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
@@ -251,8 +295,8 @@ export function attachTianzhuGoldenHall3D({
   const hallCloudCurtains: HallCloudCurtain[] = [];
   const pedestalMistWisps: PedestalMistWisp[] = [];
   if (puffTexs.length > 0) {
-    // 3 Wide Translucent Silk-Mist Cloud Banks: softly veil the Golden Hall while climbing stairs,
-    // letting a poetic silhouette & reflection breathe through by ALT 1492M, then parting cleanly BEFORE Xuanwu condenses!
+    // 3 Translucent Silk-Mist Cloud Banks: veil the Golden Hall while climbing Three Heaven Gates,
+    // then part wide & low into sunlit flanking golden-apricot cloud wisps before reaching the Sky-Mirror!
     const curtainSpecs: ReadonlyArray<{
       readonly bx: number;
       readonly by: number;
@@ -266,43 +310,42 @@ export function attachTianzhuGoldenHall3D({
       readonly texIdx: number;
       readonly tier: 'lower' | 'upper';
     }> = [
-      // Lower flank curtains strictly top out at y=21.3 (below RoofPeak projection y=21.98 at z=-216.5) so lifting upper truly unveils ridge first!
       {
-        bx: -6.0,
-        by: TERRACE4_Y + 1.6,
-        bz: -216.5,
-        w: 30.0,
-        h: 7.4,
+        bx: -6.5,
+        by: TERRACE4_Y + 1.3,
+        bz: -217.0,
+        w: 26.0,
+        h: 6.4,
         side: -1,
-        spread: 13.5,
-        lift: 0.9,
-        op: 0.76,
+        spread: 21.0,
+        lift: -0.6,
+        op: 0.62,
         texIdx: 0,
         tier: 'lower',
       },
       {
-        bx: 6.0,
-        by: TERRACE4_Y + 1.7,
-        bz: -217.5,
-        w: 30.0,
-        h: 7.4,
+        bx: 6.5,
+        by: TERRACE4_Y + 1.4,
+        bz: -217.8,
+        w: 26.0,
+        h: 6.4,
         side: 1,
-        spread: 13.5,
-        lift: 0.9,
-        op: 0.76,
+        spread: 21.0,
+        lift: -0.6,
+        op: 0.62,
         texIdx: 1,
         tier: 'lower',
       },
       {
         bx: 0.0,
         by: TERRACE4_Y + 6.4,
-        bz: -220.2,
-        w: 38.0,
-        h: 10.6,
+        bz: -220.6,
+        w: 34.0,
+        h: 9.6,
         side: 0,
         spread: 0.0,
-        lift: 6.4,
-        op: 0.78,
+        lift: 9.2,
+        op: 0.64,
         texIdx: 2,
         tier: 'upper',
       },
@@ -310,7 +353,7 @@ export function attachTianzhuGoldenHall3D({
     for (const cs of curtainSpecs) {
       const tex = puffTexs[cs.texIdx % puffTexs.length];
       if (!tex) continue;
-      const mat = makeHallCloudMat(tex, { warmTint: 0.26, maxAlpha: 0.95 });
+      const mat = makeHallCloudMat(tex, { warmTint: 0.42, maxAlpha: 0.84 });
       registerPuffUniform?.(
         cs.texIdx,
         mat.uniforms.uMap as THREE.IUniform<THREE.Texture> | undefined,
@@ -323,22 +366,22 @@ export function attachTianzhuGoldenHall3D({
       hallCloudCurtains.push({ mesh, mat, ...cs });
     }
 
-    // 2 Whisper-Soft Low Sunrise Mist Wisps hugging left/right base corners of the marble terrace (stitches 3D hall into cloud sea!)
+    // 2 Whisper-Soft Low Sunrise Cloud Wisps cradling ONLY the outer Tianzhu rock flanks behind the marble terrace (NEVER blocking pedestal/stairs!)
     const wispSpecs = [
-      { bx: -6.4, by: TERRACE4_Y + 1.15, bz: -228.8, w: 12.0, h: 3.4, phase: 0.4, texIdx: 3 },
-      { bx: 6.4, by: TERRACE4_Y + 1.2, bz: -229.0, w: 12.0, h: 3.4, phase: 2.3, texIdx: 0 },
+      { bx: -11.4, by: TERRACE4_Y + 0.55, bz: -234.8, w: 15.0, h: 3.6, phase: 0.4, texIdx: 3 },
+      { bx: 11.4, by: TERRACE4_Y + 0.6, bz: -235.0, w: 15.0, h: 3.6, phase: 2.3, texIdx: 0 },
     ] as const;
     for (const ws of wispSpecs) {
       const tex = puffTexs[ws.texIdx % puffTexs.length];
       if (!tex) continue;
-      const mat = makeHallCloudMat(tex, { warmTint: 0.48, maxAlpha: 0.42 });
+      const mat = makeHallCloudMat(tex, { warmTint: 0.72, maxAlpha: 0.34 });
       registerPuffUniform?.(
         ws.texIdx,
         mat.uniforms.uMap as THREE.IUniform<THREE.Texture> | undefined,
       );
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(ws.w, ws.h), mat);
       mesh.position.set(ws.bx, ws.by, ws.bz);
-      mesh.renderOrder = 3;
+      mesh.renderOrder = 2;
       mesh.visible = false;
       root.add(mesh);
       pedestalMistWisps.push({ mesh, mat, bx: ws.bx, phase: ws.phase });
@@ -389,8 +432,22 @@ export function attachTianzhuGoldenHall3D({
     {
       isRock = false,
       isRoof = false,
+      isBeasts = false,
+      isBronze = false,
+      isMarble = false,
+      isSoffit = false,
+      isLamp = false,
       keySuffix = 'std',
-    }: { readonly isRock?: boolean; readonly isRoof?: boolean; readonly keySuffix?: string } = {},
+    }: {
+      readonly isRock?: boolean;
+      readonly isRoof?: boolean;
+      readonly isBeasts?: boolean;
+      readonly isBronze?: boolean;
+      readonly isMarble?: boolean;
+      readonly isSoffit?: boolean;
+      readonly isLamp?: boolean;
+      readonly keySuffix?: string;
+    } = {},
   ): void {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uHallTime = veilUniforms.uHallTime;
@@ -400,7 +457,15 @@ export function attachTianzhuGoldenHall3D({
       shader.uniforms.uRidgeLight = veilUniforms.uRidgeLight;
       shader.uniforms.uBodyLight = veilUniforms.uBodyLight;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vHallWorldPos;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vHallWorldPos;\nvarying vec3 vHallWorldNormal;',
+        )
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+           vHallWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+        )
         .replace(
           '#include <worldpos_vertex>',
           `#include <worldpos_vertex>
@@ -416,45 +481,98 @@ export function attachTianzhuGoldenHall3D({
            uniform float uHallInspect;
            uniform float uRidgeLight;
            uniform float uBodyLight;
-           varying vec3 vHallWorldPos;`,
+           varying vec3 vHallWorldPos;
+           varying vec3 vHallWorldNormal;`,
         )
         .replace(
           '#include <tonemapping_fragment>',
           `float hRel = vHallWorldPos.y - uTerraceY;
-           float ridgeBand = ${isRoof ? 'smoothstep(4.15, 7.2, hRel)' : '0.0'};
-           float eastGraze = 0.52 + 0.48 * (1.0 - smoothstep(-5.2, 4.2, vHallWorldPos.x));
+           vec3 hN = normalize(vHallWorldNormal + vec3(0.0, 0.0001, 0.0));
+           vec3 hV = normalize(cameraPosition - vHallWorldPos);
+           float hNdv = clamp(abs(dot(hN, hV)), 0.0, 1.0);
+           float hFres = pow(max(1.0 - hNdv, 0.0001), 2.6);
+           float ridgeBand = ${isRoof ? 'smoothstep(3.8, 6.8, hRel)' : '0.0'};
+           float eastGraze = 0.58 + 0.42 * (1.0 - smoothstep(-5.2, 4.2, vHallWorldPos.x));
            float dawnReveal = clamp(max(uHallInspect, max(uBodyLight, uRidgeLight * ridgeBand * eastGraze)), 0.0, 1.0);
-           // Linear-space shadow cool-slate tint until warm dawn descends ridge -> bronze hall body
-           vec3 coolShadow = gl_FragColor.rgb * vec3(0.46, 0.56, 0.70);
+           // Linear-space shadow cool-slate tint ONLY while shrouded during Three Heaven Gates climb
+           vec3 coolShadow = gl_FragColor.rgb * vec3(0.56, 0.62, 0.72);
            gl_FragColor.rgb = mix(coolShadow, gl_FragColor.rgb, dawnReveal);
+           vec3 doorPos = vec3(0.0, uTerraceY + 2.85, -230.2);
+           vec3 dDoorV = vHallWorldPos - doorPos;
+           float doorGlow = exp(-dot(dDoorV, dDoorV) * 0.72) * (1.0 - smoothstep(0.55, 1.35, abs(vHallWorldPos.x))) * uBodyLight;
            ${
              isRoof
                ? `
-           float firstGlint = ridgeBand * eastGraze * uRidgeLight * (1.0 - uBodyLight * 0.65) * (1.0 - uHallInspect);
-           gl_FragColor.rgb += gl_FragColor.rgb * vec3(0.36, 0.22, 0.07) * firstGlint;`
+           // 24K Yongle fire-gilded bronze roof tiles & beasts: deep warm bronze troughs + gleaming burnished antique-gold ribs & sunrise rim!
+           float roofLuma = dot(gl_FragColor.rgb, vec3(0.30, 0.58, 0.12));
+           float valleyDepth = smoothstep(0.08, 0.48, roofLuma);
+           vec3 antiqueGold = mix(vec3(0.10, 0.062, 0.024), vec3(roofLuma) * vec3(${isBeasts ? '1.28, 0.90, 0.36' : '1.16, 0.80, 0.32'}), 0.34 + 0.66 * valleyDepth);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, antiqueGold, ${isBeasts ? '0.70' : '0.68'} * dawnReveal);
+           vec3 lFront = normalize(vec3(-0.34, 0.50, 0.79));
+           vec3 lBack = normalize(vec3(-0.18, 0.42, -0.88));
+           vec3 hFront = normalize(lFront + hV);
+           float frontSpec = pow(max(dot(hN, hFront), 0.0001), ${isBeasts ? '26.0' : '34.0'});
+           float backRim = pow(max(dot(hN, lBack) * 0.5 + 0.5, 0.0001), 2.0) * hFres;
+           float upCatch = smoothstep(-0.1, 0.75, hN.y);
+           gl_FragColor.rgb += vec3(1.18, 0.78, 0.26) * (frontSpec * ${isBeasts ? '0.40' : '0.28'} + backRim * ${isBeasts ? '0.72' : '0.50'} + hFres * upCatch * ${isBeasts ? '0.26' : '0.16'}) * dawnReveal;
+           float firstGlint = ridgeBand * eastGraze * uRidgeLight * (1.0 - uHallInspect);
+           gl_FragColor.rgb += vec3(0.38, 0.22, 0.06) * (0.30 + 0.70 * roofLuma) * firstGlint;`
                : ''
            }
-           // 1. Subtle 1612m linear aerial perspective fusion on Sky-Mirror vista (drops to 0 on 3D Inspect)
+           ${
+             isBronze
+               ? `
+           // Rich Yongle antique dark patinated bronze side bays vs glowing warm amber-gold central Eternal Lamp sanctuary doorway!
+           float brLuma = dot(gl_FragColor.rgb, vec3(0.30, 0.58, 0.12));
+           vec3 warmBronze = vec3(brLuma) * vec3(0.92, 0.64, 0.28);
+           float sideBayShade = mix(0.84, 0.40, smoothstep(0.72, 1.48, abs(vHallWorldPos.x)));
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, warmBronze, 0.68 * dawnReveal) * sideBayShade;
+           float frontFace = clamp(hN.z * 0.65 + 0.35, 0.0, 1.0);
+           gl_FragColor.rgb += vec3(0.14, 0.085, 0.026) * (0.24 + 0.76 * frontFace) * (0.26 + 0.74 * brLuma) * sideBayShade * dawnReveal;
+           gl_FragColor.rgb += vec3(0.86, 0.54, 0.18) * hFres * 0.18 * sideBayShade * dawnReveal;
+           gl_FragColor.rgb += vec3(1.42, 0.68, 0.14) * doorGlow * 1.15;`
+               : ''
+           }
+           ${
+             isSoffit
+               ? `
+           // Deep shadowed bronze eave soffits kissed softly by warm sky-mirror reflection bounce
+           gl_FragColor.rgb += vec3(0.11, 0.068, 0.028) * clamp(-hN.y * 0.7 + 0.3, 0.0, 1.0) * dawnReveal;`
+               : ''
+           }
+           ${
+             isMarble
+               ? `
+           // Crisp pale weathered Hanbaiyu white marble Sumeru pedestal & Danbi steps with carved relief depth & warm sunrise bounce
+           float mLuma = dot(gl_FragColor.rgb, vec3(0.30, 0.58, 0.12));
+           vec3 hanbaiyu = mix(gl_FragColor.rgb, vec3(mLuma) * vec3(1.04, 1.00, 0.94), 0.38);
+           float baseAo = mix(0.62, 1.0, smoothstep(0.0, 0.38, hRel));
+           float sunSideM = clamp(dot(hN, normalize(vec3(-0.32, 0.68, 0.66))) * 0.5 + 0.5, 0.0, 1.0);
+           gl_FragColor.rgb = hanbaiyu * baseAo * (0.86 + 0.24 * sunSideM * dawnReveal);
+           gl_FragColor.rgb += vec3(0.10, 0.072, 0.038) * sunSideM * dawnReveal;
+           gl_FragColor.rgb += vec3(0.96, 0.52, 0.15) * doorGlow * 0.38;`
+               : ''
+           }
+           // Ultra-clean 1612m golden aerial perspective (ZERO milky grey fog wall obscuring Golden Hall at Shot A or Shot B!)
            float hallDist = length(cameraPosition - vHallWorldPos);
            float mistWisp = 0.5 + 0.5 * sin(vHallWorldPos.x * 0.28 - uHallTime * 0.34 + vHallWorldPos.y * 0.36);
-           float aerialHaze = (0.12 + 0.04 * (1.0 - smoothstep(uTerraceY + 0.5, uTerraceY + 5.5, vHallWorldPos.y))) * (1.0 - uHallInspect);
-           // 2. Staggered mist shroud: upper ridge clears before lower bronze body so outline precedes full illumination
-           float bodyVeilBoost = (1.0 - dawnReveal) * 0.56 * (1.0 - uHallInspect);
-           float farVeil = smoothstep(34.0, 62.0, hallDist) * (1.0 - uHallInspect * 0.96);
-           float totalMist = clamp(max(aerialHaze, max(farVeil * (0.62 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.80);
-           vec3 dawnMistTone = mix(uHallMistCol * 0.92, vec3(0.42, 0.32, 0.22), 0.16 * uBodyLight);
+           float aerialHaze = ${isLamp ? '0.0' : '(0.028 + 0.016 * (1.0 - smoothstep(uTerraceY + 0.5, uTerraceY + 5.5, vHallWorldPos.y))) * (1.0 - uHallInspect)'};
+           float bodyVeilBoost = ${isLamp ? '0.0' : '(1.0 - dawnReveal) * 0.24 * (1.0 - uHallInspect)'};
+           float farVeil = ${isLamp ? '0.0' : 'smoothstep(54.0, 92.0, hallDist) * (1.0 - uHallInspect * 0.96)'};
+           float totalMist = clamp(max(aerialHaze, max(farVeil * (0.56 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.72);
+           vec3 dawnMistTone = mix(uHallMistCol * 0.94, vec3(0.84, 0.60, 0.34), 0.42 * uBodyLight);
            ${
              isRock
                ? `
-           float cloudSink = 1.0 - smoothstep(uTerraceY - 7.4, uTerraceY - 1.2, vHallWorldPos.y);
-           totalMist = max(totalMist, cloudSink * 0.88);`
+           float cloudSink = 1.0 - smoothstep(uTerraceY - 7.4, uTerraceY - 1.3, vHallWorldPos.y);
+           totalMist = max(totalMist, cloudSink * 0.86);`
                : ''
            }
            gl_FragColor.rgb = mix(gl_FragColor.rgb, dawnMistTone * (0.96 + 0.06 * mistWisp), totalMist);
            #include <tonemapping_fragment>`,
         );
     };
-    m.customProgramCacheKey = () => `tianzhu_golden_hall_veil_v7_${keySuffix}`;
+    m.customProgramCacheKey = () => `tianzhu_golden_hall_veil_v8_${keySuffix}`;
   }
 
   function configureGoldenHallModel(model: THREE.Object3D): boolean {
@@ -476,44 +594,53 @@ export function attachTianzhuGoldenHall3D({
         if (!m || !(m instanceof THREE.MeshStandardMaterial)) continue;
         const mn = m.name || '';
         if (m.map) m.map.anisotropy = 4;
-        let baseEnv = 0.28;
+        let baseEnv = 0.36;
         let role: HallPbrMatEntry['role'] = 'body';
         if (mn.includes('GildedBeasts')) {
-          baseEnv = 1.62;
+          baseEnv = 1.78;
           role = 'ridge';
-          m.metalness = 0.9;
-          m.roughness = 0.28;
-          applyCloudVeilHook(m, { isRoof: true, keySuffix: 'beasts' });
+          m.color.setHex(0xffdf94);
+          m.metalness = 0.88;
+          m.roughness = 0.24;
+          applyCloudVeilHook(m, { isRoof: true, isBeasts: true, keySuffix: 'beasts' });
         } else if (mn.includes('GildedTiles')) {
           baseEnv = 1.48;
           role = 'ridge';
-          m.metalness = 0.86;
-          m.roughness = 0.31;
+          m.color.setHex(0xf2cc82);
+          m.metalness = 0.84;
+          m.roughness = 0.3;
           applyCloudVeilHook(m, { isRoof: true, keySuffix: 'tiles' });
         } else if (mn.includes('EaveSoffit')) {
-          // Deep velvety matte shadowed bronze underside — ZERO bright white HDRI cutout!
-          baseEnv = 0.08;
+          // Deep velvety warm shadowed bronze underside — ZERO bright white HDRI cutout!
+          baseEnv = 0.12;
           role = 'soffit';
-          m.metalness = 0.12;
-          m.roughness = 0.92;
-          applyCloudVeilHook(m, { keySuffix: 'soffit' });
+          m.color.setHex(0x322216);
+          m.metalness = 0.22;
+          m.roughness = 0.88;
+          applyCloudVeilHook(m, { isSoffit: true, keySuffix: 'soffit' });
         } else if (mn.includes('DarkBronze')) {
-          baseEnv = 0.48;
+          baseEnv = 0.64;
+          m.color.setHex(0xb48a54);
           m.metalness = 0.7;
-          m.roughness = 0.56;
-          applyCloudVeilHook(m, { keySuffix: 'bronze' });
+          m.roughness = 0.48;
+          applyCloudVeilHook(m, { isBronze: true, keySuffix: 'bronze' });
         } else if (mn.includes('Marble')) {
-          baseEnv = 0.24;
-          m.roughness = 0.84;
-          applyCloudVeilHook(m, { keySuffix: 'marble' });
+          baseEnv = 0.48;
+          m.color.setHex(0xe8e2d6);
+          m.roughness = 0.78;
+          m.metalness = 0.02;
+          applyCloudVeilHook(m, { isMarble: true, keySuffix: 'marble' });
         } else if (mn.includes('EternalLamp')) {
-          baseEnv = 0.05;
-          m.emissiveIntensity = 1.9;
+          baseEnv = 0.08;
+          m.color.setHex(0xffd072);
+          m.emissive.setHex(0xff9624);
+          m.emissiveIntensity = 3.8;
           state.lampMat = m;
-          applyCloudVeilHook(m, { keySuffix: 'lamp' });
+          applyCloudVeilHook(m, { isLamp: true, keySuffix: 'lamp' });
         } else if (mn.includes('SummitRock')) {
-          baseEnv = 0.18;
-          m.roughness = 0.94;
+          baseEnv = 0.26;
+          m.color.setHex(0x8c949c);
+          m.roughness = 0.92;
           applyCloudVeilHook(m, { isRock: true, keySuffix: 'rock' });
         } else {
           applyCloudVeilHook(m, { keySuffix: 'other' });
@@ -605,15 +732,48 @@ export function attachTianzhuGoldenHall3D({
         : 0.0
       : THREE.MathUtils.damp(veilUniforms.uHallInspect.value, isInspecting ? 1.0 : 0.0, 5.0, dt);
     const insp = veilUniforms.uHallInspect.value;
-    const rimWarm = dawn ? dawn.cloudRimMix : THREE.MathUtils.smoothstep(summitMix, 0.1, 0.55);
-    const baseUpper = dawn
-      ? dawn.curtainUpperOpen
-      : THREE.MathUtils.smoothstep(-camZ, 174.0, 192.0);
-    const baseLower = dawn
-      ? dawn.curtainLowerOpen
-      : THREE.MathUtils.smoothstep(-camZ, 178.0, 196.0);
-    const baseRidge = dawn ? dawn.ridgeGlintMix : THREE.MathUtils.smoothstep(summitMix, 0.22, 0.72);
-    const baseBody = dawn ? dawn.hallBodyMix : THREE.MathUtils.smoothstep(summitMix, 0.35, 0.88);
+    // Downstream visual reveal remap (keeps computeSummitDawnState contract untouched):
+    // Shrouds Golden Hall while climbing Three Heaven Gates (p < 0.78, camZ > -182.5), then parts curtains wide
+    // and unveils full gilded-bronze hall + white-marble pedestal cleanly as soon as visitor steps onto Terrace 4!
+    const camReveal = THREE.MathUtils.smoothstep(-camZ, 182.5, 187.5);
+    const pWarmBoost = Math.max(
+      THREE.MathUtils.smoothstep(currentP, 0.782, 0.816) * 0.84 +
+        THREE.MathUtils.smoothstep(currentP, 0.855, 0.932) * 0.16,
+      camReveal * 0.86,
+    );
+    const pUpperBoost = Math.max(THREE.MathUtils.smoothstep(currentP, 0.78, 0.812), camReveal);
+    const pLowerBoost = Math.max(THREE.MathUtils.smoothstep(currentP, 0.784, 0.815), camReveal);
+    const pRidgeBoost = Math.max(
+      THREE.MathUtils.smoothstep(currentP, 0.782, 0.816) * 0.92 +
+        THREE.MathUtils.smoothstep(currentP, 0.855, 0.932) * 0.08,
+      camReveal * 0.92,
+    );
+    const pBodyBoost = Math.max(
+      THREE.MathUtils.smoothstep(currentP, 0.788, 0.817) * 0.88 +
+        THREE.MathUtils.smoothstep(currentP, 0.855, 0.93) * 0.12,
+      camReveal * 0.88,
+    );
+
+    const rimWarm = Math.max(
+      dawn ? dawn.cloudRimMix : THREE.MathUtils.smoothstep(summitMix, 0.1, 0.55),
+      pWarmBoost,
+    );
+    const baseUpper = Math.max(
+      dawn ? dawn.curtainUpperOpen : THREE.MathUtils.smoothstep(-camZ, 174.0, 192.0),
+      pUpperBoost,
+    );
+    const baseLower = Math.max(
+      dawn ? dawn.curtainLowerOpen : THREE.MathUtils.smoothstep(-camZ, 178.0, 196.0),
+      pLowerBoost,
+    );
+    const baseRidge = Math.max(
+      dawn ? dawn.ridgeGlintMix : THREE.MathUtils.smoothstep(summitMix, 0.22, 0.72),
+      pRidgeBoost,
+    );
+    const baseBody = Math.max(
+      dawn ? dawn.hallBodyMix : THREE.MathUtils.smoothstep(summitMix, 0.35, 0.88),
+      pBodyBoost,
+    );
     const upperOpen = THREE.MathUtils.lerp(baseUpper, 1.0, insp);
     const lowerOpen = THREE.MathUtils.lerp(baseLower, 1.0, insp);
     const ridgeLight = THREE.MathUtils.lerp(baseRidge, 1.0, insp);
@@ -621,30 +781,29 @@ export function attachTianzhuGoldenHall3D({
     veilUniforms.uRidgeLight.value = ridgeLight;
     veilUniforms.uBodyLight.value = bodyLight;
 
-    // Staggered parting cloud curtains: upper crown lifts first (82%–86% ridge reveal),
-    // lower flanks part next (84%–89% bronze walls & terrace), warming only their upper rims first (78%–82%)!
+    // Staggered parting cloud curtains: part completely before Shot A (p=0.855) into soft sunlit flanking wisps
     const approachFade = THREE.MathUtils.smoothstep(-camZ, 152.0, 168.0);
     for (const c of hallCloudCurtains) {
       const openVal = c.tier === 'upper' ? upperOpen : lowerOpen;
       const curtainAlpha = (1.0 - openVal) * approachFade;
       c.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       c.mat.uniforms.uOpacity!.value = c.op * curtainAlpha;
-      c.mat.uniforms.uWarmTint!.value = 0.04 + 0.56 * rimWarm;
+      c.mat.uniforms.uWarmTint!.value = 0.24 + 0.68 * rimWarm;
       c.mesh.position.x =
         c.bx + c.side * openVal * c.spread + Math.sin(t * 0.22 + c.bz) * 0.55 * driftScale;
       c.mesh.position.y = c.by + openVal * c.lift + Math.cos(t * 0.18 + c.bz) * 0.16 * driftScale;
       c.mesh.visible = curtainAlpha > 0.008 && camZ < -148.0;
     }
 
-    // Whisper-soft low sunrise mist wisps cradling marble pedestal corners (skipped on saver tier)
+    // Whisper-soft low sunrise cloud wisps cradling ONLY the outer Tianzhu rock flanks (skipped on saver tier)
     const wispVis = lowTier
       ? 0.0
       : THREE.MathUtils.smoothstep(bodyLight, 0.15, 0.82) *
-        (1.0 - veilUniforms.uHallInspect.value * 0.65);
+        (1.0 - veilUniforms.uHallInspect.value * 0.7);
     for (const w of pedestalMistWisps) {
       w.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
-      w.mat.uniforms.uOpacity!.value = 0.36 * wispVis;
-      w.mat.uniforms.uWarmTint!.value = 0.18 + 0.38 * bodyLight;
+      w.mat.uniforms.uOpacity!.value = 0.3 * wispVis;
+      w.mat.uniforms.uWarmTint!.value = 0.42 + 0.48 * bodyLight;
       w.mesh.position.x = w.bx + Math.sin(t * 0.16 + w.phase) * 0.95 * driftScale;
       w.mesh.visible = wispVis > 0.01 && camZ < -160.0;
     }
@@ -654,15 +813,15 @@ export function attachTianzhuGoldenHall3D({
       hall3DRoot.visible = inRange;
       hitMesh3D.visible = inRange && (camZ < -186.0 || isInspecting);
 
-      // Role-separated radiance bloom: roof tiles & beasts catch first dawn glint (82%–86%),
-      // while bronze walls, marble pedestal & bounce fill follow as light descends (86%–90%), zero flash!
+      // Role-separated radiance bloom: roof tiles & beasts catch first dawn glint,
+      // while bronze walls, marble pedestal & bounce fill glow warmly across Shot A & Shot B
       const ridgeEnvRamp = THREE.MathUtils.lerp(
-        0.24 + 0.52 * ridgeLight + 0.24 * bodyLight,
+        0.3 + 0.46 * ridgeLight + 0.24 * bodyLight,
         1.0,
         insp,
       );
       const bodyEnvRamp = THREE.MathUtils.lerp(
-        0.22 + 0.16 * ridgeLight + 0.62 * bodyLight,
+        0.28 + 0.18 * ridgeLight + 0.54 * bodyLight,
         1.0,
         insp,
       );
@@ -671,23 +830,25 @@ export function attachTianzhuGoldenHall3D({
           entry.role === 'ridge'
             ? ridgeEnvRamp
             : entry.role === 'soffit'
-              ? 0.45 + 0.55 * bodyLight
+              ? 0.5 + 0.5 * bodyLight
               : bodyEnvRamp;
         entry.mat.envMapIntensity = entry.baseEnv * ramp;
       }
 
       const lampFlick = reducedMotion
         ? 1.0
-        : 1.0 + 0.16 * Math.sin(t * 2.8) * Math.cos(t * 1.7 + 0.4);
+        : 1.0 + 0.14 * Math.sin(t * 2.8) * Math.cos(t * 1.7 + 0.4);
       if (state.lampMat) {
         state.lampMat.emissiveIntensity =
-          (1.95 + (isInspecting ? 0.45 : 0.0)) * lampFlick * (0.14 + 0.86 * bodyLight);
+          (3.25 + (isInspecting ? 0.65 : 0.0)) * lampFlick * (0.18 + 0.82 * bodyLight);
       }
       lampHaloMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
-      lampHaloMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 1.05 : 0.78);
+      lampHaloMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 1.15 : 0.96);
+      doorSpillMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
+      doorSpillMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 0.95 : 0.85);
 
       const bounceStr = Math.max(bodyLight * 0.88 + ridgeLight * 0.12, isInspecting ? 1.0 : 0.0);
-      summitBounceLight.intensity = inRange ? bounceStr * (isInspecting ? 0.78 : 0.62) : 0.0;
+      summitBounceLight.intensity = inRange ? bounceStr * (isInspecting ? 1.62 : 1.48) : 0.0;
     } else if (centerHeroPanel?.mat?.uniforms?.uOpacity) {
       const fbVis = centerHeroPanel.loaded
         ? THREE.MathUtils.smoothstep(Math.max(ridgeLight, bodyLight), 0.04, 0.85) * 0.96
@@ -708,6 +869,7 @@ export function attachTianzhuGoldenHall3D({
     state.model = null;
     state.pbrMats.length = 0;
     lampHaloMat.dispose();
+    doorSpillMat.dispose();
     for (const c of hallCloudCurtains) {
       c.mesh.geometry?.dispose?.();
       c.mat.dispose();
