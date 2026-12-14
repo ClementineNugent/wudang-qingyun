@@ -926,8 +926,7 @@ function bootWudangApp(): void {
   let backgroundHydrated = false;
   let deferredActsHydrated = false;
   let postPrologueGraceUntil = 0;
-  let sunriseHdriRequested = false;
-  let dawnHdriRequested = false;
+  let act1WarmupRequested = false;
   let sunriseHdriTimer = 0;
   let backgroundHydrateTimer = 0;
   let prologueAct1CompileTimerA = 0;
@@ -962,8 +961,7 @@ function bootWudangApp(): void {
     if (deferredActsHydrated || store.state.runtime.pageDisposed) return;
     deferredActsHydrated = true;
     zixiaoDiorama?.ensurePreloaded();
-    if (!isMobile && !sunriseHdriRequested) {
-      sunriseHdriRequested = true;
+    if (!isMobile) {
       ibl?.ensureSunriseHdri();
       acts34?.ensureAssetsForProgress(0.35);
     }
@@ -992,7 +990,7 @@ function bootWudangApp(): void {
 
     // Hydrate only Act 0/Act 1 essentials during Hero/Prologue so heavy Act 2–4 GLBs
     // never compete with or stall the prologue-to-Act-1 ripple landing.
-    dawnHdriRequested = true;
+    act1WarmupRequested = true;
     ibl?.ensureDawnHdri();
     envSystem?.ensureDistantPeakPhotos(1);
     winBeams?.ensureAct1Ready();
@@ -1672,12 +1670,17 @@ function bootWudangApp(): void {
       stz + materials.curSunDir.z * 36.0,
     );
 
-    if (!dawnHdriRequested && (runtime.entered || route.portalZooming)) {
-      dawnHdriRequested = true;
+    if (runtime.entered || route.portalZooming) {
+      // The IBL manager owns in-flight/cooldown/retry-budget guards, so asking
+      // every frame is cheap and lets a transient HDRI failure recover
+      // mid-journey instead of latching fallback IBL for the whole session.
       ibl?.ensureDawnHdri();
-      envSystem.ensureDistantPeakPhotos(1);
-      winBeams.ensureAct1Ready();
-      zixiaoDiorama?.ensureCliffIslandLoaded();
+      if (!act1WarmupRequested) {
+        act1WarmupRequested = true;
+        envSystem.ensureDistantPeakPhotos(1);
+        winBeams.ensureAct1Ready();
+        zixiaoDiorama?.ensureCliffIslandLoaded();
+      }
     }
     if (
       runtime.entered &&
@@ -1700,12 +1703,10 @@ function bootWudangApp(): void {
       triggerDeferredActsHydration();
     }
     if (
-      !sunriseHdriRequested &&
       runtime.heroReady &&
       runtime.entered &&
       (route.currentP >= 0.38 || route.targetP >= 0.38 || route.atmoP >= 0.38)
     ) {
-      sunriseHdriRequested = true;
       ibl?.ensureSunriseHdri();
     }
     if (runtime.entered && (route.currentP >= 0.58 || route.targetP >= 0.58)) {
