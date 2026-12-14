@@ -3,7 +3,9 @@ import {
   TERRACE2_Y as DEFAULT_TERRACE2_Y,
   TERRACE3_Y as DEFAULT_TERRACE3_Y,
 } from '../../../topography';
+import { addMergedByMaterial } from '../craft/geometry-utils';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
+import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
 import type { Acts34HelpersPort, Acts34SharedCraft } from './shared-craft';
 
 /**
@@ -11,8 +13,8 @@ import type { Acts34HelpersPort, Acts34SharedCraft } from './shared-craft';
  * and Act 3 Nanyan Cliff Mirror Gallery (南岩绝壁 · 1050M · 龙头香).
  *
  * All heavy Act 3 assets (/models/nanyan_cliff_pine.glb, quartzite PBR maps,
- * Dragon-Head Incense & cliff panorama real photos) are strictly deferred
- * behind idempotent ensureAct3AssetsLoaded() — ZERO cold-start network load!
+ * Dragon-Head Incense, HeXi Caihua, & Wudang canyon cliff/peak panoramas) are
+ * strictly deferred behind idempotent ensureAct3AssetsLoaded() — ZERO cold-start network load!
  *
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
@@ -67,18 +69,18 @@ export function buildAct3Nanyan({
   interactables = [],
 }: BuildAct3NanyanOptions): Act3NanyanController {
   const {
-    redWallMat,
-    slateWallMat,
-    basaltWallMat,
-    stoneMat,
-    copingMat,
-    timberMat,
-    glazedEaveMats,
-    baseFogColor,
-    glazedTileMat,
-    gildedHairlineMat,
     darkBronzeMat,
-    nanyanBasaltMat,
+    act3AshlarMat,
+    act3VoussoirMat,
+    act3DarkAshlarMat,
+    act3CrimsonWallMat,
+    act3PeacockTileMat,
+    act3PeacockEaveMats,
+    act3WarmSoffitMat,
+    act3CenserBronzeMat,
+    act3DragonStoneMat,
+    act3AntiqueBronzeMat,
+    act3IronMat,
     fogAwareMats,
     photoFallbackTex,
     puffTexs,
@@ -88,115 +90,87 @@ export function buildAct3Nanyan({
     registerCloudSeaUniform,
     ensureCloudFallbacksLoaded,
     ensureKarstTexturesLoaded,
+    ensureAct3CraftTexturesLoaded,
+    onMingXieshanRoofReady,
     addSculptedKarstCrag,
     addBox,
     makePlaqueMaterial,
     buildMinimalLantern,
     makePanoramicPhotoMat,
+    makeCutoutCliffMat,
     makeRealCloudPuffMat,
   } = shared;
-  const { makeMingCurvedEaveGeo, addCurvedArchRoof } = helpers;
+  const { makeMingCurvedEaveGeo } = helpers;
+  const woodMat = act3WarmSoffitMat;
 
   /* ==========================================================================
      1. ZIXIAO REAR SUNLIT MOUNTAIN COURTYARD (紫霄后庭云台, z = -103.5 -> -108.8, y = 5.32m)
         + MONOTONIC 14-STEP CLOUD STAIRWAY (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
-        Generous 5.3m open-air sunlit mountain terrace directly behind Zixiao Rear Portico
-        (ZERO fog wall, ZERO door-in-door!) leading smoothly up to Nanyan Cliff!
+        Weathered mossy Ming dressed ashlar stone steps & parapets (zero garish gold stripes!)
      ========================================================================== */
   const ZIXIAO_REAR_Y = TERRACE2_Y + 1.72; // 5.32m — flush with Zixiao Main Hall sanctuary floor!
-  const REAR_DECK_Z0 = -103.52; // Strictly flush behind zixiao_main_hall.glb floor (-103.48) -> ZERO coplanar Z-fighting!
+  const REAR_DECK_Z0 = -103.52;
   const STAIR2_Z0 = -108.8;
   const STAIR2_Z1 = -121.2;
 
-  const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0; // 5.28m generous sunlit mountain deck!
+  const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0;
   const rearDeckMidZ = (REAR_DECK_Z0 + STAIR2_Z0) * 0.5;
-  addBox(root, 11.0, 0.34, rearDeckLen, stoneMat, 0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ, {
+  addBox(root, 11.0, 0.34, rearDeckLen, act3AshlarMat, 0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ, {
     receiveShadow: true,
   });
-  addBox(
-    root,
-    10.8,
-    0.72,
-    rearDeckLen,
-    basaltWallMat ?? slateWallMat,
-    0,
-    ZIXIAO_REAR_Y - 0.68,
-    rearDeckMidZ,
-  );
-  addBox(root, 5.8, 0.028, 0.042, gildedHairlineMat, 0, ZIXIAO_REAR_Y + 0.012, STAIR2_Z0 + 0.04);
+  addBox(root, 10.8, 0.72, rearDeckLen, act3DarkAshlarMat, 0, ZIXIAO_REAR_Y - 0.68, rearDeckMidZ);
 
-  // Clean inlaid bronze stone runner lines continuing the palace central axis onto the sunlit terrace
   for (const sd of [-1, 1] as const) {
+    // Dressed stone side parapets & return walls cleanly docked into Stairway 2 newels
     addBox(
       root,
-      0.042,
-      0.014,
-      rearDeckLen - 0.2,
-      gildedHairlineMat,
-      sd * 1.48,
-      ZIXIAO_REAR_Y + 0.007,
-      rearDeckMidZ,
-    );
-    // Sculpted Ming stone side parapets + return walls cleanly docked INTO Stairway 2 newel piers
-    addBox(
-      root,
-      0.26,
-      0.64,
+      0.28,
+      0.62,
       rearDeckLen,
-      slateWallMat,
+      act3AshlarMat,
       sd * 5.25,
-      ZIXIAO_REAR_Y + 0.32,
+      ZIXIAO_REAR_Y + 0.31,
       rearDeckMidZ,
     );
     addBox(
       root,
-      0.32,
-      0.042,
+      0.34,
+      0.07,
       rearDeckLen + 0.04,
-      gildedHairlineMat,
+      act3VoussoirMat,
       sd * 5.25,
-      ZIXIAO_REAR_Y + 0.66,
+      ZIXIAO_REAR_Y + 0.655,
       rearDeckMidZ,
     );
-    // Exact flush parapet corner miter (rParapet inner |x|=5.120, rCap inner |x|=5.090 -> ZERO Z-fighting & ZERO 1cm slit!)
     addBox(
       root,
       2.03,
-      0.64,
-      0.26,
-      slateWallMat,
+      0.62,
+      0.28,
+      act3AshlarMat,
       sd * 4.105,
-      ZIXIAO_REAR_Y + 0.32,
+      ZIXIAO_REAR_Y + 0.31,
       STAIR2_Z0 + 0.12,
     );
     addBox(
       root,
-      1.99,
-      0.042,
-      0.32,
-      gildedHairlineMat,
+      2.01,
+      0.07,
+      0.34,
+      act3VoussoirMat,
       sd * 4.095,
-      ZIXIAO_REAR_Y + 0.66,
+      ZIXIAO_REAR_Y + 0.655,
       STAIR2_Z0 + 0.12,
     );
 
     for (const pz of [-104.6, -106.7, -108.65] as const) {
-      addBox(
-        root,
-        0.24,
-        0.84,
-        0.24,
-        basaltWallMat ?? slateWallMat,
-        sd * 5.25,
-        ZIXIAO_REAR_Y + 0.42,
-        pz,
-      );
-      addBox(root, 0.28, 0.045, 0.28, gildedHairlineMat, sd * 5.25, ZIXIAO_REAR_Y + 0.86, pz);
+      addBox(root, 0.26, 0.82, 0.26, act3DarkAshlarMat, sd * 5.25, ZIXIAO_REAR_Y + 0.41, pz);
+      addBox(root, 0.32, 0.07, 0.32, act3VoussoirMat, sd * 5.25, ZIXIAO_REAR_Y + 0.855, pz);
     }
     buildMinimalLantern(sd * 3.55, ZIXIAO_REAR_Y + 0.02, STAIR2_Z0 + 0.42, 0.82, true);
   }
 
-  // 14 Broad Monotonic Bluestone Cloud Steps (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
+  // 14 Broad Monotonic Mossy Stone Cloud Steps (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
   const STEP2_COUNT = 14;
   const step2Run = (STAIR2_Z0 - STAIR2_Z1) / STEP2_COUNT;
   const step2Rise = (TERRACE3_Y - ZIXIAO_REAR_Y) / STEP2_COUNT;
@@ -205,23 +179,17 @@ export function buildAct3Nanyan({
     const yTop = ZIXIAO_REAR_Y + (i + 1) * step2Rise;
     const zMid = STAIR2_Z0 - (i + 0.5) * step2Run;
     const stepH = step2Rise + 0.48;
-    addBox(root, 5.6, stepH, step2Run + 0.04, stoneMat, 0, yTop - stepH * 0.5, zMid, {
+    addBox(root, 5.6, stepH, step2Run + 0.04, act3AshlarMat, 0, yTop - stepH * 0.5, zMid, {
       receiveShadow: true,
     });
-
-    if (i % 4 === 0 || i === STEP2_COUNT - 1) {
-      addBox(root, 5.52, 0.025, 0.035, gildedHairlineMat, 0, yTop + 0.008, zMid + step2Run * 0.48);
-    }
-    // Intermediate bronze handrail stanchions cleanly inside start/end newels
     if (i === 4 || i === 8) {
       for (const sd of [-1, 1] as const) {
-        addBox(root, 0.14, 0.78, 0.14, darkBronzeMat, sd * 2.94, yTop + 0.39, zMid);
-        addBox(root, 0.18, 0.04, 0.18, gildedHairlineMat, sd * 2.94, yTop + 0.8, zMid);
+        addBox(root, 0.15, 0.78, 0.15, darkBronzeMat, sd * 2.94, yTop + 0.39, zMid);
+        addBox(root, 0.2, 0.05, 0.2, act3VoussoirMat, sd * 2.94, yTop + 0.8, zMid);
       }
     }
   }
 
-  // Solid sloped masonry spine beneath Stairway 2 + exact-fit curbs & bronze handrails docked cleanly into start/end newels!
   const s2Len = Math.hypot(STAIR2_Z0 - STAIR2_Z1, TERRACE3_Y - ZIXIAO_REAR_Y);
   const s2Ang = Math.atan2(TERRACE3_Y - ZIXIAO_REAR_Y, STAIR2_Z0 - STAIR2_Z1);
   const s2YMid = (ZIXIAO_REAR_Y + TERRACE3_Y) * 0.5;
@@ -230,12 +198,9 @@ export function buildAct3Nanyan({
   const s2SpineGrp = new THREE.Group();
   s2SpineGrp.position.set(0, s2YMid - 0.86, s2ZMid);
   s2SpineGrp.rotation.x = s2Ang;
-  s2SpineGrp.add(
-    new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.48, s2Len - 0.12), basaltWallMat ?? slateWallMat),
-  );
+  s2SpineGrp.add(new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.48, s2Len - 0.12), act3DarkAshlarMat));
   root.add(s2SpineGrp);
 
-  // Stepped quartzite cliff buttresses strictly tucked UNDER Stairway 2's sloped underside (ZERO tread/courtyard protrusion!)
   addSculptedKarstCrag(root, {
     cx: 0.0,
     cz: -112.4,
@@ -262,111 +227,238 @@ export function buildAct3Nanyan({
   });
 
   for (const sd of [-1, 1] as const) {
-    // Tilt-compensated lengths/offsets so BOTH South & North top corners dock solidly inside s2BotNewel/s2TopNewel
-    addBox(root, 0.24, 0.36, s2Len - 0.12, slateWallMat, sd * 2.94, s2YMid + 0.06, s2ZMid - 0.04, {
+    addBox(root, 0.26, 0.36, s2Len - 0.12, act3AshlarMat, sd * 2.94, s2YMid + 0.06, s2ZMid - 0.04, {
       rotX: s2Ang,
     });
     addBox(
       root,
-      0.055,
-      0.04,
+      0.06,
+      0.036,
       s2Len - 0.1,
-      gildedHairlineMat,
+      act3AntiqueBronzeMat,
       sd * 2.94,
       s2YMid + 0.78,
       s2ZMid - 0.03,
       { rotX: s2Ang },
     );
-    // Grounded start newel pier at Rear Courtyard threshold (z = -108.84)
-    addBox(root, 0.32, 0.88, 0.32, slateWallMat, sd * 2.94, ZIXIAO_REAR_Y + 0.44, STAIR2_Z0 + 0.04);
     addBox(
       root,
-      0.36,
-      0.048,
-      0.36,
-      gildedHairlineMat,
+      0.34,
+      0.86,
+      0.34,
+      act3AshlarMat,
       sd * 2.94,
-      ZIXIAO_REAR_Y + 0.9,
+      ZIXIAO_REAR_Y + 0.43,
       STAIR2_Z0 + 0.04,
     );
-    // Grounded terminal newel pier cleanly meeting Terrace 3 dry entry landing (z = -121.22)
-    addBox(root, 0.34, 0.88, 0.34, slateWallMat, sd * 2.94, TERRACE3_Y + 0.44, STAIR2_Z1 - 0.06);
     addBox(
       root,
-      0.38,
-      0.048,
-      0.38,
-      gildedHairlineMat,
+      0.4,
+      0.07,
+      0.4,
+      act3VoussoirMat,
       sd * 2.94,
-      TERRACE3_Y + 0.9,
+      ZIXIAO_REAR_Y + 0.895,
+      STAIR2_Z0 + 0.04,
+    );
+    addBox(root, 0.36, 0.86, 0.36, act3AshlarMat, sd * 2.94, TERRACE3_Y + 0.43, STAIR2_Z1 - 0.06);
+    addBox(
+      root,
+      0.42,
+      0.07,
+      0.42,
+      act3VoussoirMat,
+      sd * 2.94,
+      TERRACE3_Y + 0.895,
       STAIR2_Z1 - 0.06,
     );
   }
 
-  // Dry bluestone entry threshold apron at top of Stairway 2 bridging seamlessly into mirrorTerrace3 (-121.55)
-  addBox(root, 11.6, 0.28, 0.56, stoneMat, 0.08, TERRACE3_Y + 0.015, STAIR2_Z1 - 0.16, {
+  // Dry bluestone entry threshold apron at top of Stairway 2 bridging into mirrorTerrace3 (-121.55)
+  addBox(root, 11.6, 0.28, 0.56, act3AshlarMat, 0.08, TERRACE3_Y + 0.015, STAIR2_Z1 - 0.16, {
     receiveShadow: true,
   });
-  addBox(root, 5.88, 0.028, 0.04, gildedHairlineMat, 0.0, TERRACE3_Y + 0.16, STAIR2_Z1 - 0.43);
 
   /* ==========================================================================
      2. ACT 3: NANYAN CLIFF MIRROR GALLERY (南岩绝壁 · 1050M, y = +9.2m)
-        Minimalist Cinnabar Right Wall + Open Mist Cliff Edge + Monumental
-        Floating Translucent Real-Photo「南岩龙头香」Parallax Sanctuary!
+        Aged Mottled Ming Cinnabar Gallery Wall + Glossy Peacock-Turquoise Eaves
+        + Mossy Ashlar Walkways & Cliff Parapet + Dragon Head Incense Shrine
+        + Soaring Sunlit Wudang Karst Canyon Cliffs & Gnarled Cliff Pines!
      ========================================================================== */
   const ACT3_Z0 = -121.2;
   const ACT3_Z1 = -162.0;
   const ACT3_LEN = ACT3_Z0 - ACT3_Z1; // 40.8m
   const ACT3_ZMID = (ACT3_Z0 + ACT3_Z1) * 0.5; // -141.6
 
-  // Right quiet sculpted Cinnabar Gallery Wall (x = +6.1, inner face +5.76 matching x = +5.72 WINDOWS[6..9])
-  addBox(root, 0.68, 5.25, ACT3_LEN, redWallMat, 6.1, TERRACE3_Y + 2.62, ACT3_ZMID, {
+  // Right Aged Mottled Ming Cinnabar Gallery Wall (x = +6.1, inner face +5.76 matching WINDOWS[6..9])
+  addBox(root, 0.68, 5.25, ACT3_LEN, act3CrimsonWallMat, 6.1, TERRACE3_Y + 2.62, ACT3_ZMID, {
     castShadow: true,
     receiveShadow: true,
   });
-  addBox(root, 0.76, 0.62, ACT3_LEN + 0.1, slateWallMat, 6.08, TERRACE3_Y + 0.3, ACT3_ZMID, {
+  // Weathered mossy dressed ashlar stone base dado + carved coping strip
+  addBox(root, 0.78, 0.62, ACT3_LEN + 0.1, act3AshlarMat, 6.08, TERRACE3_Y + 0.3, ACT3_ZMID, {
     receiveShadow: true,
   });
+  addBox(root, 0.82, 0.08, ACT3_LEN + 0.12, act3VoussoirMat, 6.07, TERRACE3_Y + 0.63, ACT3_ZMID);
 
+  // Glossy Peacock-Turquoise Glazed Curved Eaves + Exposed Dark-Cedar Beam & Rafters!
   if (typeof makeMingCurvedEaveGeo === 'function') {
-    if (timberMat) {
-      addBox(root, 0.84, 0.16, ACT3_LEN + 0.1, timberMat, 6.04, TERRACE3_Y + 5.22, ACT3_ZMID);
+    addBox(root, 0.88, 0.18, ACT3_LEN + 0.12, act3WarmSoffitMat, 6.02, TERRACE3_Y + 5.2, ACT3_ZMID);
+    // Warm cedar cornice fascia beneath rafters
+    addBox(root, 0.1, 0.12, ACT3_LEN, woodMat, 5.74, TERRACE3_Y + 5.02, ACT3_ZMID);
+
+    // Dense exposed dark-walnut 3D eave rafters + emerald-peacock ceramic drip-tile ends along entire 41m gallery overhang!
+    const galRafters: THREE.Mesh[] = [];
+    const galRafGeo = new THREE.BoxGeometry(1.28, 0.082, 0.072);
+    const galDripGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.07, 8);
+    for (let z = ACT3_Z0 - 0.35; z >= ACT3_Z1 + 0.35; z -= 0.44) {
+      const rf = new THREE.Mesh(galRafGeo, woodMat);
+      rf.position.set(5.64, TERRACE3_Y + 5.21, z);
+      rf.rotation.z = 0.24;
+      galRafters.push(rf);
+      const wd = new THREE.Mesh(galDripGeo, act3PeacockTileMat);
+      wd.position.set(4.92, TERRACE3_Y + 5.31, z);
+      wd.rotation.z = Math.PI * 0.5;
+      galRafters.push(wd);
     }
+    addMergedByMaterial(root, galRafters, { castShadow: false, receiveShadow: true });
+
     const nyEaveIn = new THREE.Mesh(
-      makeMingCurvedEaveGeo(ACT3_LEN + 0.5, 1.15, 0.54, 0.06, 0.085, -1),
-      glazedEaveMats ?? glazedTileMat,
+      makeMingCurvedEaveGeo(ACT3_LEN + 0.5, 1.18, 0.54, 0.065, 0.09, -1),
+      act3PeacockEaveMats as unknown as THREE.Material[],
     );
     nyEaveIn.position.set(6.1, TERRACE3_Y + 5.26, ACT3_ZMID);
     nyEaveIn.castShadow = true;
     nyEaveIn.receiveShadow = true;
     const nyEaveOut = new THREE.Mesh(
-      makeMingCurvedEaveGeo(ACT3_LEN + 0.5, 0.8, 0.54, 0.05, 0.085, 1),
-      glazedEaveMats ?? glazedTileMat,
+      makeMingCurvedEaveGeo(ACT3_LEN + 0.5, 0.8, 0.54, 0.05, 0.09, 1),
+      act3PeacockEaveMats as unknown as THREE.Material[],
     );
     nyEaveOut.position.set(6.1, TERRACE3_Y + 5.26, ACT3_ZMID);
     root.add(nyEaveIn, nyEaveOut);
-    addBox(root, 0.13, 0.08, ACT3_LEN + 0.5, gildedHairlineMat, 6.1, TERRACE3_Y + 5.84, ACT3_ZMID);
+    // Rounded cylindrical glazed ceramic main roof ridge roll (eliminates bright flat blue-white glare stripe!)
+    const nyRidgeRoll = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, ACT3_LEN + 0.5, 10),
+      act3PeacockTileMat,
+    );
+    nyRidgeRoll.rotation.x = Math.PI * 0.5;
+    nyRidgeRoll.position.set(6.1, TERRACE3_Y + 5.83, ACT3_ZMID);
+    root.add(nyRidgeRoll);
   } else {
-    addBox(root, 1.06, 0.22, ACT3_LEN + 0.3, glazedTileMat, 6.02, TERRACE3_Y + 5.34, ACT3_ZMID);
+    addBox(
+      root,
+      1.08,
+      0.24,
+      ACT3_LEN + 0.3,
+      act3PeacockTileMat,
+      6.02,
+      TERRACE3_Y + 5.34,
+      ACT3_ZMID,
+    );
   }
-  addBox(root, 0.05, 0.04, ACT3_LEN, gildedHairlineMat, 5.74, TERRACE3_Y + 4.96, ACT3_ZMID);
 
-  // Architectural bay pilasters cleanly framing WINDOWS[6..9] at z = -129, -139, -148.5, -156.5
+  // Museum Smoked Glass Glaze & Dark Oxidized Bronze Shadow-Box Framing over the 4 Act 3 Right-Wall Artworks
+  // (Tones down backlit LCD-screen brightness into authentic glass-covered museum artworks under overhanging eaves!
+  //  Strictly non-interactive overlay that hides automatically when camera approaches to inspect an artwork!)
+  const museumGlassGroup = new THREE.Group();
+  museumGlassGroup.name = 'Act3MuseumArtworkGlaze';
+  const museumGlassMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        // Subtle recessed shadow-box inner vignette + crisp top overhanging eave shadow softening overhead picture light glare!
+        float edgeX = min(vUv.x, 1.0 - vUv.x);
+        float edgeY = min(vUv.y, 1.0 - vUv.y);
+        float frameVig = 1.0 - smoothstep(0.0, 0.085, min(edgeX, edgeY));
+        float topEaveShade = smoothstep(0.36, 0.98, vUv.y);
+        // Subtle oblique museum-glass skylight reflection ribbon (gives real glass depth instead of flat LCD!)
+        float diag = (vUv.x * 0.72 - vUv.y * 0.58 + 0.16) / 0.24;
+        float glassGlint = exp(-(diag * diag)) * smoothstep(0.20, 0.88, vUv.y) * 0.13;
+        vec3 absorbCol = vec3(0.048, 0.045, 0.042);
+        vec3 reflCol = vec3(0.74, 0.78, 0.80);
+        vec3 col = mix(absorbCol, reflCol, glassGlint / max(0.34 + glassGlint, 0.001));
+        float alpha = clamp(0.26 + topEaveShade * 0.28 + frameVig * 0.34 + glassGlint * 0.58, 0.0, 0.72);
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const museumFrameParts: THREE.Mesh[] = [];
+  for (const [wz, ww, wh] of [
+    [-129.0, 3.5, 2.35],
+    [-139.0, 3.5, 2.35],
+    [-148.5, 3.5, 2.35],
+    [-156.5, 3.4, 2.28],
+  ] as const) {
+    const wy = TERRACE3_Y + 2.3;
+    const glassMesh = new THREE.Mesh(new THREE.PlaneGeometry(ww - 0.02, wh - 0.02), museumGlassMat);
+    glassMesh.position.set(5.656, wy, wz);
+    glassMesh.rotation.y = -Math.PI * 0.5;
+    glassMesh.renderOrder = 2;
+    museumGlassGroup.add(glassMesh);
+
+    // Slim dark oxidized antique-bronze museum frame molding capping bright tan edges
+    const bT = 0.082;
+    const fD = 0.105;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(fD, bT, ww + bT * 2), act3IronMat);
+    topBar.position.set(5.688, wy + (wh + bT) * 0.5, wz);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(fD, bT, ww + bT * 2), act3IronMat);
+    botBar.position.set(5.688, wy - (wh + bT) * 0.5, wz);
+    const lBar = new THREE.Mesh(new THREE.BoxGeometry(fD, wh, bT), act3IronMat);
+    lBar.position.set(5.688, wy, wz - (ww + bT) * 0.5);
+    const rBar = new THREE.Mesh(new THREE.BoxGeometry(fD, wh, bT), act3IronMat);
+    rBar.position.set(5.688, wy, wz + (ww + bT) * 0.5);
+    museumFrameParts.push(topBar, botBar, lBar, rBar);
+  }
+  addMergedByMaterial(museumGlassGroup, museumFrameParts, {
+    castShadow: false,
+    receiveShadow: true,
+  });
+  root.add(museumGlassGroup);
+
+  // Architectural mossy stone bay pilasters framing WINDOWS[6..9] at z = -129, -139, -148.5, -156.5
   for (const pz of [-124.2, -134.0, -143.8, -152.6, -160.6] as const) {
-    addBox(root, 0.18, 5.08, 0.26, slateWallMat, 5.77, TERRACE3_Y + 2.54, pz);
+    addBox(root, 0.2, 5.04, 0.28, act3AshlarMat, 5.77, TERRACE3_Y + 2.52, pz, {
+      castShadow: true,
+      receiveShadow: true,
+    });
   }
 
-  // Right & Left clean minimalist stone walkways flanking mirrorTerrace3 (end strictly at z=-161.95 -> ZERO overlap with gateQuayDeck!)
+  // Right & Left weathered mossy dressed stone walkways flanking mirrorTerrace3 (end strictly at z=-161.95!)
   const nanyanWalkLen = 41.04;
   const nanyanWalkMidZ = -141.43;
-  addBox(root, 1.42, 0.28, nanyanWalkLen, stoneMat, 5.04, TERRACE3_Y + 0.02, nanyanWalkMidZ);
-  addBox(root, 1.42, 0.28, nanyanWalkLen, stoneMat, -4.88, TERRACE3_Y + 0.02, nanyanWalkMidZ);
+  addBox(root, 1.44, 0.28, nanyanWalkLen, act3AshlarMat, 5.04, TERRACE3_Y + 0.02, nanyanWalkMidZ, {
+    receiveShadow: true,
+  });
+  addBox(root, 1.44, 0.28, nanyanWalkLen, act3AshlarMat, -4.88, TERRACE3_Y + 0.02, nanyanWalkMidZ, {
+    receiveShadow: true,
+  });
+  // Chiseled dressed stone pool-edge curbs grounding both walkways cleanly into the mirror pool
+  addBox(root, 0.2, 0.06, nanyanWalkLen, act3VoussoirMat, 4.38, TERRACE3_Y + 0.14, nanyanWalkMidZ);
+  addBox(root, 0.2, 0.06, nanyanWalkLen, act3VoussoirMat, -4.22, TERRACE3_Y + 0.14, nanyanWalkMidZ);
 
-  // Crisp compact architectural stone coping cornice crowning the sculpted raw cliff rock!
-  addBox(root, 12.2, 0.56, ACT3_LEN + 0.6, nanyanBasaltMat, 0.35, TERRACE3_Y - 0.38, ACT3_ZMID);
-  addBox(root, 12.3, 0.045, 0.56, gildedHairlineMat, 0.35, TERRACE3_Y - 0.68, ACT3_Z0 - 0.22);
+  // Grounded dark-ashlar cliff cornice beneath Terrace 3
+  addBox(root, 12.2, 0.56, ACT3_LEN + 0.6, act3DarkAshlarMat, 0.35, TERRACE3_Y - 0.38, ACT3_ZMID);
 
-  // Monumental multi-tiered organic Nanyan karst precipice crags cradling Terrace 3 (staggered irregular peaks — ZERO flat trapezoid box lips!)
+  // Monumental multi-tiered organic Nanyan karst precipice crags cradling Terrace 3
   const nanyanCliffSpecs = [
     {
       cx: -4.4,
@@ -501,7 +593,6 @@ export function buildAct3Nanyan({
   for (const nc of nanyanCliffSpecs) addSculptedKarstCrag(root, nc);
 
   // Blender-Sculpted Ancient Song Cliffside Pine (`南岩栖松`, exact Feishu perch saddle at world (-7.65, TERRACE3_Y + 1.88, -135.75))!
-  // Root crag strictly OUTSIDE left parapet (max X = -7.35 + 1.40*1.12 = -5.78m < -5.62m parapet outer face, ZERO walkway intrusion!)
   addSculptedKarstCrag(root, {
     cx: -7.35,
     cz: -135.8,
@@ -519,6 +610,67 @@ export function buildAct3Nanyan({
   feishuPinePerch.name = 'NanyanFeishuPinePerch';
   feishuPinePerch.position.set(-5.95, TERRACE3_Y - 0.1, -135.8);
   root.add(feishuPinePerch);
+
+  // Weathered mossy stepped stone cliff outcrop left of Yitianmen grounding the gnarled cliff pine organically (ZERO floating cut trunk!)
+  addBox(root, 2.8, 3.8, 3.4, act3DarkAshlarMat, -7.4, TERRACE3_Y - 0.85, -165.4, {
+    receiveShadow: true,
+    rotY: 0.18,
+  });
+  addBox(root, 2.1, 1.75, 2.4, act3AshlarMat, -7.1, TERRACE3_Y + 0.55, -165.6, {
+    castShadow: true,
+    receiveShadow: true,
+    rotY: 0.28,
+  });
+  addBox(root, 1.5, 0.72, 1.7, act3VoussoirMat, -6.9, TERRACE3_Y + 1.38, -165.7, {
+    receiveShadow: true,
+    rotY: 0.14,
+  });
+
+  // Grounded twin 3D gnarled Wudang cliff pines growing directly out of the weathered rocky cliff outcrop beside Yitianmen!
+  const shotAYitianmenPineAnchor = new THREE.Group();
+  shotAYitianmenPineAnchor.name = 'ShotAYitianmenCliffPine';
+  shotAYitianmenPineAnchor.position.set(-6.85, TERRACE3_Y + 1.08, -165.8);
+  shotAYitianmenPineAnchor.rotation.y = 0.24;
+  shotAYitianmenPineAnchor.scale.setScalar(1.18);
+  const shotAYitianmenUpperPineAnchor = new THREE.Group();
+  shotAYitianmenUpperPineAnchor.name = 'ShotAYitianmenUpperCliffPine';
+  shotAYitianmenUpperPineAnchor.position.set(-6.25, TERRACE3_Y + 2.65, -166.9);
+  shotAYitianmenUpperPineAnchor.rotation.y = -0.38;
+  shotAYitianmenUpperPineAnchor.scale.setScalar(0.94);
+  root.add(shotAYitianmenPineAnchor, shotAYitianmenUpperPineAnchor);
+
+  // Shot B dedicated framing group (towering sunlit Wudang granite cliffs + lush deep-emerald 3D cliff pines framing BOTH outer & inner flanks!)
+  const shotBBackdropGroup = new THREE.Group();
+  shotBBackdropGroup.name = 'ShotBWudangCliffAndPines';
+  shotBBackdropGroup.visible = false;
+  root.add(shotBBackdropGroup);
+
+  // Outer mountain-pass 3D gnarled Wudang pines crowning the towering sunlit cliffs outside Ertianmen's stone arch!
+  const shotBOuterPineL = new THREE.Group();
+  shotBOuterPineL.position.set(-10.4, TERRACE3_Y + 7.6, -181.2);
+  shotBOuterPineL.rotation.y = 0.72;
+  shotBOuterPineL.scale.setScalar(1.22);
+  const shotBOuterPineR = new THREE.Group();
+  shotBOuterPineR.position.set(10.6, TERRACE3_Y + 7.8, -181.6);
+  shotBOuterPineR.rotation.y = -2.35;
+  shotBOuterPineR.scale.setScalar(1.25);
+
+  // Inner flanking gnarled Wudang cliff pines tucked cleanly behind Santianmen's glazed eaves (no exposed bare stick!)
+  const shotBPineLeftAnchor = new THREE.Group();
+  shotBPineLeftAnchor.position.set(-9.8, TERRACE3_Y + 6.4, -189.2);
+  shotBPineLeftAnchor.rotation.y = 2.05;
+  shotBPineLeftAnchor.scale.setScalar(1.04);
+  const shotBPineRightAnchor = new THREE.Group();
+  shotBPineRightAnchor.position.set(9.8, TERRACE3_Y + 6.6, -189.4);
+  shotBPineRightAnchor.rotation.y = -0.52;
+  shotBPineRightAnchor.scale.setScalar(1.06);
+  shotBBackdropGroup.add(
+    shotBOuterPineL,
+    shotBOuterPineR,
+    shotBPineLeftAnchor,
+    shotBPineRightAnchor,
+  );
+
   const nanyanPineUniforms = { uTime: { value: 0 } };
 
   function loadDeferredNanyanPine(): void {
@@ -537,50 +689,94 @@ export function buildAct3Nanyan({
             const mn = m.name || '';
             if (mn.includes('Needles')) {
               m.side = THREE.DoubleSide;
-              m.alphaTest = 0.36;
+              m.alphaTest = 0.34;
               m.transparent = false;
               m.depthWrite = true;
-              m.envMapIntensity = 0.32;
-              m.roughness = 0.82;
+              m.envMapIntensity = 0.42;
+              m.roughness = 0.86;
               m.metalness = 0.0;
+              // True 3D volumetric sunlit deep-emerald Wudang pine needles (directional sun-lit crowns vs rich deep pine shadow — NEVER #000 black AND NEVER flat 2D green!)
+              m.color.setHex(0x6c9c54);
+              m.emissive = new THREE.Color(0x0c1e0c);
+              m.emissiveIntensity = 0.2;
               m.vertexColors = true;
               if (m.map) {
                 m.map.wrapS = THREE.ClampToEdgeWrapping;
                 m.map.wrapT = THREE.ClampToEdgeWrapping;
                 m.map.anisotropy = 4;
               }
-              // Gentle high-altitude Nanyan cliff breeze sway on radiating pine needle tips (base stays anchored on twig!)
               m.onBeforeCompile = (shader) => {
                 shader.uniforms.uPineTime = nanyanPineUniforms.uTime;
                 shader.vertexShader = shader.vertexShader
-                  .replace('#include <common>', '#include <common>\nuniform float uPineTime;')
+                  .replace(
+                    '#include <common>',
+                    '#include <common>\nuniform float uPineTime;\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
+                  )
+                  .replace(
+                    '#include <beginnormal_vertex>',
+                    `#include <beginnormal_vertex>
+                     vPineN = normalize(mat3(modelMatrix) * objectNormal);`,
+                  )
                   .replace(
                     '#include <begin_vertex>',
                     `#include <begin_vertex>
                      float swayW = clamp(uv.y, 0.0, 1.0);
+                     vPineCrown = swayW;
                      swayW *= swayW;
                      float ph = position.x * 0.95 + position.z * 0.75 + position.y * 1.15;
                      transformed.x += sin(uPineTime * 1.50 + ph) * 0.024 * swayW;
                      transformed.y += cos(uPineTime * 1.18 + ph * 1.3) * 0.014 * swayW;`,
+                  )
+                  .replace(
+                    '#include <worldpos_vertex>',
+                    `#include <worldpos_vertex>
+                     vPineW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+                  );
+                shader.fragmentShader = shader.fragmentShader
+                  .replace(
+                    '#include <common>',
+                    '#include <common>\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
+                  )
+                  .replace(
+                    '#include <emissivemap_fragment>',
+                    `#include <emissivemap_fragment>
+                     // 3D directional morning sun-kissed canopy top vs deep forest-emerald shaded underside!
+                     vec3 pN = normalize(vPineN);
+                     float sunTop = clamp(dot(pN, normalize(vec3(-0.55, 0.72, 0.42))) * 0.5 + 0.5, 0.0, 1.0);
+                     float crownLit = smoothstep(0.22, 0.90, sunTop * 0.65 + vPineCrown * 0.35);
+                     float pineDist = length(cameraPosition - vPineW);
+                     float mistLift = smoothstep(16.0, 42.0, pineDist) * 0.22;
+                     vec3 shadowEmerald = vec3(0.025, 0.062, 0.030);
+                     vec3 sunlitOlive = vec3(0.145, 0.225, 0.075);
+                     totalEmissiveRadiance += mix(shadowEmerald, sunlitOlive, crownLit) + vec3(0.14, 0.19, 0.19) * mistLift;`,
                   );
               };
-              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v5';
+              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v7_s3b';
               m.needsUpdate = true;
               continue;
             }
-            m.envMapIntensity = 0.24;
+            m.envMapIntensity = 0.28;
             m.roughness = 0.92;
             m.metalness = 0.0;
+            m.color.setHex(0x6e5b4b);
+            m.emissive = new THREE.Color(0x140f0b);
+            m.emissiveIntensity = 0.22;
             m.vertexColors = true;
             if (m.normalScale) m.normalScale.set(1.3, 1.3);
             m.needsUpdate = true;
           }
         });
         feishuPinePerch.add(gltf.scene);
+        // Reuse shared GPU pine buffers across twin Yitianmen 3D cliff pines & Shot B outer/inner flanks!
+        shotAYitianmenPineAnchor.add(gltf.scene.clone(true));
+        shotAYitianmenUpperPineAnchor.add(gltf.scene.clone(true));
+        shotBOuterPineL.add(gltf.scene.clone(true));
+        shotBOuterPineR.add(gltf.scene.clone(true));
+        shotBPineLeftAnchor.add(gltf.scene.clone(true));
+        shotBPineRightAnchor.add(gltf.scene.clone(true));
       },
       undefined,
       () => {
-        // Graceful sculpted fallback strictly outside parapet if GLB unavailable
         const perchBarkMat = new THREE.MeshStandardMaterial({
           color: 0x2c2119,
           roughness: 0.92,
@@ -599,37 +795,77 @@ export function buildAct3Nanyan({
     );
   }
 
-  // Open Left Cliffside Minimalist Slate Parapet (cleanly split for the cantilevered Dragon Incense viewing bay z = -142.0..-147.2!)
+  // Open Left Cliffside Mossy Dressed Stone Parapet (slim coping top = TERRACE3_Y + 0.695 so Feishu at +0.7375 sits visibly ON TOP!)
   for (const [segLen, segZ] of [
     [20.8, -131.6],
     [14.8, -154.6],
   ] as const) {
-    addBox(root, 0.24, 0.56, segLen, slateWallMat, -5.5, TERRACE3_Y + 0.42, segZ);
-    addBox(root, 0.28, 0.035, segLen, gildedHairlineMat, -5.5, TERRACE3_Y + 0.72, segZ);
+    addBox(root, 0.22, 0.48, segLen, act3AshlarMat, -5.5, TERRACE3_Y + 0.38, segZ, {
+      castShadow: true,
+      receiveShadow: true,
+    });
+    // Slim dressed stone parapet coping (center +0.66, height 0.07 -> top = +0.695, cleanly cradling Feishu paws without belly clipping!)
+    addBox(root, 0.26, 0.07, segLen + 0.02, act3VoussoirMat, -5.5, TERRACE3_Y + 0.66, segZ, {
+      receiveShadow: true,
+    });
   }
+  // Keep official Feishu perch post tops (-133.0 & -155.0) at EXACT +1.04; lower intermediate -142/-147.2 posts so Shot A sightline to Feishu is unobstructed!
   for (const pz of [-124.0, -133.0, -142.0, -147.2, -155.0, -160.0] as const) {
-    addBox(root, 0.3, 0.88, 0.3, slateWallMat, -5.5, TERRACE3_Y + 0.56, pz);
-    addBox(root, 0.34, 0.04, 0.34, gildedHairlineMat, -5.5, TERRACE3_Y + 1.02, pz);
+    const lowPost = pz === -142.0 || pz === -147.2;
+    const pH = lowPost ? 0.6 : 0.84;
+    const pY = lowPost ? TERRACE3_Y + 0.42 : TERRACE3_Y + 0.54;
+    const capY = lowPost ? TERRACE3_Y + 0.755 : TERRACE3_Y + 1.0;
+    addBox(root, 0.28, pH, 0.28, act3AshlarMat, -5.5, pY, pz, {
+      castShadow: true,
+      receiveShadow: true,
+    });
+    addBox(root, 0.34, 0.08, 0.34, act3VoussoirMat, -5.5, capY, pz);
   }
+  // Crisp soft-edged dark contact-shadow AO pad atop left parapet coping grounding Feishu's paws (eliminates floating sticker look!)
+  const feishuContactAoMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        float dx = (vUv.x - 0.5) * 2.0;
+        float edgeX = 1.0 - smoothstep(0.32, 1.0, abs(dx));
+        float edgeY = smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
+        float a = edgeX * edgeY * 0.78;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(vec3(0.03, 0.035, 0.03), a);
+      }
+    `,
+  });
+  const feishuShadowStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 6.8), feishuContactAoMat);
+  feishuShadowStrip.rotation.x = -Math.PI * 0.5;
+  feishuShadowStrip.position.set(-5.5, TERRACE3_Y + 0.698, -151.1);
+  root.add(feishuShadowStrip);
 
-  // Cantilevered Cliffside Bluestone Viewing Balcony strictly OUTSIDE nanyanWalkL (x ∈ [-7.13, -5.59] -> ZERO coplanar Z-fighting!)
-  addBox(root, 1.54, 0.28, 5.24, stoneMat, -6.36, TERRACE3_Y + 0.02, -144.6, {
+  // Cantilevered Cliffside Mossy Stone Viewing Balcony strictly OUTSIDE nanyanWalkL (x in [-7.13, -5.59])
+  addBox(root, 1.54, 0.28, 5.24, act3AshlarMat, -6.36, TERRACE3_Y + 0.02, -144.6, {
     receiveShadow: true,
   });
-  addBox(root, 2.84, 0.68, 5.04, nanyanBasaltMat, -5.7, TERRACE3_Y - 0.46, -144.6);
-  addBox(root, 0.05, 0.04, 5.26, gildedHairlineMat, -7.11, TERRACE3_Y + 0.16, -144.6);
+  addBox(root, 2.84, 0.68, 5.04, act3DarkAshlarMat, -5.7, TERRACE3_Y - 0.46, -144.6);
 
-  // Wall-bracketed minimalist Ming lanterns along Nanyan Cinnabar Gallery (z = -153.8, -159.2, solidly anchored to wall!)
-  buildMinimalLantern(5.46, TERRACE3_Y + 3.65, -153.8, 0.92, false, 1);
-  buildMinimalLantern(5.46, TERRACE3_Y + 3.65, -159.2, 0.92, false, 1);
-  const teaGlowLight = new THREE.PointLight(0xffcb88, 0.0, 9.5, 1.5);
-  teaGlowLight.position.set(4.5, TERRACE3_Y + 2.8, -156.5);
+  // Warm Glowing Wall-Bracket Palace Lantern Sconces flanking artworks along Right Cinnabar Gallery (matches act3_target_a!)
+  for (const lz of [-143.8, -152.6, -153.8, -159.2] as const) {
+    buildMinimalLantern(5.44, TERRACE3_Y + 3.52, lz, 0.92, false, 1);
+  }
+  const teaGlowLight = new THREE.PointLight(0xffcb88, 0.0, 11.0, 1.45);
+  teaGlowLight.position.set(4.4, TERRACE3_Y + 2.85, -154.0);
   (root.parent ?? root).add(teaGlowLight);
 
   /* --------------------------------------------------------------------------
-     2B. ARCHITECTURAL CLIFF VIEWING WINDOW: 「两仪殿绝壁石窟洞窗 · 天下第一龙头香」
-         Seated cleanly on the cantilevered left cliff balcony (zero mirror-pool intrusion),
-         real 3D Ming cinnabar-and-bluestone arched alcove + parallax real photo!
+     2B. ARCHITECTURAL CLIFF VIEWING SHRINE: 「两仪殿绝壁石窟洞窗 · 天下第一龙头香」
+         Weathered mossy carved stone arch voussoirs + keystone + aged mottled
+         cinnabar plaster + glossy 3D barrel-tile peacock-turquoise roof + muted
+         antique-bronze Chiwen + luminous sunlit curling incense smoke!
      -------------------------------------------------------------------------- */
   const dragonArtifactGroup = new THREE.Group();
   dragonArtifactGroup.name = 'NanyanDragonIncense';
@@ -637,31 +873,29 @@ export function buildAct3Nanyan({
   dragonArtifactGroup.rotation.y = 0.36;
   root.add(dragonArtifactGroup);
 
-  const DRAGON_WALL_W = 2.78;
+  const DRAGON_WALL_W = 2.82;
   const DRAGON_WALL_Y0 = -1.12;
   const DRAGON_WALL_Y1 = 1.96;
-  const DRAGON_OPEN_RX = 0.8; // opening width 1.60m
-  const DRAGON_OPEN_Y0 = -0.96; // carved stone sill top
-  const DRAGON_ARCH_Y = 0.62; // arch springline
-  const DRAGON_ARCH_RY = 0.7; // arch crown at y = +1.32
-  const DRAGON_WALL_D = 0.36; // real 3D stone-and-plaster wall depth
-  const dragonSillStoneMat = stoneMat ?? copingMat ?? slateWallMat;
+  const DRAGON_OPEN_RX = 0.8;
+  const DRAGON_OPEN_Y0 = -0.96;
+  const DRAGON_ARCH_Y = 0.62;
+  const DRAGON_ARCH_RY = 0.7;
+  const DRAGON_WALL_D = 0.38;
 
-  // 1) Stepped Sumeru Bluestone Foundation rooted solidly into the cantilevered cliff balcony
-  addBox(dragonArtifactGroup, 2.94, 0.74, 0.8, nanyanBasaltMat, 0, -1.96, -0.16, {
+  // 1) Stepped Mossy Weathered Ashlar Sumeru Foundation rooted solidly into cantilevered balcony
+  addBox(dragonArtifactGroup, 2.98, 0.74, 0.84, act3DarkAshlarMat, 0, -1.96, -0.16, {
     castShadow: true,
     receiveShadow: true,
   });
-  addBox(dragonArtifactGroup, 2.76, 0.28, 0.66, slateWallMat, 0, -1.45, -0.16, {
+  addBox(dragonArtifactGroup, 2.8, 0.28, 0.68, act3AshlarMat, 0, -1.45, -0.16, {
     receiveShadow: true,
   });
-  addBox(dragonArtifactGroup, 2.98, 0.2, 0.84, dragonSillStoneMat, 0, -1.22, -0.16, {
+  addBox(dragonArtifactGroup, 3.04, 0.22, 0.88, act3VoussoirMat, 0, -1.21, -0.16, {
     castShadow: true,
     receiveShadow: true,
   });
-  addBox(dragonArtifactGroup, 3.02, 0.032, 0.86, gildedHairlineMat, 0, -1.102, -0.16);
 
-  // 2) Real 3D Punched Ming Cinnabar Cliff Viewing Wall (ExtrudeGeometry with elliptical cave arch hole)
+  // 2) Real 3D Punched Aged Mottled Ming Cinnabar Viewing Wall (ExtrudeGeometry with elliptical arch hole)
   const dWallShape = new THREE.Shape();
   dWallShape.moveTo(-DRAGON_WALL_W * 0.5, DRAGON_WALL_Y0);
   dWallShape.lineTo(DRAGON_WALL_W * 0.5, DRAGON_WALL_Y0);
@@ -685,281 +919,357 @@ export function buildAct3Nanyan({
     bevelSegments: 2,
     curveSegments: 32,
   });
-  dWallGeo.translate(0, 0, -DRAGON_WALL_D + 0.02); // front face +0.02 (+bevel), back face -0.34
-  const dWallMesh = new THREE.Mesh(dWallGeo, redWallMat);
+  dWallGeo.translate(0, 0, -DRAGON_WALL_D + 0.02);
+  const dWallMesh = new THREE.Mesh(dWallGeo, act3CrimsonWallMat);
   dWallMesh.castShadow = true;
   dWallMesh.receiveShadow = true;
   dragonArtifactGroup.add(dWallMesh);
 
-  // 3) Carved 3D Bluestone Cave Jamb Pillars, Voussoir Arch Ring, Corner Quoins & Balustrade Sill
+  // 3) Carved 3D Weathered Mossy Stone Jamb Quoins, 15 Radial Beveled Arch Voussoirs, Keystone & Corner Quoins
+  const shrineStoneParts: THREE.Mesh[] = [];
+  const pushShrineBox = (
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    rotZ = 0,
+  ): void => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (rotZ) m.rotation.z = rotZ;
+    shrineStoneParts.push(m);
+  };
+
   for (const sd of [-1, 1] as const) {
-    const jx = sd * (DRAGON_OPEN_RX + 0.08);
-    addBox(dragonArtifactGroup, 0.24, 1.66, 0.44, slateWallMat, jx, -0.15, -0.15, {
-      castShadow: true,
-      receiveShadow: true,
-    });
-    addBox(dragonArtifactGroup, 0.28, 0.2, 0.5, nanyanBasaltMat, jx, -1.01, -0.15);
-    addBox(
-      dragonArtifactGroup,
-      0.28,
-      0.12,
-      0.48,
-      dragonSillStoneMat,
-      jx,
-      DRAGON_ARCH_Y + 0.02,
-      -0.15,
-    );
-    addBox(
-      dragonArtifactGroup,
-      0.25,
-      0.026,
-      0.46,
-      gildedHairlineMat,
-      jx,
-      DRAGON_ARCH_Y - 0.06,
-      -0.15,
-    );
-    addBox(
-      dragonArtifactGroup,
-      0.14,
+    const jx = sd * (DRAGON_OPEN_RX + 0.09);
+    // Stepped stone jamb backing + alternating carved stone jamb quoins
+    pushShrineBox(0.22, 1.66, 0.44, act3AshlarMat, jx, -0.15, -0.16);
+    pushShrineBox(0.28, 0.22, 0.52, act3DarkAshlarMat, jx, -1.0, -0.16);
+    pushShrineBox(0.3, 0.13, 0.52, act3VoussoirMat, jx, DRAGON_ARCH_Y + 0.02, -0.16);
+    for (let q = 0; q < 5; q++) {
+      const qy = -0.82 + q * 0.3;
+      const isLong = q % 2 === 0;
+      pushShrineBox(
+        isLong ? 0.26 : 0.21,
+        0.26,
+        isLong ? 0.49 : 0.46,
+        act3VoussoirMat,
+        sd * (DRAGON_OPEN_RX + (isLong ? 0.11 : 0.085)),
+        qy,
+        -0.16,
+      );
+    }
+    // Outer corner stone quoins framing the crimson plaster shrine wall
+    pushShrineBox(
+      0.16,
       DRAGON_WALL_Y1 - DRAGON_WALL_Y0,
-      0.42,
-      slateWallMat,
+      0.44,
+      act3AshlarMat,
       sd * (DRAGON_WALL_W * 0.5 - 0.04),
       (DRAGON_WALL_Y0 + DRAGON_WALL_Y1) * 0.5,
       -0.16,
-      { castShadow: true, receiveShadow: true },
     );
   }
 
-  // Sculpted 3D bluestone arch voussoir molding overlapping cutout cleanly (seals all hairline light leaks!)
-  const dVoussoirShape = new THREE.Shape();
-  dVoussoirShape.absellipse(
+  // Recessed dark-ashlar inner cave soffit arch ring sealing any hairline seam cleanly
+  const dSoffitShape = new THREE.Shape();
+  dSoffitShape.absellipse(
     0,
     DRAGON_ARCH_Y,
-    DRAGON_OPEN_RX + 0.145,
-    DRAGON_ARCH_RY + 0.135,
+    DRAGON_OPEN_RX + 0.08,
+    DRAGON_ARCH_RY + 0.08,
     0,
     Math.PI,
     false,
     0,
   );
-  dVoussoirShape.absellipse(
+  dSoffitShape.absellipse(
     0,
     DRAGON_ARCH_Y,
-    DRAGON_OPEN_RX - 0.032,
-    DRAGON_ARCH_RY - 0.032,
+    DRAGON_OPEN_RX - 0.025,
+    DRAGON_ARCH_RY - 0.025,
     Math.PI,
     0,
     true,
     0,
   );
-  dVoussoirShape.closePath();
-  const dVoussoirGeo = new THREE.ExtrudeGeometry(dVoussoirShape, {
-    depth: 0.45,
-    bevelEnabled: true,
-    bevelThickness: 0.014,
-    bevelSize: 0.012,
-    bevelSegments: 2,
-    curveSegments: 32,
-  });
-  dVoussoirGeo.translate(0, 0, -0.37);
-  const dVoussoirMesh = new THREE.Mesh(dVoussoirGeo, slateWallMat);
-  dVoussoirMesh.castShadow = true;
-  dVoussoirMesh.receiveShadow = true;
-  dragonArtifactGroup.add(dVoussoirMesh);
-
-  const dArchTrimShape = new THREE.Shape();
-  dArchTrimShape.absellipse(
-    0,
-    DRAGON_ARCH_Y,
-    DRAGON_OPEN_RX + 0.024,
-    DRAGON_ARCH_RY + 0.022,
-    0,
-    Math.PI,
-    false,
-    0,
-  );
-  dArchTrimShape.absellipse(
-    0,
-    DRAGON_ARCH_Y,
-    DRAGON_OPEN_RX - 0.028,
-    DRAGON_ARCH_RY - 0.028,
-    Math.PI,
-    0,
-    true,
-    0,
-  );
-  dArchTrimShape.closePath();
-  const dArchTrimGeo = new THREE.ExtrudeGeometry(dArchTrimShape, {
-    depth: 0.045,
+  dSoffitShape.closePath();
+  const dSoffitGeo = new THREE.ExtrudeGeometry(dSoffitShape, {
+    depth: 0.44,
     bevelEnabled: false,
-    curveSegments: 32,
+    curveSegments: 28,
   });
-  dArchTrimGeo.translate(0, 0, 0.035);
-  dragonArtifactGroup.add(new THREE.Mesh(dArchTrimGeo, gildedHairlineMat));
+  dSoffitGeo.translate(0, 0, -0.37);
+  shrineStoneParts.push(new THREE.Mesh(dSoffitGeo, act3DarkAshlarMat));
 
-  // Carved stone balustrade window sill (caps entire inner reveal cleanly — zero red ledge peek!)
-  addBox(
-    dragonArtifactGroup,
-    DRAGON_OPEN_RX * 2 + 0.2,
-    0.19,
-    0.52,
-    dragonSillStoneMat,
-    0,
-    -1.015,
-    -0.145,
-    { receiveShadow: true },
-  );
-  addBox(
-    dragonArtifactGroup,
-    DRAGON_OPEN_RX * 2 + 0.06,
-    0.028,
-    0.042,
-    darkBronzeMat,
-    0,
-    -0.905,
-    0.075,
-  );
-  addBox(
-    dragonArtifactGroup,
-    DRAGON_OPEN_RX * 2 + 0.14,
-    0.02,
-    0.024,
-    gildedHairlineMat,
-    0,
-    -0.925,
-    0.105,
-  );
+  // 15 Sculpted 3D Beveled Radial Stone Arch Voussoirs + Projecting Carved Keystone (replaces smooth black ring & orange stripe!)
+  const dVoussoirCount = 15;
+  const dBandH = 0.18;
+  const dKeyIdx = Math.floor(dVoussoirCount / 2);
+  for (let i = 0; i < dVoussoirCount; i++) {
+    const t0 = Math.PI - (i / dVoussoirCount) * Math.PI;
+    const t1 = Math.PI - ((i + 1) / dVoussoirCount) * Math.PI;
+    const theta = (t0 + t1) * 0.5;
+    const isKey = i === dKeyIdx;
 
-  // Upper bronze frieze plaque ("两仪殿 · 龙头香") nestled cleanly between arch crown and eave beam
-  addBox(
-    dragonArtifactGroup,
-    1.16,
-    0.3,
-    0.055,
-    makePlaqueMaterial('两仪殿 · 龙头香', '元延祐年 · 凌空石龙'),
-    0,
-    1.69,
-    0.055,
-  );
+    const midRx = DRAGON_OPEN_RX + dBandH * 0.48;
+    const midRy = DRAGON_ARCH_RY + dBandH * 0.48;
+    const vx = Math.cos(theta) * midRx;
+    const vy = DRAGON_ARCH_Y + Math.sin(theta) * midRy;
+    const nx = Math.cos(theta) / midRx;
+    const ny = Math.sin(theta) / midRy;
+    const rotZ = Math.atan2(ny, nx) - Math.PI * 0.5;
 
-  // 4) Curved Peacock-Blue Glazed Ming Shrine Roof (matching Terrace 3 & Zixiao imperial architecture!)
-  if (typeof addCurvedArchRoof === 'function') {
-    addCurvedArchRoof(dragonArtifactGroup, {
-      width: 3.46,
-      halfSpanZ: 0.68,
-      rise: 0.44,
-      yBase: 2.04,
-      zCenter: -0.16,
-      castShadow: true,
+    const cIn = Math.hypot(
+      (Math.cos(t1) - Math.cos(t0)) * DRAGON_OPEN_RX,
+      (Math.sin(t1) - Math.sin(t0)) * DRAGON_ARCH_RY,
+    );
+    const cOut = Math.hypot(
+      (Math.cos(t1) - Math.cos(t0)) * (DRAGON_OPEN_RX + dBandH),
+      (Math.sin(t1) - Math.sin(t0)) * (DRAGON_ARCH_RY + dBandH),
+    );
+    const bh = isKey ? dBandH + 0.08 : dBandH + (i % 2 === 0 ? 0.025 : -0.01);
+    const bd = isKey ? 0.52 : 0.47 + (i % 2 === 0 ? 0.018 : 0.0);
+
+    const vShape = new THREE.Shape();
+    vShape.moveTo(-cIn * 0.44, -bh * 0.5);
+    vShape.lineTo(cIn * 0.44, -bh * 0.5);
+    vShape.lineTo(cOut * (isKey ? 0.54 : 0.47), bh * 0.5);
+    vShape.lineTo(-cOut * (isKey ? 0.54 : 0.47), bh * 0.5);
+    vShape.closePath();
+    const vGeo = new THREE.ExtrudeGeometry(vShape, {
+      depth: bd,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.008,
+      bevelSegments: 1,
     });
-  } else {
-    addBox(dragonArtifactGroup, 3.38, 0.22, 0.92, glazedTileMat, 0, 2.08, -0.16);
-    addBox(dragonArtifactGroup, 3.26, 0.05, 0.14, gildedHairlineMat, 0, 2.22, -0.16);
+    vGeo.translate(0, 0, -bd * 0.5);
+    const vMesh = new THREE.Mesh(vGeo, act3VoussoirMat);
+    vMesh.position.set(vx, vy + (isKey ? 0.025 : 0), -0.155);
+    vMesh.rotation.z = rotZ;
+    shrineStoneParts.push(vMesh);
   }
 
-  // 5) Opaque Dark Basalt Back Seal + Recessed Trompe-l'oeil Real-Photo Parallax Window
-  const DRAGON_PLANE_W = 1.98;
-  const DRAGON_PLANE_H = 2.54;
-  const DRAGON_PLANE_Y = 0.21;
-  addBox(dragonArtifactGroup, 2.22, 2.7, 0.09, nanyanBasaltMat, 0, DRAGON_PLANE_Y, -0.375, {
+  // Carved weathered stone balustrade window sill + cantilevered stone corbel beam supporting the 3D stone dragon!
+  pushShrineBox(DRAGON_OPEN_RX * 2 + 0.24, 0.2, 0.56, act3VoussoirMat, 0, -1.015, -0.155);
+  pushShrineBox(0.94, 0.24, 0.66, act3AshlarMat, 0, -1.04, -0.62);
+  pushShrineBox(0.74, 0.22, 0.48, act3DarkAshlarMat, 0, -1.24, -0.54);
+  pushShrineBox(DRAGON_OPEN_RX * 2 + 0.14, 0.04, 0.05, act3DarkAshlarMat, 0, -0.905, 0.08);
+  addMergedByMaterial(dragonArtifactGroup, shrineStoneParts, {
     castShadow: true,
     receiveShadow: true,
   });
 
-  const dragonPhotoMat = new THREE.ShaderMaterial({
-    transparent: false,
-    depthWrite: true,
-    side: THREE.FrontSide,
-    uniforms: {
-      uMap: { value: photoFallbackTex },
-      uTime: { value: 0 },
-      uPulse: { value: 0.0 },
-      uFogColor: { value: baseFogColor.clone() },
-      uFogDensity: { value: 0.0085 },
-      uCamLocal: { value: new THREE.Vector3(0, 0.2, 4.5) },
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vW;
-      varying vec3 vLocal;
-      void main() {
-        vUv = uv;
-        vLocal = position + vec3(0.0, 0.21, -0.315);
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vW = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uMap;
-      uniform float uTime;
-      uniform float uPulse;
-      uniform vec3 uFogColor;
-      uniform float uFogDensity;
-      uniform vec3 uCamLocal;
-      varying vec2 vUv;
-      varying vec3 vW;
-      varying vec3 vLocal;
-
-      void main() {
-        // Exact 1:1 aspect-matched inner crop (u in [0.271, 0.719] across visible 1.78m opening)
-        // Eliminates the photo's flat stone columns so our 3D carved bluestone jambs frame the vista!
-        vec2 baseUv = vec2(
-          0.495 + (vUv.x - 0.5) * 0.544,
-          mix(0.04, 0.91, vUv.y)
-        );
-
-        // Depth-layered view-dependent parallax (foreground censer near, cliff valley deep)
-        vec3 vDir = normalize(uCamLocal - vLocal);
-        vec2 raySlope = vDir.xy / max(abs(vDir.z), 0.42);
-        float depthWeight = mix(0.009, 0.032, smoothstep(0.14, 0.80, vUv.y));
-        vec2 pShift = clamp(-raySlope * depthWeight, vec2(-0.022, -0.022), vec2(0.022, 0.022));
-        vec2 uv = clamp(baseUv + pShift, vec2(0.242, 0.015), vec2(0.748, 0.965));
-
-        vec3 tex = texture2D(uMap, uv).rgb;
-        float sweep = sin(vUv.x * 3.14159 - uTime * 0.22 + vUv.y * 1.1) * 0.5 + 0.5;
-        vec3 col = tex * vec3(1.03, 0.99, 0.94) * (0.95 + 0.05 * sweep + uPulse * 0.11);
-
-        // Architectural stone-cave reveal Ambient Occlusion around the arched opening perimeter
-        float lx = vLocal.x;
-        float ly = vLocal.y;
-        float dxEdge = 0.80 - abs(lx);
-        float botEdge = ly - (-0.96);
-        float archNormX = clamp(lx / 0.80, -0.999, 0.999);
-        float archCeiling = 0.62 + 0.70 * sqrt(max(0.0, 1.0 - archNormX * archNormX));
-        float topEdge = archCeiling - ly;
-        float cavityDist = min(dxEdge, min(botEdge, topEdge));
-        float cavityAo = mix(0.62, 1.0, smoothstep(-0.02, 0.20, cavityDist));
-        col *= cavityAo;
-
-        // Subtle atmospheric distance mist & warm blessing glow
-        float dist = length(cameraPosition - vW);
-        float fd = uFogDensity * 0.26 * dist;
-        col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.36));
-        col += vec3(0.16, 0.12, 0.05) * uPulse * (0.35 + 0.65 * vUv.y);
-
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
+  // Upper Aged Bronze Frieze Plaque ("两仪殿 · 龙头香") nestled cleanly between keystone and eave beam
+  const dragonPlaqueMat = makePlaqueMaterial('两仪殿 · 龙头香', '元延祐年 · 凌空石龙', {
+    bg: '#1f1813',
+    border: '#bfa05e',
+    fg: '#f3e7cf',
+    subFg: 'rgba(218, 190, 134, 0.84)',
   });
-  fogAwareMats.push(dragonPhotoMat);
+  addBox(dragonArtifactGroup, 1.24, 0.34, 0.04, act3AntiqueBronzeMat, 0, 1.71, 0.045);
+  addBox(dragonArtifactGroup, 1.16, 0.29, 0.055, dragonPlaqueMat, 0, 1.71, 0.058);
 
-  const dragonCanvasMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(DRAGON_PLANE_W, DRAGON_PLANE_H),
-    dragonPhotoMat,
+  // 4) Glossy Peacock-Turquoise Curved Ming Xieshan Shrine Roof (upgrades cleanly to ming_xieshan_roof.glb in browser!)
+  const shrineRoofGrp = new THREE.Group();
+  shrineRoofGrp.position.set(0, 2.02, -0.16);
+  const sRoofW = 3.65;
+  const sHalfSpanZ = 0.74;
+  const sRise = 0.56;
+  const shrineFallbackRoofGrp = new THREE.Group();
+  shrineRoofGrp.add(shrineFallbackRoofGrp);
+
+  const shrineRoofParts: THREE.Mesh[] = [];
+  const pushRoofMesh = (m: THREE.Mesh): void => {
+    shrineRoofParts.push(m);
+  };
+  const sBeam = new THREE.Mesh(
+    new THREE.BoxGeometry(sRoofW - 0.35, 0.16, sHalfSpanZ * 1.15),
+    act3WarmSoffitMat,
   );
-  dragonCanvasMesh.position.set(0, DRAGON_PLANE_Y, -0.315);
-  dragonArtifactGroup.add(dragonCanvasMesh);
+  sBeam.position.set(0, -0.06, 0);
+  pushRoofMesh(sBeam);
+  if (typeof makeMingCurvedEaveGeo === 'function') {
+    for (const dirX of [1, -1] as const) {
+      const sGeo = makeMingCurvedEaveGeo(sRoofW, sHalfSpanZ, sRise, 0.085, 0.095, dirX);
+      const sMesh = new THREE.Mesh(sGeo, act3PeacockEaveMats as unknown as THREE.Material[]);
+      sMesh.rotation.y = -Math.PI / 2;
+      sMesh.castShadow = true;
+      sMesh.receiveShadow = true;
+      shrineFallbackRoofGrp.add(sMesh);
+    }
+  } else {
+    const fallbackRoof = new THREE.Mesh(
+      new THREE.BoxGeometry(sRoofW, 0.2, sHalfSpanZ * 1.8),
+      act3PeacockTileMat,
+    );
+    fallbackRoof.position.y = 0.1;
+    pushRoofMesh(fallbackRoof);
+  }
+  const sRidge = new THREE.Mesh(
+    new THREE.BoxGeometry(sRoofW + 0.12, 0.14, 0.18),
+    act3PeacockTileMat,
+  );
+  sRidge.position.set(0, sRise + 0.04, 0);
+  pushRoofMesh(sRidge);
+  addMergedByMaterial(shrineFallbackRoofGrp, shrineRoofParts, {
+    castShadow: true,
+    receiveShadow: true,
+  });
 
-  // 6) Dual-Layer Living 3D GLSL Incense Smoke (foreground tripod censer + far Yuan dragon-head burner!)
+  const shrineChiwenPairs: Array<{ mesh: THREE.Mesh; sd: -1 | 1 }> = [];
+  const sChiwenX = sRoofW * 0.5 - 0.06;
+  for (const sd of [-1, 1] as const) {
+    const cw = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.15), act3AntiqueBronzeMat);
+    cw.position.set(sd * (sChiwenX + 0.03), sRise + 0.2, 0);
+    cw.rotation.z = sd * -0.22;
+    cw.castShadow = true;
+    shrineFallbackRoofGrp.add(cw);
+    shrineChiwenPairs.push({ mesh: cw, sd });
+  }
+  onMingArchKitReady((kit) => {
+    for (const { mesh, sd } of shrineChiwenPairs) {
+      swapGeometrySafe(mesh, kit.chiwen);
+      mesh.position.set(sd * sChiwenX, sRise + 0.12, 0);
+      mesh.rotation.set(0, sd === 1 ? 0 : Math.PI, 0);
+      mesh.scale.setScalar(0.88);
+    }
+  });
+  onMingXieshanRoofReady((kit) => {
+    const sx = sRoofW / 10.0;
+    const sy = sRise / 1.48;
+    const sz = (sHalfSpanZ * 2.04) / 2.76;
+    const hiRoof = new THREE.Group();
+    hiRoof.scale.set(sx, sy, sz);
+    const makePart = (
+      part: { readonly geometry: THREE.BufferGeometry; readonly matrix: THREE.Matrix4 },
+      mat: THREE.Material,
+      castShadow: boolean,
+    ): THREE.Mesh => {
+      const m = new THREE.Mesh(part.geometry, mat);
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(part.matrix);
+      m.castShadow = castShadow;
+      m.receiveShadow = true;
+      return m;
+    };
+    hiRoof.add(
+      makePart(kit.tiles, act3PeacockTileMat, true),
+      makePart(kit.timber, act3WarmSoffitMat, false),
+      makePart(kit.bronze, act3AntiqueBronzeMat, true),
+    );
+    shrineFallbackRoofGrp.visible = false;
+    shrineRoofGrp.add(hiRoof);
+  });
+  dragonArtifactGroup.add(shrineRoofGrp);
+
+  // 5) TRUE 3D OPEN-BACKED NANYAN DRAGON HEAD INCENSE (Blender GLB Bronze Censer + Carved Yuan Stone Dragon!)
+  //    Zero opaque back wall and ZERO 2D flat photo sticker — sunlight & canyon cliffs shine right through the arch!
+  const dragonIncense3DAnchor = new THREE.Group();
+  dragonIncense3DAnchor.name = 'DragonIncense3DHero';
+  dragonIncense3DAnchor.position.set(0, -0.915, -0.04);
+  dragonIncense3DAnchor.scale.setScalar(0.96);
+  dragonArtifactGroup.add(dragonIncense3DAnchor);
+
+  // Lightweight procedural fallback until nanyan_dragon_incense.glb streams in
+  const dragonFallback3D = new THREE.Group();
+  const fbParts: THREE.Mesh[] = [];
+  const fbBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.22, 0.34, 16),
+    act3AntiqueBronzeMat,
+  );
+  fbBowl.position.set(0, 0.36, 0.06);
+  fbParts.push(fbBowl);
+  const fbDragonCol = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.22, 1.48, 12),
+    act3VoussoirMat,
+  );
+  fbDragonCol.position.set(0, 0.74, -0.44);
+  fbParts.push(fbDragonCol);
+  const fbMiniBurner = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.09, 0.18, 12),
+    act3AntiqueBronzeMat,
+  );
+  fbMiniBurner.position.set(0, 1.62, -0.44);
+  fbParts.push(fbMiniBurner);
+  addMergedByMaterial(dragonFallback3D, fbParts, { castShadow: true, receiveShadow: true });
+  dragonIncense3DAnchor.add(dragonFallback3D);
+
+  const dragonEmberMats: THREE.MeshStandardMaterial[] = [];
+  let dragonGlbLoaded = false;
+  function loadDeferredDragonIncense3D(): void {
+    if (dragonGlbLoaded) return;
+    dragonGlbLoaded = true;
+    const isBrowserHttp =
+      typeof window !== 'undefined' &&
+      typeof window.location?.protocol === 'string' &&
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+    if (!isBrowserHttp) return;
+    const loader = createWudangGltfLoader();
+    loader.load(
+      '/models/nanyan_dragon_incense.glb',
+      (gltf) => {
+        if (!gltf || !gltf.scene) return;
+        gltf.scene.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          const tag = `${obj.name} ${obj.parent?.name ?? ''} ${origMat?.name ?? ''}`;
+          if (tag.includes('Bronze') || tag.includes('Burner')) {
+            // Bind dedicated zero-purple oxidized antique Ming bronze shader directly!
+            obj.material = act3CenserBronzeMat;
+            return;
+          }
+          if (tag.includes('StoneDragon')) {
+            // Bind dedicated weathered grey-tan Yuan carved limestone shader directly!
+            obj.material = act3DragonStoneMat;
+            return;
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+            if (tag.includes('Ember')) {
+              m.color.setHex(0xff5218);
+              m.emissive = new THREE.Color(0xff4210);
+              m.emissiveIntensity = 2.6;
+              m.metalness = 0.0;
+              m.roughness = 0.38;
+              m.envMapIntensity = 0.0;
+              dragonEmberMats.push(m);
+            } else if (tag.includes('Stick')) {
+              m.color.setHex(0x881d14);
+              m.metalness = 0.0;
+              m.roughness = 0.82;
+              m.envMapIntensity = 0.0;
+            } else if (tag.includes('Ash')) {
+              m.color.setHex(0x46423c);
+              m.metalness = 0.0;
+              m.roughness = 0.96;
+              m.envMapIntensity = 0.0;
+            }
+            m.needsUpdate = true;
+          }
+        });
+        dragonFallback3D.visible = false;
+        dragonIncense3DAnchor.add(gltf.scene);
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback visible on offline/fallback environments
+      },
+    );
+  }
+
+  // 6) Dual-Layer Luminous Sunlit Curling 3D GLSL Incense Smoke (smooth edgeX fade — ZERO quad seams!)
   const makeIncenseSmokeMat = (
-    baseOpacity = 0.26,
-    spreadStart = 0.042,
-    spreadEnd = 0.26,
+    baseOpacity = 0.44,
+    spreadStart = 0.036,
+    spreadEnd = 0.24,
   ): THREE.ShaderMaterial =>
     new THREE.ShaderMaterial({
       transparent: true,
@@ -992,30 +1302,40 @@ export function buildAct3Nanyan({
 
         void main() {
           float y = vUv.y;
-          float sway = sin(y * 5.0 - uTime * 1.05) * (0.035 + 0.13 * y)
-                     + sin(y * 9.8 - uTime * 1.75) * (0.012 + 0.04 * y);
-          float dx = abs(vUv.x - 0.5 - sway);
+          // Dual interwoven delicate backlit sunlit incense tendrils curling upward
+          float sway1 = sin(y * 5.8 - uTime * 1.15) * (0.04 + 0.14 * y)
+                      + sin(y * 11.4 - uTime * 1.85) * (0.015 + 0.045 * y);
+          float sway2 = cos(y * 4.9 - uTime * 0.92 + 1.4) * (0.035 + 0.12 * y)
+                      + sin(y * 13.2 - uTime * 1.65 + 2.1) * (0.012 + 0.038 * y);
           float spread = mix(${spreadStart.toFixed(3)}, ${spreadEnd.toFixed(3)}, y);
-          float core = exp(-((dx * dx) / max(spread * spread * 0.34, 0.0005)));
-          float n = vnoise(vec2(vUv.x * 4.4, y * 5.6 - uTime * 0.62));
-          float env = smoothstep(0.0, 0.15, y) * (1.0 - smoothstep(0.58, 1.0, y));
-          float alpha = core * env * (0.60 + 0.40 * n) * (${baseOpacity.toFixed(3)} + 0.32 * uBoost);
-          vec3 col = mix(vec3(0.86, 0.91, 0.95), vec3(0.97, 0.86, 0.62), 0.32 + 0.42 * uBoost);
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));
+          float dx1 = (vUv.x - 0.48 - sway1) / max(spread * 0.56, 0.015);
+          float dx2 = (vUv.x - 0.54 - sway2) / max(spread * 0.48, 0.015);
+          float filament = exp(-(dx1 * dx1)) * 0.72 + exp(-(dx2 * dx2)) * 0.58;
+          float n1 = vnoise(vec2(vUv.x * 5.6, y * 6.8 - uTime * 0.72));
+          float n2 = vnoise(vec2(vUv.x * 11.2 + 2.3, y * 12.0 - uTime * 1.05));
+          float wispTex = 0.45 + 0.35 * n1 + 0.20 * n2;
+          float edgeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(0.0, 0.22, 1.0 - vUv.x);
+          float env = smoothstep(0.0, 0.14, y) * (1.0 - smoothstep(0.62, 1.0, y)) * edgeX;
+          float alpha = filament * env * wispTex * (${baseOpacity.toFixed(3)} + 0.36 * uBoost);
+          vec3 col = mix(vec3(0.95, 0.96, 0.97), vec3(1.0, 0.91, 0.70), 0.38 + 0.42 * uBoost);
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.74));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     });
 
-  const incenseSmokeMat = makeIncenseSmokeMat(0.26, 0.042, 0.25);
-  const dragonFarSmokeMat = makeIncenseSmokeMat(0.21, 0.032, 0.2);
+  // Delicate curling sunlit gossamer silk incense smoke (gracefully visible beside carved Yuan stone dragon without occluding relief!)
+  const incenseSmokeMat = makeIncenseSmokeMat(0.29, 0.018, 0.135);
+  const dragonFarSmokeMat = makeIncenseSmokeMat(0.19, 0.014, 0.11);
 
-  // Foreground tripod censer smoke rising cleanly from the glowing incense stick tips (-0.44 -> +1.10)
-  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.54), incenseSmokeMat);
-  smokeRibbon.position.set(-0.02, 0.33, -0.09);
-  smokeRibbon.rotation.x = -0.1;
-  // Far Yuan cantilevered dragon-head burner wisp rising from the cliff-tip burner (+0.66 -> +1.56)
-  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.9), dragonFarSmokeMat);
-  farSmokeRibbon.position.set(-0.04, 1.11, -0.23);
+  // Primary delicate sunlit smoke curling gracefully slightly rightward from the 3D tripod bronze censer incense sticks
+  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.24), incenseSmokeMat);
+  smokeRibbon.position.set(0.09, 0.5, 0.04);
+  smokeRibbon.rotation.set(-0.05, 0, -0.06);
+  // Secondary whisper-thin wisp rising from the mini bronze burner atop the 3D carved stone dragon head
+  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.68), dragonFarSmokeMat);
+  farSmokeRibbon.position.set(0.04, 1.36, -0.44);
   dragonArtifactGroup.add(smokeRibbon, farSmokeRibbon);
 
   // Clickable bounding plane preserving exact `kind: 'dragon'` hook across the entire archway
@@ -1029,7 +1349,6 @@ export function buildAct3Nanyan({
   interactables.push(dragonHit);
 
   dragonArtifactGroup.updateMatrixWorld(true);
-  const _dragonCamLocal = new THREE.Vector3();
 
   let dragonPulse = 0.0;
   function triggerDragonIncense(): void {
@@ -1037,13 +1356,381 @@ export function buildAct3Nanyan({
   }
 
   /* --------------------------------------------------------------------------
-     2C. LAYERED REAL-PHOTOGRAPHY CLIFFSIDE MOUNTAIN PANORAMAS + SONG MIST RIBBONS
-         Placed directly inside the Stairway 2 & Act 3 cliff frustum for 1050M depth!
+     2C. SOARING SUNLIT WUDANG KARST CANYON CLIFFS, LUSH PINES & MISTY PEAKS
+         Frames BOTH the left chasm (visible right through the open Dragon Shrine arch!)
+         AND rises monumentally behind the right red gallery wall (matching act3_target_a.jpg!)
+         while cleanly screening distant Act 4 rim geometry and hiding in Act 4!
+         ALL textures strictly deferred inside ensureAct3AssetsLoaded()!
      -------------------------------------------------------------------------- */
-  const act3DeferredPhotoBindings: DeferredPhotoBinding[] = [
-    { url: '/gallery_real/nanyan_dragon.webp', mat: dragonPhotoMat },
+  const act3DeferredPhotoBindings: DeferredPhotoBinding[] = [];
+
+  const act3BackdropGroup = new THREE.Group();
+  act3BackdropGroup.name = 'Act3KarstCanyonBackdrops';
+  root.add(act3BackdropGroup);
+
+  const canyonCutoutSpecs: ReadonlyArray<{
+    readonly url: string;
+    readonly pos: readonly [number, number, number];
+    readonly rotY: number;
+    readonly w: number;
+    readonly h: number;
+    readonly flipX?: boolean;
+    readonly warmTint?: readonly [number, number, number];
+    readonly fogScale?: number;
+    readonly op?: number;
+    readonly mistBaseY?: number;
+    readonly mistTopY?: number;
+    readonly swayAmp?: number;
+    readonly order?: number;
+    readonly shotAOnly?: boolean;
+    readonly shotBOnly?: boolean;
+    readonly clipLeftX?: number;
+    readonly clipRightX?: number;
+  }> = [
+    // 1. SHOT A COLOSSAL TOWERING SUNLIT WUDANG GRANITE CLIFF FACE rising naturally above the Right Red Gallery Roof!
+    //    Positioned so flipX's organic jagged granite & pine left silhouette rises majestically across the upper-right sky
+    //    (Y-gated clipLeftX shields right gallery wall below roofline with ZERO vertical clip line against the sky!)
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [12.0, TERRACE3_Y + 13.8, -150.2],
+      rotY: -0.34,
+      w: 23.0,
+      h: 31.0,
+      flipX: true,
+      warmTint: [1.06, 1.01, 0.88],
+      fogScale: 0.08,
+      op: 0.99,
+      mistBaseY: 0.0,
+      mistTopY: 0.04,
+      order: -1,
+      shotAOnly: true,
+      clipLeftX: 6.26,
+    },
+    // Second towering sunlit granite cliff peak stepping naturally back into the misty upper-right canyon sky!
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [15.0, TERRACE3_Y + 13.4, -161.2],
+      rotY: -0.26,
+      w: 25.0,
+      h: 31.0,
+      flipX: true,
+      warmTint: [1.02, 0.98, 0.9],
+      fogScale: 0.14,
+      op: 0.97,
+      mistBaseY: 0.0,
+      mistTopY: 0.09,
+      order: -2,
+      shotAOnly: true,
+      clipLeftX: 6.3,
+    },
+    // Third receding sheer right granite cliff peak framing the misty upper-right valley past Yitianmen
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [21.5, TERRACE3_Y + 13.0, -175.5],
+      rotY: -0.22,
+      w: 28.0,
+      h: 29.0,
+      flipX: true,
+      warmTint: [0.94, 0.96, 0.93],
+      fogScale: 0.24,
+      op: 0.92,
+      mistBaseY: 0.02,
+      mistTopY: 0.2,
+      order: -3,
+      shotAOnly: true,
+      clipLeftX: 6.4,
+    },
+    // Lush deep-emerald Wudang pine crown peeking naturally above the far gallery roof beside the sunlit granite cliff base
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
+      pos: [9.6, TERRACE3_Y + 8.6, -161.5],
+      rotY: -0.22,
+      w: 8.2,
+      h: 11.2,
+      warmTint: [0.66, 0.82, 0.6],
+      fogScale: 0.16,
+      op: 0.95,
+      mistBaseY: 0.0,
+      mistTopY: 0.14,
+      swayAmp: 0.07,
+      order: -1,
+      shotAOnly: true,
+      clipLeftX: 6.26,
+    },
+    // 2. SHOT A FAR-LEFT ABYSS VERTIGO & DEEP CANYON SEAL (clipRightX: -6.8 strictly behind Feishu & left parapet — ZERO ghostly mist wash over Feishu!)
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-15.2, TERRACE3_Y - 1.2, -148.5],
+      rotY: 0.56,
+      w: 26.0,
+      h: 28.0,
+      flipX: false,
+      warmTint: [0.94, 0.95, 0.88],
+      fogScale: 0.18,
+      op: 0.99,
+      mistBaseY: 0.0,
+      mistTopY: 0.03,
+      order: -1,
+      shotAOnly: true,
+      clipRightX: -6.85,
+    },
+    // Deep canyon evergreen forest floor veil tucked strictly in far-left abyss (clipRightX: -7.2, NEVER overlaps Feishu or Yitianmen!)
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_zhanqi_peak.webp',
+      pos: [-24.5, TERRACE3_Y - 4.4, -149.0],
+      rotY: 0.68,
+      w: 32.0,
+      h: 18.0,
+      flipX: false,
+      warmTint: [0.84, 0.92, 0.86],
+      fogScale: 0.22,
+      op: 0.96,
+      mistBaseY: 0.0,
+      mistTopY: 0.02,
+      order: -2,
+      shotAOnly: true,
+      clipRightX: -7.2,
+    },
+    // Sheer sunlit Nanyan left chasm cliff gorge visible wide open past parapet & through Dragon Shrine arch!
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-18.2, TERRACE3_Y + 4.4, -160.2],
+      rotY: 0.44,
+      w: 32.0,
+      h: 26.5,
+      flipX: false,
+      warmTint: [1.0, 0.99, 0.91],
+      fogScale: 0.22,
+      op: 0.97,
+      mistBaseY: 0.0,
+      mistTopY: 0.1,
+      order: -1,
+      shotAOnly: true,
+      clipRightX: -6.85,
+    },
+    // Second monumental sheer sunlit canyon cliff plunging into the deep left chasm gorge between Dragon Shrine & Yitianmen!
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-14.2, TERRACE3_Y + 8.0, -172.5],
+      rotY: 0.34,
+      w: 24.0,
+      h: 26.5,
+      flipX: false,
+      warmTint: [0.97, 0.98, 0.92],
+      fogScale: 0.26,
+      op: 0.95,
+      mistBaseY: 0.02,
+      mistTopY: 0.16,
+      order: -2,
+      shotAOnly: true,
+    },
+    // Third distant receding canyon cliff silhouette fading into layered morning valley mist
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-23.5, TERRACE3_Y + 7.0, -181.0],
+      rotY: 0.32,
+      w: 34.0,
+      h: 25.0,
+      flipX: false,
+      warmTint: [0.9, 0.94, 0.94],
+      fogScale: 0.4,
+      op: 0.88,
+      mistBaseY: 0.04,
+      mistTopY: 0.28,
+      order: -3,
+      shotAOnly: true,
+    },
+    // Mid-distance misty layered karst peak visible cleanly in the left valley chasm between Dragon Shrine & Yitianmen!
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-12.2, TERRACE3_Y + 6.4, -177.5],
+      rotY: 0.28,
+      w: 20.0,
+      h: 24.0,
+      flipX: false,
+      warmTint: [0.91, 0.95, 0.96],
+      fogScale: 0.46,
+      op: 0.82,
+      mistBaseY: 0.04,
+      mistTopY: 0.34,
+      order: -3,
+      shotAOnly: true,
+    },
+    // Lush dark-emerald canyon pine accent crowning the sheer cliff face beside Yitianmen's left shoulder
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
+      pos: [-10.0, TERRACE3_Y + 3.6, -163.2],
+      rotY: 0.24,
+      w: 8.2,
+      h: 10.4,
+      warmTint: [0.64, 0.8, 0.58],
+      fogScale: 0.18,
+      op: 0.94,
+      mistBaseY: 0.0,
+      mistTopY: 0.14,
+      swayAmp: 0.07,
+      order: -1,
+      shotAOnly: true,
+    },
+    // Flanking deep emerald mountain pines behind Yitianmen's left & right stone shoulders
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
+      pos: [-11.8, TERRACE3_Y + 6.6, -174.5],
+      rotY: 0.16,
+      w: 11.4,
+      h: 13.4,
+      warmTint: [0.68, 0.82, 0.64],
+      fogScale: 0.3,
+      op: 0.9,
+      mistBaseY: 0.02,
+      mistTopY: 0.22,
+      swayAmp: 0.05,
+      order: -2,
+      shotAOnly: true,
+    },
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
+      pos: [12.0, TERRACE3_Y + 7.4, -173.5],
+      rotY: -0.16,
+      w: 11.8,
+      h: 14.2,
+      warmTint: [0.7, 0.84, 0.66],
+      fogScale: 0.28,
+      op: 0.92,
+      mistBaseY: 0.02,
+      mistTopY: 0.2,
+      swayAmp: 0.05,
+      order: -2,
+      shotAOnly: true,
+    },
+    // 3. SHOT B MONUMENTAL GROUNDED SUNLIT GRANITE CLIFFS & LUSH DEEP-EMERALD PINES ON BOTH OUTER PASS CORNERS!
+    //    Positioned cleanly behind the lowered tiled courtyard walls so stratified sunlit limestone cliffs + pines frame BOTH outer sky wedges!
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-12.2, TERRACE3_Y + 8.6, -183.4],
+      rotY: 0.26,
+      w: 21.0,
+      h: 26.5,
+      flipX: false,
+      warmTint: [1.05, 1.0, 0.9],
+      fogScale: 0.14,
+      op: 0.98,
+      mistBaseY: 0.0,
+      mistTopY: 0.12,
+      order: -2,
+      shotBOnly: true,
+    },
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [12.4, TERRACE3_Y + 8.8, -183.8],
+      rotY: -0.26,
+      w: 21.0,
+      h: 26.5,
+      flipX: true,
+      warmTint: [1.05, 1.0, 0.9],
+      fogScale: 0.15,
+      op: 0.98,
+      mistBaseY: 0.0,
+      mistTopY: 0.12,
+      order: -2,
+      shotBOnly: true,
+    },
+    // Soft misty sunlit pine-clad mountain ridges framing Santianmen cleanly inside the arch (ZERO floating rock scraps!)
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
+      pos: [-7.4, TERRACE3_Y + 7.2, -187.2],
+      rotY: 0.18,
+      w: 7.8,
+      h: 10.2,
+      warmTint: [0.68, 0.86, 0.6],
+      fogScale: 0.16,
+      op: 0.96,
+      mistBaseY: 0.0,
+      mistTopY: 0.14,
+      swayAmp: 0.06,
+      order: -1,
+      shotBOnly: true,
+    },
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
+      pos: [7.6, TERRACE3_Y + 7.4, -187.4],
+      rotY: -0.18,
+      w: 8.0,
+      h: 10.4,
+      warmTint: [0.7, 0.88, 0.62],
+      fogScale: 0.16,
+      op: 0.96,
+      mistBaseY: 0.0,
+      mistTopY: 0.14,
+      swayAmp: 0.06,
+      order: -1,
+      shotBOnly: true,
+    },
+    // Outer upper-left & upper-right lush evergreen canopies grounding the towering outer pass cliffs cleanly above the tiled walls!
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
+      pos: [-11.8, TERRACE3_Y + 8.6, -181.2],
+      rotY: 0.24,
+      w: 9.2,
+      h: 12.0,
+      warmTint: [0.66, 0.85, 0.58],
+      fogScale: 0.12,
+      op: 0.95,
+      mistBaseY: 0.0,
+      mistTopY: 0.1,
+      swayAmp: 0.06,
+      order: -1,
+      shotBOnly: true,
+    },
+    {
+      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
+      pos: [12.0, TERRACE3_Y + 8.8, -181.4],
+      rotY: -0.24,
+      w: 9.4,
+      h: 12.2,
+      warmTint: [0.68, 0.87, 0.6],
+      fogScale: 0.12,
+      op: 0.95,
+      mistBaseY: 0.0,
+      mistTopY: 0.1,
+      swayAmp: 0.06,
+      order: -1,
+      shotBOnly: true,
+    },
   ];
 
+  const shotAOnlyMeshes: THREE.Mesh[] = [];
+  const cutoutMats: THREE.ShaderMaterial[] = [];
+  for (const cs of canyonCutoutSpecs) {
+    const cMat = makeCutoutCliffMat(photoFallbackTex, {
+      flipX: cs.flipX ?? false,
+      warmTint: cs.warmTint ?? [1.0, 1.0, 0.96],
+      fogScale: cs.fogScale ?? 0.3,
+      opacity: cs.op ?? 0.94,
+      mistBaseY: cs.mistBaseY ?? 0.02,
+      mistTopY: cs.mistTopY ?? 0.24,
+      swayAmp: cs.swayAmp ?? 0.0,
+      clipLeftX: cs.clipLeftX ?? -999.0,
+      clipRightX: cs.clipRightX ?? 999.0,
+    });
+    act3DeferredPhotoBindings.push({ url: cs.url, mat: cMat });
+    cutoutMats.push(cMat);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(cs.w, cs.h, cs.swayAmp ? 2 : 1, cs.swayAmp ? 6 : 1),
+      cMat,
+    );
+    m.position.set(cs.pos[0], cs.pos[1], cs.pos[2]);
+    m.rotation.y = cs.rotY;
+    m.renderOrder = cs.order ?? -2;
+    if (cs.shotBOnly) {
+      shotBBackdropGroup.add(m);
+    } else {
+      act3BackdropGroup.add(m);
+      if (cs.shotAOnly) shotAOnlyMeshes.push(m);
+    }
+  }
+
+  // Far atmospheric misty Wudang karst mountain ridges (replaces repetitive blue sawtooth peaks behind Yitianmen + preserves dayue_taihe_cloudsea.webp contract!)
   const vistaSpecs: ReadonlyArray<{
     readonly url: string;
     readonly pos: readonly [number, number, number];
@@ -1054,27 +1741,27 @@ export function buildAct3Nanyan({
   }> = [
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.webp',
-      pos: [-34.5, TERRACE3_Y + 5.8, -148.0],
+      pos: [-34.5, TERRACE3_Y + 6.4, -152.0],
       rotY: 0.62,
       w: 54.0,
       h: 28.0,
-      op: 0.86,
+      op: 0.82,
     },
     {
       url: '/real_v7/photos_extra/liuzr_wd_12.webp',
-      pos: [-36.0, TERRACE3_Y + 8.4, -178.0],
-      rotY: 0.42,
-      w: 56.0,
-      h: 29.0,
-      op: 0.8,
+      pos: [-16.0, TERRACE3_Y + 8.8, -196.0],
+      rotY: 0.16,
+      w: 52.0,
+      h: 26.0,
+      op: 0.72,
     },
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.webp',
-      pos: [32.0, TERRACE3_Y + 7.2, -178.0],
-      rotY: -0.42,
+      pos: [22.0, TERRACE3_Y + 8.2, -195.0],
+      rotY: -0.22,
       w: 52.0,
-      h: 27.0,
-      op: 0.76,
+      h: 26.0,
+      op: 0.7,
     },
   ];
 
@@ -1084,21 +1771,22 @@ export function buildAct3Nanyan({
       edgeSoftX: 0.26,
       edgeSoftY: 0.24,
       topAlphaSoft: 0.34,
-      warmTint: [0.88, 0.94, 1.02],
-      fogScale: 0.22,
+      warmTint: [0.94, 0.97, 1.0],
+      fogScale: 0.24,
       opacity: vp.op,
       depthWrite: false,
-      skyKeyStrength: 0.72,
-      skyKeyMinY: 0.54,
+      skyKeyStrength: 0.76,
+      skyKeyMinY: 0.52,
     });
     act3DeferredPhotoBindings.push({ url: vp.url, mat: vMat });
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vp.w, vp.h), vMat);
     vMesh.position.set(vp.pos[0], vp.pos[1], vp.pos[2]);
     vMesh.rotation.y = vp.rotY;
-    vMesh.renderOrder = -2;
-    root.add(vMesh);
+    vMesh.renderOrder = -4;
+    act3BackdropGroup.add(vMesh);
   }
 
+  // Luminous sunlit morning valley mist ribbons drifting softly through the left canyon chasm & flanking Yitianmen
   const cliffMistRibbons: CliffMistRibbon[] = [];
   const ribbonSpecs: ReadonlyArray<
     readonly [
@@ -1115,26 +1803,29 @@ export function buildAct3Nanyan({
       number,
     ]
   > = [
-    [-21.5, TERRACE3_Y - 0.6, -122.0, 24.0, 9.2, 0.12, 0, 0.64, -999.0, -7.2, -999.0],
-    [-24.5, TERRACE3_Y + 1.4, -138.0, 26.0, 10.6, 0.08, 2, 0.62, -999.0, -7.4, -999.0],
-    [-22.5, TERRACE3_Y + 0.6, -154.0, 24.0, 9.6, -0.08, 1, 0.64, -999.0, -7.2, -999.0],
-    [-17.5, TERRACE3_Y - 1.0, -112.0, 18.0, 6.8, 0.06, 3, 0.5, -999.0, -6.8, -999.0],
-    [18.5, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.14, 0, 0.46, -999.0, 999.0, 6.2],
-    // Soft mountain mist framing the outer flanks of 一天门 (kept cleanly clear of the stone stairs!)
-    [-14.2, TERRACE3_Y + 2.4, -165.8, 16.0, 6.8, 0.22, 2, 0.5, TERRACE3_Y + 0.05, -6.2, -999.0],
-    [14.6, TERRACE3_Y + 2.8, -166.2, 16.0, 6.8, -0.22, 3, 0.48, TERRACE3_Y + 0.05, 999.0, 6.2],
-    // Delicate low cloud-veil wisps embracing the outer wing-wall shoulders of 一天门 -> 二天门
-    [-10.4, TERRACE3_Y + 2.05, -165.2, 10.5, 4.8, 0.18, 0, 0.44, TERRACE3_Y + 0.15, -5.6, -999.0],
-    [10.6, TERRACE3_Y + 2.2, -165.4, 10.5, 4.8, -0.18, 1, 0.42, TERRACE3_Y + 0.15, 999.0, 5.6],
-    [-12.2, TERRACE3_Y + 3.6, -170.4, 13.0, 5.6, 0.14, 1, 0.46, TERRACE3_Y + 2.0, -5.4, -999.0],
-    [12.6, TERRACE3_Y + 3.8, -170.8, 13.0, 5.6, -0.14, 2, 0.44, TERRACE3_Y + 2.0, 999.0, 5.4],
+    // All left valley mist ribbons pushed strictly OUTSIDE & BEHIND Feishu & left parapet (clipRightX <= -7.8, ZERO mist in front of Feishu!)
+    [-21.5, TERRACE3_Y - 0.8, -124.0, 22.0, 8.6, 0.12, 0, 0.54, -999.0, -8.4, -999.0],
+    [-24.5, TERRACE3_Y + 0.2, -141.0, 24.0, 9.0, 0.08, 2, 0.46, -999.0, -8.6, -999.0],
+    [-20.5, TERRACE3_Y - 1.2, -158.0, 22.0, 8.2, -0.06, 1, 0.48, -999.0, -8.2, -999.0],
+    [-18.5, TERRACE3_Y - 1.2, -112.0, 18.0, 6.8, 0.06, 3, 0.46, -999.0, -8.0, -999.0],
+    [18.5, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.14, 0, 0.4, -999.0, 999.0, 6.8],
+    // Soft luminous mountain mist hugging the lower flanks outside 一天门 (kept completely behind Feishu & clear of stairs!)
+    [-14.2, TERRACE3_Y + 1.8, -166.2, 16.0, 6.4, 0.22, 2, 0.52, TERRACE3_Y - 0.4, -7.2, -999.0],
+    [14.6, TERRACE3_Y + 2.4, -166.2, 16.0, 6.4, -0.22, 3, 0.46, TERRACE3_Y - 0.2, 999.0, 6.4],
+    [-11.8, TERRACE3_Y + 1.6, -166.4, 10.5, 4.6, 0.18, 0, 0.4, TERRACE3_Y - 0.2, -7.2, -999.0],
+    [10.8, TERRACE3_Y + 2.0, -165.4, 10.5, 4.6, -0.18, 1, 0.4, TERRACE3_Y - 0.2, 999.0, 5.8],
+    [-12.4, TERRACE3_Y + 3.4, -170.4, 13.0, 5.4, 0.14, 1, 0.42, TERRACE3_Y + 1.8, -5.6, -999.0],
+    [12.8, TERRACE3_Y + 3.6, -170.8, 13.0, 5.4, -0.14, 2, 0.4, TERRACE3_Y + 1.8, 999.0, 5.6],
+    // Valley mist veils screening distant Act 4 rim flanks outside Yitianmen in Shot A (strictly outside |x| > 4.6!)
+    [-9.2, TERRACE3_Y + 5.6, -174.6, 12.5, 5.6, 0.12, 0, 0.62, TERRACE3_Y + 2.2, -4.6, -999.0],
+    [9.4, TERRACE3_Y + 5.8, -174.8, 12.5, 5.6, -0.12, 3, 0.6, TERRACE3_Y + 2.2, 999.0, 4.6],
   ];
 
   for (const [mx, my, mz, mw, mh, rotY, texIdx, op, floorY, clipRightX, clipLeftX] of ribbonSpecs) {
     const tex = puffTexs[texIdx % puffTexs.length] ?? photoFallbackTex;
     const mat = makeRealCloudPuffMat(tex, {
       baseOpacity: op,
-      warmDawn: 0.14,
+      warmDawn: 0.24,
       floorY,
       clipRightX,
       clipLeftX,
@@ -1171,7 +1862,7 @@ export function buildAct3Nanyan({
         float w1 = sin(p.x * 0.085 + uTime * 0.26) * cos(p.y * 0.075 - uTime * 0.20);
         float w2 = sin((p.x + p.y) * 0.14 - uTime * 0.34) * 0.5;
         float disp = (w1 * 0.65 + w2 * 0.35) * 2.4 * env;
-        p.z += disp; // plane rotated -PI/2 around X -> local +Z is world +Y!
+        p.z += disp;
         vWaveH = disp * 0.42;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vW = wp.xyz;
@@ -1193,9 +1884,9 @@ export function buildAct3Nanyan({
         vec2 uv2 = vW.xz * 0.028 - vec2(uTime * 0.003, uTime * 0.004);
         float lum = texture2D(uMap, uv1).r * 0.65 + texture2D(uMap, uv2).r * 0.35;
         float billows = clamp(smoothstep(0.28, 0.84, lum) + vWaveH * 0.26, 0.0, 1.0);
-        vec3 col = mix(vec3(0.22, 0.34, 0.46), vec3(0.94, 0.96, 0.99), billows);
+        vec3 col = mix(vec3(0.42, 0.49, 0.54), vec3(0.96, 0.96, 0.94), billows);
         float edge = 1.0 - smoothstep(0.45, 0.98, r);
-        float a = edge * (0.36 + 0.56 * billows) * (0.25 + 0.75 * uNanyanMix);
+        float a = edge * (0.36 + 0.54 * billows) * (0.25 + 0.75 * uNanyanMix);
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
@@ -1224,7 +1915,11 @@ export function buildAct3Nanyan({
     act3AssetsLoaded = true;
     ensureKarstTexturesLoaded();
     ensureCloudFallbacksLoaded();
+    ensureAct3CraftTexturesLoaded();
     loadDeferredNanyanPine();
+    loadDeferredDragonIncense3D();
+    // Preserve progressive preload contract for Nanyan dragon archive image
+    loadDeferredTex('/gallery_real/nanyan_dragon.webp', { srgb: true });
     for (const item of act3DeferredPhotoBindings) {
       loadDeferredTex(item.url, { srgb: true }, (tex) => {
         if (item.mat.uniforms.uMap) {
@@ -1236,6 +1931,9 @@ export function buildAct3Nanyan({
 
   function setFarHidden(): void {
     nanyanCloudSea.visible = false;
+    act3BackdropGroup.visible = false;
+    shotBBackdropGroup.visible = false;
+    museumGlassGroup.visible = false;
     teaGlowLight.intensity = 0.0;
   }
 
@@ -1247,18 +1945,27 @@ export function buildAct3Nanyan({
     { nanyanMix = 0, mistGateMix = 0 }: Act3NanyanUpdateOptions = {},
   ): void {
     nanyanPineUniforms.uTime.value = t;
-    teaGlowLight.intensity = camZ < -118.0 && camZ > -176.0 ? 7.5 : 0.0;
+    teaGlowLight.intensity = camZ < -118.0 && camZ > -176.0 ? 8.5 : 0.0;
+    // Show museum glass glaze during gallery walkthrough; hide cleanly when camera zooms in to inspect an artwork!
+    const camX = camPos ? camPos.x : 0;
+    museumGlassGroup.visible = camZ < -116.0 && camZ > -165.0 && camX < 3.2;
 
-    // 1. Living Dragon-Head Incense cliff window parallax + dual-layer curling smoke
+    // Show Act 3 canyon cliff backdrops cleanly throughout Act 2->3 approach & Stairway 3, hide before Act 4 rim!
+    act3BackdropGroup.visible = camZ < -78.0 && camZ > -177.5;
+    const showShotACliffs = camZ > -161.5 && camZ < -78.0;
+    for (const sm of shotAOnlyMeshes) sm.visible = showShotACliffs;
+    // Shot B sunlit karst cliffs & lush 3D pines frame Ertianmen's arch cleanly, hidden in Shot A and Act 4!
+    shotBBackdropGroup.visible = camZ <= -159.5 && camZ > -179.0;
+    for (const cm of cutoutMats) {
+      cm.uniforms.uTime!.value = t;
+    }
+
+    // 1. Living 3D Dragon-Head Incense ember glow pulse + dual-layer curling backlit smoke
     if (dragonPulse > 0.001) {
       dragonPulse = Math.max(0, dragonPulse - dt * 0.45);
     }
-    dragonPhotoMat.uniforms.uTime!.value = t;
-    dragonPhotoMat.uniforms.uPulse!.value = dragonPulse;
-    if (camPos && dragonPhotoMat.uniforms.uCamLocal) {
-      _dragonCamLocal.copy(camPos);
-      dragonArtifactGroup.worldToLocal(_dragonCamLocal);
-      (dragonPhotoMat.uniforms.uCamLocal.value as THREE.Vector3).copy(_dragonCamLocal);
+    for (const em of dragonEmberMats) {
+      em.emissiveIntensity = 2.0 + Math.sin(t * 2.8) * 0.28 + dragonPulse * 2.4;
     }
     incenseSmokeMat.uniforms.uTime!.value = t;
     incenseSmokeMat.uniforms.uBoost!.value = dragonPulse;

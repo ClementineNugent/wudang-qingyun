@@ -379,7 +379,7 @@ export function buildWindowsAndBeams({
       portalMistMat,
       leftBifold,
       rightBifold,
-      portalOpenT: 0.24,
+      portalOpenT: 0.0,
       inspectStartOpenT: 0.24,
       wasFocused: false,
       prevAnimVal: 1.0,
@@ -402,6 +402,10 @@ export function buildWindowsAndBeams({
      ========================================================================== */
   const artifactGroup = new THREE.Group();
   artifactGroup.position.set(-2.35, 1.55, -43.2);
+  // Warm golden morning rim-light sculpting the tiered Twelve Beams stand cleanly against the stairs
+  const beamsRimLight = new THREE.PointLight(0xffcb6b, 11.5, 7.5, 1.25);
+  beamsRimLight.position.set(-1.15, 0.95, 1.15);
+  artifactGroup.add(beamsRimLight);
   scene.add(artifactGroup);
 
   const plinthBasalt = basaltWallMat || slateWallMat || stoneMat;
@@ -483,7 +487,8 @@ export function buildWindowsAndBeams({
         float arcA = smoothstep(0.45, 0.96, cos(ang - uTime * 0.22)) * exp(-(dArc * dArc)) * 0.65;
 
         float mask = ringIn + ringMid + ringOut + tick12 + tick36 + arcA;
-        float boost = 0.44 + 0.34 * uFocus + 0.28 * uExplode;
+        // Strictly hidden while resting so Shot A/B water around the antique bronze stand has ZERO aliased bright gold pixel specks; blooms smoothly on hover/inspect/explode!
+        float boost = clamp(uFocus * 0.72 + uExplode * 0.58, 0.0, 0.92);
         float alpha = clamp(mask * boost, 0.0, 0.82);
         if (alpha < 0.006) discard;
         vec3 col = mix(vec3(0.84, 0.69, 0.40), vec3(1.00, 0.91, 0.66), clamp(uFocus * 0.55 + uExplode * 0.45 + arcA * 0.4, 0.0, 1.0));
@@ -505,10 +510,11 @@ export function buildWindowsAndBeams({
   const wireframeEaveMat = new THREE.LineBasicMaterial({
     color: 0xe6c178,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.0,
     depthWrite: false,
   });
   const wireframeEaveGroup = new THREE.Group();
+  wireframeEaveGroup.visible = false;
   (function buildWuyunlouWireframeEaves() {
     const segs: number[] = [];
     type Vec3 = readonly [number, number, number];
@@ -611,10 +617,10 @@ export function buildWindowsAndBeams({
       normalMap: stoneNor,
       normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: stoneRough,
-      color: 0x76828e,
-      roughness: 0.72,
-      metalness: 0.06,
-      envMapIntensity: 0.95,
+      color: 0x90887a,
+      roughness: 0.84,
+      metalness: 0.0,
+      envMapIntensity: 0.16,
       vertexColors: true,
     }),
     wedge: new THREE.MeshPhysicalMaterial({
@@ -622,12 +628,12 @@ export function buildWindowsAndBeams({
       normalMap: woodNor,
       normalScale: new THREE.Vector2(0.85, 0.85),
       roughnessMap: woodRough,
-      color: 0x5c341d,
-      roughness: 0.46,
-      metalness: 0.02,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.34,
-      envMapIntensity: 1.0,
+      color: 0x4c2815,
+      roughness: 0.58,
+      metalness: 0.0,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.48,
+      envMapIntensity: 0.22,
       vertexColors: true,
     }),
     mortise: new THREE.MeshStandardMaterial({
@@ -639,27 +645,31 @@ export function buildWindowsAndBeams({
     vermilion: new THREE.MeshPhysicalMaterial({
       map: woodDiff,
       normalMap: woodNor,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(1.4, 1.4),
       roughnessMap: woodRough,
-      color: 0x8a2a20,
-      roughness: 0.38,
-      metalness: 0.03,
-      clearcoat: 0.48,
-      clearcoatRoughness: 0.26,
-      envMapIntensity: 0.96,
+      color: 0x764c34,
+      emissive: new THREE.Color(0x1c0d06),
+      emissiveIntensity: 0.2,
+      roughness: 0.36,
+      metalness: 0.68,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 2.2,
       vertexColors: true,
     }),
     nanmu: new THREE.MeshPhysicalMaterial({
       map: woodDiff,
       normalMap: woodNor,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.3, 1.3),
       roughnessMap: woodRough,
-      color: 0xb17144,
-      roughness: 0.46,
-      metalness: 0.04,
-      clearcoat: 0.26,
-      clearcoatRoughness: 0.36,
-      envMapIntensity: 1.05,
+      color: 0x845838,
+      emissive: new THREE.Color(0x221208),
+      emissiveIntensity: 0.24,
+      roughness: 0.42,
+      metalness: 0.52,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.32,
+      envMapIntensity: 1.4,
       vertexColors: true,
     }),
   };
@@ -686,7 +696,8 @@ export function buildWindowsAndBeams({
       '/models/twelve_beams_baked.glb',
       (gltf) => {
         const glbRoot = gltf.scene;
-        glbRoot.scale.setScalar(0.84);
+        // Slender weathered bronze-lacquer architectural profile harmonizing gracefully with the misty stair base!
+        glbRoot.scale.set(0.74, 0.86, 0.74);
         const replacedOrigMats = new Set<THREE.Material>();
         const guideVerts: number[] = [];
         const seenGuideKeys = new Set<string>();
@@ -893,7 +904,8 @@ export function buildWindowsAndBeams({
         we.wasFocused = isFocused;
         we.prevAnimVal = we.animVal;
 
-        const walkOpen = 1.0 - THREE.MathUtils.smoothstep(distW, 8.0, 22.0);
+        // Keep Ming bifold casement doors flush-closed & recessed inside jambs while browsing (matching Target B v2!), opening gracefully on hover or click-inspect!
+        void distW;
         let targetOpenT: number;
         if (isFocused) {
           if (we.replayingCloseOpen) {
@@ -908,7 +920,7 @@ export function buildWindowsAndBeams({
             targetOpenT = THREE.MathUtils.lerp(we.inspectStartOpenT, 1.0, u * u * (3.0 - 2.0 * u));
           }
         } else {
-          targetOpenT = Math.min(0.82, Math.max(0.22 + walkOpen * 0.44, 0.22 + we.hoverVal * 0.56));
+          targetOpenT = Math.min(0.72, we.hoverVal * 0.68);
         }
         const openRate = we.replayingCloseOpen && we.animVal < 0.22 ? 9.5 : 5.2;
         we.portalOpenT = THREE.MathUtils.damp(we.portalOpenT, targetOpenT, openRate, dt);
@@ -936,12 +948,13 @@ export function buildWindowsAndBeams({
 
         if (we.portalMistMat) {
           we.portalMistMat.uniforms.uTime.value = t;
+          // Keep resting portal glass crystal-clear dark sanctuary interior (zero milky white glare streak in Shot B water reflection!)
           we.portalMistMat.uniforms.uOpacity.value =
-            (0.18 + 0.08 * walkOpen) * (1.0 - we.inspectMix * 0.92);
+            (0.02 + 0.06 * we.hoverVal) * (1.0 - we.inspectMix * 0.92);
         }
         we.spotConeMat.uniforms.uTime.value = t;
         we.spotConeMat.uniforms.uIntensity.value =
-          (0.14 + walkOpen * 0.22 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
+          (0.025 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
       } else {
         const lift = we.inspectMix * 0.36;
         we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
@@ -1025,7 +1038,9 @@ export function buildWindowsAndBeams({
     surveyHaloMat.uniforms.uExplode.value = ev;
 
     wireframeEaveGroup.position.y = ev * 0.18;
-    wireframeEaveMat.opacity = 0.28 + 0.28 * beamsFocusMix + 0.14 * ev;
+    const wfOp = 0.42 * beamsFocusMix + 0.24 * ev;
+    wireframeEaveMat.opacity = wfOp;
+    wireframeEaveGroup.visible = wfOp > 0.01;
 
     if (mortiseGuideLines) {
       const gOp = THREE.MathUtils.smoothstep(ev, 0.08, 0.58) * 0.88;

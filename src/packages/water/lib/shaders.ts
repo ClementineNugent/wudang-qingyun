@@ -210,18 +210,77 @@ export function buildMirrorWaterShaderConfig({
         return vec2(-1.26225, -2.43038);
       }
 
+      float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float wNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+          mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float wFbm(vec2 p) {
+        float v = 0.54 * wNoise(p);
+        p = mat2(0.82, -0.57, 0.57, 0.82) * p * 2.06 + vec2(3.1, 1.7);
+        v += 0.30 * wNoise(p);
+        p = mat2(0.86, 0.51, -0.51, 0.86) * p * 2.12 + vec2(7.3, 4.9);
+        v += 0.16 * wNoise(p);
+        return v;
+      }
+
       void main() {
         float t = uTime;
         vec2 p = vWorldPos.xz;
         float camDist = length(cameraPosition - vWorldPos);
-        float detailFade = 1.0 - smoothstep(5.0, 28.0, camDist);
+        float detailFade = 1.0 - smoothstep(12.0, 56.0, camDist);
 
-        // Dual-scroll periodic FFT water normal map (freezes ambient drift under prefers-reduced-motion while keeping click ripples/reveals live!)
+        // Organic multi-scale curl-warped wind patches (clean obsidian-emerald clarity without regular sine bands or muddy olive blur!)
         float wt = t * uMotion;
-        vec2 n1 = texture2D(uNormalMap, p * 0.14 + vec2(wt * 0.011, wt * 0.016)).rg * 2.0 - 1.0;
-        vec2 n2 = texture2D(uNormalMap, p * 0.25 - vec2(wt * 0.009, wt * 0.013)).rg * 2.0 - 1.0;
-        vec2 nMix = n1 * 0.65 + n2 * (0.35 * detailFade);
-        vec2 distort = nMix * 0.0085;
+        float isAct1Pool = step(-54.0, vWorldPos.z);
+        float isAct4Pool = step(vWorldPos.z, -170.0);
+        float shotAWater = smoothstep(-13.2, -5.2, cameraPosition.z) * isAct1Pool;
+        vec2 curl = vec2(wFbm(p * 0.24 + vec2(wt * 0.022, 1.2)) - 0.5, wFbm(p * 0.24 + vec2(4.7, -wt * 0.018)) - 0.5);
+        float windPatch = smoothstep(0.16, 0.88, wFbm(p * 0.17 + curl * 0.82 + vec2(0.0, wt * 0.012)));
+        // Keep Shot B center reflection calmly organic while breaking naturally into wind ripples along foreground & sides
+        float calmPortalB = (1.0 - shotAWater) * isAct1Pool * (1.0 - smoothstep(0.0, 20.0, length((p - vec2(0.0, -43.0)) * vec2(1.4, 0.75))));
+        vec2 pw = p + curl * 0.64;
+        vec2 q1 = mat2(0.87, -0.49, 0.49, 0.87) * vec2(pw.x * 1.15, pw.y * 1.42) + vec2(wt * 0.03, wt * 0.04);
+        vec2 q2 = mat2(0.73,  0.68, -0.68, 0.73) * vec2(pw.x * 2.45, pw.y * 3.05) + vec2(-wt * 0.04, wt * 0.05);
+        vec2 q3 = mat2(0.93, -0.37, 0.37, 0.93) * vec2(pw.x * 4.90, pw.y * 6.00) + vec2(wt * 0.03, -wt * 0.03);
+        vec2 q4 = mat2(0.67,  0.74, -0.74, 0.67) * vec2(pw.x * 8.40, pw.y * 10.20) + vec2(-wt * 0.04, wt * 0.02);
+        float nearSmooth = 1.0 - smoothstep(8.0, 44.0, camDist);
+        float eps = 0.045;
+        float capW = 0.52 + 0.48 * nearSmooth;
+        float h0 = wFbm(q1) * 0.36 + wFbm(q2) * 0.34 + wNoise(q3) * (0.20 * capW) + wNoise(q4) * (0.10 * nearSmooth);
+        float hx = wFbm(q1 + vec2(eps, 0.0)) * 0.36 + wFbm(q2 + vec2(eps, 0.0)) * 0.34 + wNoise(q3 + vec2(eps, 0.0)) * (0.20 * capW) + wNoise(q4 + vec2(eps, 0.0)) * (0.10 * nearSmooth);
+        float hz = wFbm(q1 + vec2(0.0, eps)) * 0.36 + wFbm(q2 + vec2(0.0, eps)) * 0.34 + wNoise(q3 + vec2(0.0, eps)) * (0.20 * capW) + wNoise(q4 + vec2(0.0, eps)) * (0.10 * nearSmooth);
+        vec2 nWave = vec2(hx - h0, hz - h0) / eps;
+        float calmFar = mix(0.84, 0.58 + 0.42 * smoothstep(-53.0, -34.0, vWorldPos.z), isAct1Pool);
+        vec2 n1 = texture2D(uNormalMap, vec2(pw.x * 0.58, pw.y * 0.74) + vec2(wt * 0.002, wt * 0.003)).rg * 2.0 - 1.0;
+        vec2 n2 = texture2D(uNormalMap, vec2(pw.x * 1.32, pw.y * 1.68) - vec2(wt * 0.003, wt * 0.004)).rg * 2.0 - 1.0;
+        vec2 nCap = texture2D(uNormalMap, vec2(pw.x * 2.75, pw.y * 3.45) + vec2(wt * 0.004, -wt * 0.005)).rg * 2.0 - 1.0;
+        // Organic multi-scale wind-driven capillary ripples across ALL 4 Acts (lively shimmering water in Acts 1-3 + glassy ultra-fine surface-tension micro-ripples in Act 4 Sky-Mirror — zero broad smeary blotches!)
+        float isAct2Pool = step(-98.0, vWorldPos.z) * step(vWorldPos.z, -54.0);
+        float isAct3Pool = step(-170.0, vWorldPos.z) * step(vWorldPos.z, -98.0);
+        float summitWarm = isAct4Pool * smoothstep(0.045, 0.165, uWaterTint.r);
+        float act4Calm = mix(1.0, 0.24, isAct4Pool);
+        float breezeWeight = mix(0.66, 1.44, windPatch) * calmFar * mix(1.0, 0.74, calmPortalB) * act4Calm;
+        float rippleAmp = mix(mix(1.16, 1.38, isAct3Pool), 1.34, shotAWater);
+        // Dense multi-directional wind capillary ripples on Act 3 + delicate ultra-fine micro-tension ripples on Act 4!
+        vec2 nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.8, pw.y * 7.2) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
+        float fineCapGain = mix(0.0, 0.56, isAct3Pool) + mix(0.0, 0.34, isAct4Pool);
+        float nWaveW = mix(mix(0.46, 0.28, isAct3Pool), 0.12, isAct4Pool);
+        vec2 nMix = (nWave * nWaveW + n1 * mix(0.22, 0.08, isAct4Pool) + n2 * mix(0.22, 0.12, isAct4Pool) * (0.55 + 0.45 * detailFade) + nCap * mix(0.26, 0.48, isAct3Pool) * (0.48 + 0.52 * detailFade) + nCapFine * fineCapGain * (0.45 + 0.55 * detailFade)) * breezeWeight * rippleAmp;
+        // Soft damped concentric water ring around brazier pedestal (zero bright pixel rim!)
+        vec2 dBraz = p - vec2(-2.35, -43.2);
+        float rBraz = length(dBraz);
+        float brazRing = exp(-(rBraz - 1.2) * (rBraz - 1.2) * 0.45) * smoothstep(0.65, 1.05, rBraz) * sin(rBraz * 7.5 - wt * 1.2) * (1.0 - uMorningMix);
+        nMix += (dBraz / (rBraz + 0.001)) * brazRing * 0.06;
+        // Multi-scale organic horizontal capillary wave-band breakup (calibrated to R63 Best-of-N on Act 1, rich wind-rippled dark emerald on Act 3, glassy micro-rippled Sky-Mirror on Act 4!)
+        float swayX = mix(mix(0.0064, 0.0115, isAct3Pool), 0.0086, shotAWater) * (0.68 + 0.32 * nearSmooth);
+        float stretchY = mix(mix(0.0245, 0.0360, isAct3Pool), 0.0325, shotAWater);
+        vec2 distort = vec2(nMix.x * swayX, nMix.y * stretchY);
 
         // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
         float glint = 0.0;
@@ -249,20 +308,21 @@ export function buildMirrorWaterShaderConfig({
         distort = clamp(distort, vec2(-0.055), vec2(0.055));
         glint = clamp(glint, 0.0, 0.48);
 
-        // Adaptive Golden-Angle Vogel Disk softened reflection (precomputed LUT — zero per-pixel cos/sin/sqrt!)
-        // When planar Reflector is disabled on CPU software WebGL (uReflectorActive < 0.5),
-        // synthesize a soft celadon-sky horizon mirror instead of sampling black unrendered tDiffuse.
+        // True physical tilted-wavelet Fresnel (stronger horizontal wavelet Z-slope breaks center sky/portal mirror naturally into liquid ribbons!)
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float ndv = clamp(V.y, 0.0, 1.0);
+        vec3 Nw = normalize(vec3(nMix.x * 0.14, 1.0, nMix.y * 0.52));
+        float ndv = clamp(dot(Nw, V), 0.0, 1.0);
         float oneMinus = max(1.0 - ndv, 0.0001);
-        float fres = oneMinus * oneMinus * oneMinus;
+        float oneMinus2 = oneMinus * oneMinus;
+        float fres = clamp(0.08 + 0.92 * (oneMinus2 * oneMinus2), 0.08, 0.97);
 
         vec3 refl = vec3(0.0);
         if (uReflectorActive > 0.5) {
           vec4 baseUv = vUv;
           float wSafe = max(baseUv.w, 0.001);
           baseUv.xy += distort * wSafe;
-          float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
+          float edgeAntiAlias = 1.0 + 0.32 * smoothstep(2.0, 4.1, vWorldPos.x);
+          float blurR = (0.00042 + 0.00048 * (1.0 - detailFade)) * edgeAntiAlias * wSafe;
           float tapCount = clamp(uVogelTaps, 4.0, 8.0);
           float tapScale = blurR * inversesqrt(tapCount);
           for (int k = 0; k < 8; k++) {
@@ -285,8 +345,83 @@ export function buildMirrorWaterShaderConfig({
         }
 
         ${ancientFragmentBlock}
-        // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
-        vec3 waterCol = mix(uWaterTint, refl * color * 0.99, 0.71 + 0.22 * fres);
+        // Rich obsidian-emerald water depth with natural steep-angle absorption & luminous grazing reflections + per-terrace wet shore meniscus!
+        vec3 safeRefl = refl / (1.0 + refl * 0.32);
+        safeRefl = max(safeRefl, vec3(0.014, 0.022, 0.024));
+        float shoreAO = 1.0;
+        if (vWorldPos.z > -54.0) {
+          float shoreLeft = smoothstep(0.0, 0.85, abs(vWorldPos.x - (-3.72)));
+          float shoreRight = smoothstep(0.0, 0.85, abs(vWorldPos.x - 4.35));
+          float shoreStair = smoothstep(0.0, 1.15, abs(vWorldPos.z - (-50.0)));
+          float meniscusL = smoothstep(0.0, 0.22, abs(vWorldPos.x - (-3.72)));
+          float meniscusR = smoothstep(0.0, 0.22, abs(vWorldPos.x - 4.35));
+          shoreAO = mix(0.28, 1.0, min(shoreLeft, shoreRight)) * mix(0.55, 1.0, min(meniscusL, meniscusR)) * mix(0.72, 1.0, shoreStair);
+        } else if (vWorldPos.z > -98.0) {
+          float sX = smoothstep(0.0, 0.95, 7.1 - abs(vWorldPos.x));
+          float sZ = smoothstep(0.0, 1.05, 8.8 - abs(vWorldPos.z - (-76.2)));
+          shoreAO = mix(0.42, 1.0, min(sX, sZ));
+        } else if (vWorldPos.z > -170.0) {
+          float sX = smoothstep(0.0, 1.05, 5.3 - abs(vWorldPos.x));
+          float wetEdge = smoothstep(0.0, 0.32, 5.3 - abs(vWorldPos.x));
+          shoreAO = mix(0.26, 1.0, sX) * mix(0.68, 1.0, wetEdge);
+        } else {
+          // Unbroken, seamless 360° Sky-Mirror water pool on Terrace 4 — gentle wet contact AO ONLY along outer circular marble balustrade & central marble pedestal (ZERO axial curb dividers!)
+          float sR = smoothstep(0.0, 1.5, 21.95 - length(p - vec2(0.0, -206.2)));
+          float pedDist = length((p - vec2(0.0, -225.2)) * vec2(0.82, 1.15));
+          float pedAO = smoothstep(4.6, 6.2, pedDist);
+          shoreAO = mix(0.48, 1.0, sR) * mix(0.76, 1.0, pedAO);
+        }
+        float reflLum = dot(safeRefl, vec3(0.299, 0.587, 0.114));
+        vec3 richRefl = mix(vec3(reflLum), safeRefl, mix(1.02, 1.18, max(isAct3Pool, summitWarm)));
+        // Clean obsidian-emerald water depth without muddy olive tint; luminous unbroken Sky-Mirror clarity on Terrace 4!
+        float rightWallAbsorb = isAct1Pool * smoothstep(0.6, 3.8, vWorldPos.x) * (1.0 - uMorningMix);
+        vec3 cleanColor = mix(vec3(0.88, 0.91, 0.92), color, 0.18);
+        vec3 act4ReflTint = mix(vec3(0.84, 0.92, 1.02), vec3(1.06, 0.94, 0.80), summitWarm);
+        vec3 moodyRefl = richRefl * cleanColor * mix(vec3(1.0), act4ReflTint, isAct4Pool) * mix(0.86, 0.96, max(max(shotAWater, isAct2Pool), isAct4Pool)) * mix(1.0, 0.80, rightWallAbsorb);
+        // Organic liquid capillary-wavelet trough/crest shading breaking flat reflection planes into painterly liquid shimmers!
+        float waveSlope = clamp(dot(Nw, normalize(vec3(-0.28, 0.68, 0.68))), 0.0, 1.0);
+        float waveShade = mix(0.82, 1.16, smoothstep(0.16, 0.86, waveSlope));
+        waveShade = mix(1.0, waveShade, mix(0.48, 0.68, shotAWater) * (0.50 + 0.50 * windPatch) * act4Calm);
+        // Translucent shallow submerged bluestone flagstones along Act 1 foreground left curb (Terrace 4 stays 100% pure, unbroken, crystal-clear Sky-Mirror reflecting Golden Hall, Xuanwu & sunrise clouds!)
+        float shallowMask = (1.0 - smoothstep(0.0, 3.35, abs(vWorldPos.x - (-3.72)))) * smoothstep(0.02, 0.34, ndv) * isAct1Pool * (1.0 - uMorningMix);
+        float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
+        float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
+        float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
+        vec3 subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
+        vec3 act4DeepCol = mix(vec3(0.014, 0.028, 0.052), vec3(0.036, 0.022, 0.012), summitWarm);
+        vec3 deepWater = mix(
+          mix(vec3(0.010, 0.022, 0.022), uWaterTint * 0.24, mix(0.26, 0.62, max(isAct2Pool, isAct3Pool))),
+          act4DeepCol,
+          isAct4Pool
+        );
+        // Deep emerald-teal spring water absorption on Act 2 & Act 3 steep angles + deep obsidian-indigo to burnished-bronze Fresnel on Act 4 (zero caramel mud or cobalt neon!)
+        vec3 act23Tint = mix(vec3(0.014, 0.036, 0.034), vec3(0.006, 0.036, 0.030), isAct3Pool);
+        deepWater = mix(deepWater, act23Tint, max(isAct2Pool, isAct3Pool) * 0.78);
+        vec3 waterBase = mix(deepWater, subStone, shallowMask * 0.92);
+        // Act 4 deep starlit obsidian-indigo mirror (Shot A) transforming into crisp dark-bronze vs molten-gold Sky-Mirror (Shot B)!
+        vec3 act4Floor = mix(vec3(0.018, 0.030, 0.052), vec3(0.032, 0.020, 0.012), summitWarm);
+        vec3 finalRefl = mix(moodyRefl, max(moodyRefl, act4Floor), isAct4Pool);
+        float reflWeight = clamp(0.14 + 0.78 * fres, 0.14, mix(mix(0.88, mix(0.84, 0.72, isAct3Pool), max(isAct2Pool, isAct3Pool)), 0.92, isAct4Pool));
+        vec3 waterCol = mix(waterBase, finalRefl, reflWeight) * shoreAO * waveShade;
+        waterCol = max(waterCol, deepWater * 0.62 * shoreAO);
+        // Warm broken amber shimmer on lantern & archway reflections + subtle Act 4 Shot B molten golden sun-path across the unbroken Sky-Mirror!
+        vec3 reflGlint = max(safeRefl - vec3(0.54), vec3(0.0));
+        float waveCrest = smoothstep(0.14, 0.72, abs(nWave.y) + abs(nCap.y) * 0.35);
+        waterCol += reflGlint * vec3(1.12, 0.86, 0.46) * waveCrest * 0.18 * (1.0 - uMorningMix * 0.45);
+        float summitGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.028) * summitWarm * (0.45 + 0.55 * fres);
+        waterCol += vec3(0.075, 0.042, 0.010) * summitGoldPath * (0.72 + 0.28 * waveCrest);
+        float centerGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.16) * (1.0 - smoothstep(-48.0, -5.0, vWorldPos.z)) * isAct1Pool * (1.0 - uMorningMix) * shotAWater;
+        waterCol += vec3(0.10, 0.075, 0.032) * centerGoldPath * (0.65 + 0.35 * waveCrest);
+        // Subtle sunlit ground mist softening only the very edge of the stair base (100% consistent with crisp reflected stairs!)
+        float farMist = (1.0 - smoothstep(0.0, 12.0, abs(vWorldPos.z - (-49.6)))) * isAct1Pool * (1.0 - uMorningMix);
+        float farMistCore = farMist * (0.45 + 0.55 * farMist);
+        float farMistView = mix(0.04, 0.14, shotAWater);
+        waterCol = mix(waterCol, mix(uFogColor, vec3(0.98, 0.89, 0.72), 0.72), clamp(farMistCore * farMistView, 0.0, 0.22));
+        // Crisp dawn specular micro-glint across wave crests
+        vec3 Lwater = normalize(vec3(-0.62, 0.34, 0.70));
+        vec3 Hw = normalize(Lwater + V);
+        float specWave = pow(max(dot(Nw, Hw), 0.0001), 42.0) * (0.22 + 0.26 * detailFade);
+        waterCol += mix(vec3(1.00, 0.90, 0.70), vec3(0.90, 0.94, 0.98), uMorningMix * 0.45) * specWave;
         // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
         float cd = length(p - uCursorWorld.xz);
         float csMask = exp(-(cd * cd) * 0.95) * detailFade;

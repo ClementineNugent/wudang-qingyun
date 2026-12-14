@@ -60,9 +60,9 @@ function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道�
   const ctx = cv.getContext('2d');
   if (ctx) {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#1c1816');
-    grad.addColorStop(0.5, '#141110');
-    grad.addColorStop(1, '#1a1512');
+    grad.addColorStop(0, '#0e0b09');
+    grad.addColorStop(0.5, '#080605');
+    grad.addColorStop(1, '#0d0a08');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
@@ -135,13 +135,13 @@ export function buildZixiaoMountainGateFacade({
   const WING_WALL_Z = -67.38;
 
   /* --------------------------------------------------------------------------
-     1. CARVED STONE ARCH SURROUND, DADO PLINTH, DOUGONG FRIEZE & PLAQUE
+     1. REFINED PALE LIMESTONE ARCH MOLDING, DADO PLINTH, DOUGONG FRIEZE & PLAQUE
      -------------------------------------------------------------------------- */
   const archFrameShape = new THREE.Shape();
-  archFrameShape.moveTo(-3.26, 0);
-  archFrameShape.lineTo(-3.26, 3.1);
-  archFrameShape.absarc(0, 3.1, 3.26, Math.PI, 0, true);
-  archFrameShape.lineTo(3.26, 0);
+  archFrameShape.moveTo(-3.14, 0);
+  archFrameShape.lineTo(-3.14, 3.1);
+  archFrameShape.absarc(0, 3.1, 3.14, Math.PI, 0, true);
+  archFrameShape.lineTo(3.14, 0);
   archFrameShape.lineTo(2.85, 0);
   archFrameShape.lineTo(2.85, 3.1);
   archFrameShape.absarc(0, 3.1, 2.85, 0, Math.PI, false);
@@ -150,14 +150,83 @@ export function buildZixiaoMountainGateFacade({
   const archFrameGeo = new THREE.ExtrudeGeometry(archFrameShape, {
     depth: 0.14,
     bevelEnabled: true,
-    bevelThickness: 0.025,
-    bevelSize: 0.02,
+    bevelThickness: 0.024,
+    bevelSize: 0.018,
     bevelSegments: 2,
   });
-  const archFrame = new THREE.Mesh(archFrameGeo, slateWallMat);
+  // Sleek sunlit carved pale weathered limestone archway molding & delicate radial voussoirs (matching BOTH Target A & Target B's refined Ming palace arch rim!)
+  const gateArchStoneMat = new THREE.MeshStandardMaterial({
+    map: materials.stoneDiff,
+    normalMap: materials.stoneNor,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: materials.stoneRough,
+    color: 0xc2bab0,
+    emissive: new THREE.Color(0x28241e),
+    emissiveIntensity: 0.22,
+    roughness: 0.86,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
+  });
+  const archFrame = new THREE.Mesh(archFrameGeo, gateArchStoneMat);
   archFrame.position.set(0, TERRACE2_Y, ARCH_FRONT_Z - 0.02);
   archFrame.receiveShadow = true;
   grp.add(archFrame);
+
+  // Refined slim 3D beveled radial limestone arch voussoirs & graceful keystone with fine mortar seams (ZERO clunky grey fortress blocks!)
+  const voussoirCount = 19;
+  const voussoirShape = new THREE.Shape();
+  voussoirShape.moveTo(-0.14, -0.14);
+  voussoirShape.lineTo(0.14, -0.14);
+  voussoirShape.lineTo(0.17, 0.15);
+  voussoirShape.lineTo(-0.17, 0.15);
+  voussoirShape.closePath();
+  const voussoirGeo = new THREE.ExtrudeGeometry(voussoirShape, {
+    depth: 0.18,
+    bevelEnabled: true,
+    bevelThickness: 0.02,
+    bevelSize: 0.016,
+    bevelSegments: 2,
+  });
+  voussoirGeo.translate(0, 0, -0.09);
+  const instVoussoir = new THREE.InstancedMesh(voussoirGeo, gateArchStoneMat, voussoirCount);
+  instVoussoir.castShadow = true;
+  instVoussoir.receiveShadow = true;
+  const voussoirJointGeo = new THREE.BoxGeometry(0.022, 0.3, 0.2);
+  const instVoussoirJoint = new THREE.InstancedMesh(
+    voussoirJointGeo,
+    new THREE.MeshStandardMaterial({ color: 0x262422, roughness: 0.96 }),
+    voussoirCount - 1,
+  );
+  const vDummy = new THREE.Object3D();
+  for (let i = 0; i < voussoirCount; i++) {
+    const ang = (Math.PI * (i + 0.5)) / voussoirCount;
+    const isKey = i === Math.floor(voussoirCount / 2);
+    const rad = 3.0 + (isKey ? 0.04 : 0.0);
+    vDummy.position.set(
+      Math.cos(ang) * rad,
+      TERRACE2_Y + 3.1 + Math.sin(ang) * rad,
+      ARCH_FRONT_Z + (isKey ? 0.1 : 0.06),
+    );
+    vDummy.rotation.set(0, 0, ang - Math.PI * 0.5);
+    vDummy.scale.set(isKey ? 1.24 : 1.0, isKey ? 1.2 : 1.0, isKey ? 1.18 : 1.0);
+    vDummy.updateMatrix();
+    instVoussoir.setMatrixAt(i, vDummy.matrix);
+    if (i < voussoirCount - 1) {
+      const jAng = (Math.PI * (i + 1.0)) / voussoirCount;
+      vDummy.position.set(
+        Math.cos(jAng) * 3.0,
+        TERRACE2_Y + 3.1 + Math.sin(jAng) * 3.0,
+        ARCH_FRONT_Z + 0.04,
+      );
+      vDummy.rotation.set(0, 0, jAng - Math.PI * 0.5);
+      vDummy.scale.set(1, 1, 1);
+      vDummy.updateMatrix();
+      instVoussoirJoint.setMatrixAt(i, vDummy.matrix);
+    }
+  }
+  instVoussoir.instanceMatrix.needsUpdate = true;
+  instVoussoirJoint.instanceMatrix.needsUpdate = true;
+  grp.add(instVoussoir, instVoussoirJoint);
 
   const archGoldShape = new THREE.Shape();
   archGoldShape.moveTo(-2.92, 0);
@@ -176,6 +245,28 @@ export function buildZixiaoMountainGateFacade({
   const archGold = new THREE.Mesh(archGoldGeo, bronzeMat);
   archGold.position.set(0, TERRACE2_Y, ARCH_FRONT_Z - 0.01);
   grp.add(archGold);
+
+  const gateLanternHaloMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        // Soft atmospheric warm amber glow halo (ZERO sharp white-orange starburst spike!)
+        float g = exp(-r2 * 2.1) * (1.0 - smoothstep(0.10, 1.0, r2));
+        gl_FragColor = vec4(vec3(1.0, 0.56, 0.14), g * 0.34);
+      }
+    `,
+  });
 
   for (const sd of [-1, 1] as const) {
     const dado = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.88, 0.16), slateWallMat);
@@ -211,7 +302,11 @@ export function buildZixiaoMountainGateFacade({
     const lanTas = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.048, 0.3, 6), redWallMat);
     lanTas.position.y = -0.46;
     lanHeadFallback.add(lanCap, lanRim, lanCore, lanBot, lanTas);
-    grp.add(arm, brace, lanHeadFallback);
+    const lanHalo = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.56), gateLanternHaloMat);
+    lanHalo.position.set(bx, by, bz + 0.05);
+    const sconceLight = new THREE.PointLight(0xff9630, 2.4, 5.4, 1.6);
+    sconceLight.position.set(bx, by, bz + 0.3);
+    grp.add(arm, brace, lanHeadFallback, lanHalo, sconceLight);
 
     onMingArchKitReady((kit) => {
       lanHeadFallback.visible = false;
@@ -225,22 +320,43 @@ export function buildZixiaoMountainGateFacade({
     });
   }
 
-  const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.24, 0.96), timberMat);
-  eaveBeam.position.set(0, TERRACE2_Y + 6.12, ARCH_MID_Z);
-  const eaveGold = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.036, 1.0), bronzeMat);
-  eaveGold.position.set(0, TERRACE2_Y + 5.98, ARCH_MID_Z);
-  grp.add(eaveBeam, eaveGold);
+  // Reuse shared async materials.caihuaTex directly (NEVER .clone() before onLoad!) + deeply shadowed authentic under-eave polychrome dougong (ZERO bright flat cyan stripe!)
+  const gateCaihuaMat = new THREE.MeshStandardMaterial({
+    map: materials.caihuaTex,
+    color: 0x627a7e,
+    emissive: new THREE.Color(0x0b161a),
+    emissiveIntensity: 0.14,
+    roughness: 0.7,
+    metalness: 0.06,
+    envMapIntensity: 0.22,
+  });
+  const gateDougongJadeMat = new THREE.MeshStandardMaterial({
+    color: 0x26484e,
+    emissive: new THREE.Color(0x081418),
+    emissiveIntensity: 0.14,
+    roughness: 0.68,
+    metalness: 0.06,
+    envMapIntensity: 0.22,
+  });
+  // Deep under-eave shadow band (NO bright upward PointLight washing out the overhanging roof shadow across the gatehouse crimson facade!)
+  const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.56, 0.88), gateCaihuaMat);
+  eaveBeam.position.set(0, TERRACE2_Y + 6.18, ARCH_MID_Z - 0.04);
+  const eaveGold = new THREE.Mesh(new THREE.BoxGeometry(13.45, 0.055, 0.96), bronzeMat);
+  eaveGold.position.set(0, TERRACE2_Y + 5.88, ARCH_MID_Z - 0.02);
+  const eaveUpperGold = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.055, 0.96), bronzeMat);
+  eaveUpperGold.position.set(0, TERRACE2_Y + 6.46, ARCH_MID_Z - 0.02);
+  grp.add(eaveBeam, eaveGold, eaveUpperGold);
 
   const gateDougongXs: number[] = [];
-  for (let i = -5; i <= 5; i++) gateDougongXs.push(i * 1.18);
+  for (let i = -12; i <= 12; i++) gateDougongXs.push(i * 0.54);
   const instGateDougong = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.28, 0.22, 0.3),
-    darkBronzeMat,
+    new THREE.BoxGeometry(0.24, 0.26, 0.36),
+    gateDougongJadeMat,
     gateDougongXs.length,
   );
   const gateDummy = new THREE.Object3D();
   gateDougongXs.forEach((gx, idx) => {
-    gateDummy.position.set(gx, TERRACE2_Y + 6.02, ARCH_FRONT_Z + 0.12);
+    gateDummy.position.set(gx, TERRACE2_Y + 6.28, ARCH_FRONT_Z + 0.28);
     gateDummy.rotation.set(0, 0, 0);
     gateDummy.scale.set(1, 1, 1);
     gateDummy.updateMatrix();
@@ -252,9 +368,9 @@ export function buildZixiaoMountainGateFacade({
   onMingArchKitReady((kit) => {
     swapGeometrySafe(instGateDougong, kit.dougong);
     gateDougongXs.forEach((gx, idx) => {
-      gateDummy.position.set(gx, TERRACE2_Y + 6.02, ARCH_FRONT_Z + 0.16);
+      gateDummy.position.set(gx, TERRACE2_Y + 6.26, ARCH_FRONT_Z + 0.44);
       gateDummy.rotation.set(0, 0, 0);
-      gateDummy.scale.set(0.96, 1.08, 1.08);
+      gateDummy.scale.set(1.04, 1.38, 1.42);
       gateDummy.updateMatrix();
       instGateDougong.setMatrixAt(idx, gateDummy.matrix);
     });
@@ -266,9 +382,9 @@ export function buildZixiaoMountainGateFacade({
     map: plaqueTex,
     roughness: 0.44,
     metalness: 0.18,
-    envMapIntensity: 0.45,
+    envMapIntensity: 0.32,
   });
-  const plaqueW = 2.85;
+  const plaqueW = 2.88;
   const plaqueH = 0.94;
   const plaqueBody = new THREE.Mesh(new THREE.BoxGeometry(plaqueW, plaqueH, 0.12), [
     darkBronzeMat,
@@ -278,14 +394,14 @@ export function buildZixiaoMountainGateFacade({
     plaqueMat,
     darkBronzeMat,
   ]);
-  plaqueBody.position.set(0, TERRACE2_Y + 6.04, ARCH_FRONT_Z + 0.56);
-  plaqueBody.rotation.x = 0.18;
+  plaqueBody.position.set(0, TERRACE2_Y + 5.56, ARCH_FRONT_Z + 0.58);
+  plaqueBody.rotation.x = 0.14;
   const plaqueFrame = new THREE.Mesh(
     new THREE.BoxGeometry(plaqueW + 0.16, plaqueH + 0.16, 0.08),
     bronzeMat,
   );
-  plaqueFrame.position.set(0, TERRACE2_Y + 6.05, ARCH_FRONT_Z + 0.5);
-  plaqueFrame.rotation.x = 0.18;
+  plaqueFrame.position.set(0, TERRACE2_Y + 5.57, ARCH_FRONT_Z + 0.52);
+  plaqueFrame.rotation.x = 0.14;
   grp.add(plaqueBody, plaqueFrame);
 
   /* --------------------------------------------------------------------------

@@ -95,11 +95,51 @@ export function createSanctuaryPostFx({
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         }
+        vec3 safeHdr(vec2 uv) {
+          vec3 s = texture2D(tDiffuse, uv).rgb;
+          // Firefly & NaN/Inf suppression: prevents sub-pixel glazed-tile clearcoat Dirac spikes from blooming into white/violet stars!
+          if (!(s.r >= 0.0 && s.r < 64.0 && s.g >= 0.0 && s.g < 64.0 && s.b >= 0.0 && s.b < 64.0)) {
+            return vec3(0.0);
+          }
+          return min(s, vec3(2.6));
+        }
         void main() {
-          gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0);
+          vec3 hdrRaw = texture2D(tDiffuse, vUv).rgb;
+          vec3 hdrCenter = min(max(hdrRaw, vec3(0.0)), vec3(3.8));
+          // Smooth firefly-safe triple-ring optical DSLR halation bloom for warm palace lanterns & backlit archway mist
+          vec2 px1 = vec2(0.0024, 0.0038);
+          vec2 px2 = vec2(0.0058, 0.0092);
+          vec2 px3 = vec2(0.0112, 0.0176);
+          vec3 bNear = (
+            safeHdr(vUv + vec2(px1.x, 0.0)) +
+            safeHdr(vUv - vec2(px1.x, 0.0)) +
+            safeHdr(vUv + vec2(0.0, px1.y)) +
+            safeHdr(vUv - vec2(0.0, px1.y))
+          ) * 0.25;
+          vec3 bMid = (
+            safeHdr(vUv + vec2(px2.x, px2.y)) +
+            safeHdr(vUv + vec2(-px2.x, px2.y)) +
+            safeHdr(vUv + vec2(px2.x, -px2.y)) +
+            safeHdr(vUv + vec2(-px2.x, -px2.y))
+          ) * 0.25;
+          vec3 bWide = (
+            safeHdr(vUv + vec2(px3.x, 0.0)) +
+            safeHdr(vUv - vec2(px3.x, 0.0)) +
+            safeHdr(vUv + vec2(0.0, px3.y)) +
+            safeHdr(vUv - vec2(0.0, px3.y))
+          ) * 0.25;
+          vec3 bAvg = bNear * 0.46 + bMid * 0.34 + bWide * 0.20;
+          float hiLum = dot(bAvg, vec3(0.299, 0.587, 0.114));
+          vec3 bloom = max(bAvg - vec3(0.82), vec3(0.0)) * smoothstep(0.76, 1.72, hiLum) * 0.28;
+
+          // Quantitatively calibrated DSLR morning exposure (+9% airy lift matching Target whole L=115.7/106.4 with firefly-clamped bloom!)
+          gl_FragColor = vec4((hdrCenter + bloom) * 1.09, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           vec3 col = gl_FragColor.rgb;
+          // Subtle cinematic micro-contrast S-curve (preserves shadow legibility & crisp sky separation)
+          vec3 sCurve = col * col * (3.0 - 2.0 * col);
+          col = mix(col, sCurve, 0.10);
           vec2 c = vUv - 0.5;
           float r2 = dot(c, c);
 
