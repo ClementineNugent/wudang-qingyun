@@ -635,13 +635,17 @@ export function createHudInspectAdapter({
   }
 
   function inspectTaijiMaster(): void {
+    const mp = cloudIp?.MASTER_POS;
+    const mx = mp ? mp.x : -14.2;
+    const my = mp ? mp.y : 1.45;
+    const mz = mp ? mp.z : -46.8;
     openStaticInspect({
       kind: 'taiji_master',
       id: TAIJI_MASTER_INFO.id,
       viewP: 0.14,
       info: TAIJI_MASTER_INFO,
-      camPos: new THREE.Vector3(-9.2, 3.65, -31.8),
-      lookPos: new THREE.Vector3(-15.2, 4.35, -41.5),
+      camPos: new THREE.Vector3(mx + 6.0, my + 1.3, mz + 9.7),
+      lookPos: new THREE.Vector3(mx, my + 2.0, mz),
       onEnter: () => {
         state.interaction.masterSeen = true;
         cloudIp?.triggerTaijiMasterPulse?.();
@@ -976,10 +980,10 @@ export function createHudInspectAdapter({
       ) {
         continue;
       }
-      if (k === 'zixiao_hotspot' && (camera.position.z > -60.5 || camera.position.z < -94.5)) {
+      if (k === 'zixiao_hotspot' && (camera.position.z > -72.8 || camera.position.z < -94.5)) {
         continue;
       }
-      if (k === 'zixiao_censer' && (camera.position.z > -68.5 || camera.position.z < -94.5)) {
+      if (k === 'zixiao_censer' && (camera.position.z > -62.5 || camera.position.z < -94.5)) {
         continue;
       }
       return h;
@@ -1355,7 +1359,8 @@ export function createHudInspectAdapter({
           hideTag(item);
           continue;
         }
-        projVec.set(-15.2, 6.85, -41.5);
+        const mp = cloudIp.MASTER_POS;
+        projVec.set(mp.x, mp.y + 4.5, mp.z);
         maxDist = 44.0;
         minDist = 14.0;
       } else if (item.kind === 'taiji_cloud') {
@@ -1388,7 +1393,7 @@ export function createHudInspectAdapter({
         if (
           !zixiaoDiorama ||
           !zixiaoDiorama.censerPos ||
-          camera.position.z > -72.2 ||
+          camera.position.z > -62.5 ||
           camera.position.z < -83.2
         ) {
           hideTag(item);
@@ -1396,10 +1401,10 @@ export function createHudInspectAdapter({
         }
         const cp = zixiaoDiorama.censerPos;
         projVec.set(cp.x + 1.65, cp.y + 1.68, cp.z);
-        maxDist = 24.0;
+        maxDist = 26.0;
         minDist = 3.5;
       } else if (item.kind === 'zixiao_hotspot' && item.hotspotPos) {
-        if (camera.position.z > -60.5 || camera.position.z < -91.5) {
+        if (camera.position.z > -72.8 || camera.position.z < -91.5) {
           hideTag(item);
           continue;
         }
@@ -1457,13 +1462,15 @@ export function createHudInspectAdapter({
       const topFade = THREE.MathUtils.smoothstep(labelTopY, topBarSafeY, topBarSafeY + 26);
       const isAct2Tag = item.kind === 'zixiao_censer' || item.kind === 'zixiao_hotspot';
       const isAct4Tag = item.kind === 'xuanwu' || item.kind === 'golden_hall';
+      const act2CurtainClear =
+        1.0 - THREE.MathUtils.smoothstep(state.interaction.act2CurtainVis || 0, 0.0, 0.08);
+      // Act 2 entry pacing: foreground 紫霄宝鼎 reveals first upon entering the courtyard (-62.5 -> -67.5),
+      // while the 3 Zixiao Main Hall detail tags reveal after stepping deeper toward the hall (-72.8 -> -76.5).
       const act2Gate =
-        item.kind === 'zixiao_hotspot'
-          ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -66.5, -60.5)) *
-            (1.0 - THREE.MathUtils.smoothstep(state.interaction.act2CurtainVis || 0, 0.0, 0.08))
+        item.kind === 'zixiao_censer'
+          ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -67.5, -62.5)) * act2CurtainClear
           : isAct2Tag
-            ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -74.0, -72.2)) *
-              (1.0 - THREE.MathUtils.smoothstep(state.interaction.act2CurtainVis || 0, 0.0, 0.08))
+            ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -76.5, -72.8)) * act2CurtainClear
             : 1.0;
       const xuanwuVisGate =
         item.kind === 'xuanwu'

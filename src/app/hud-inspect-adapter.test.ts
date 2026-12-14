@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SpatialAudioEngine } from '../packages/audio';
-import type { WindowEntry } from '../packages/sanctuary';
-import { WINDOWS } from '../packages/topography';
+import type { WindowEntry, ZixiaoRoyalPlaza } from '../packages/sanctuary';
+import { TERRACE2_Y, WINDOWS, ZIXIAO_HOTSPOTS } from '../packages/topography';
 import type { MirrorWaterSystem } from '../packages/water';
 import { createAppEventBus } from './event-bus';
 import { createHudInspectAdapter } from './hud-inspect-adapter';
@@ -152,5 +152,93 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
     expect(cancelRafSpy).toHaveBeenCalledTimes(2);
     expect(rafQueue.size).toBe(0);
     expect(focusSpy).not.toHaveBeenCalled();
+  });
+
+  it('reveals Act 2 紫霄宝鼎 before the 3 Zixiao Main Hall detail tags upon entering the plaza', () => {
+    createHudDomFixture();
+
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('hover: hover'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    store.state.route.currentP = 0.405;
+    store.state.interaction.act2CurtainVis = 0;
+
+    const eventBus = createAppEventBus();
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+    const canvas = document.createElement('canvas');
+    const renderer = { domElement: canvas } as unknown as THREE.WebGLRenderer;
+
+    const censerPos = new THREE.Vector3(0, TERRACE2_Y + 0.06, -83.1);
+    const hotspotWorldPositions = [
+      new THREE.Vector3(0, TERRACE2_Y + 5.8, -94.8),
+      new THREE.Vector3(-4.2, TERRACE2_Y + 6.4, -94.8),
+      new THREE.Vector3(4.2, TERRACE2_Y + 7.2, -94.8),
+    ];
+    const zixiaoDiorama = {
+      censerPos,
+      hotspotEntries: ZIXIAO_HOTSPOTS.map((spot, idx) => ({
+        spot,
+        worldPos: hotspotWorldPositions[idx]!,
+      })),
+    } as unknown as ZixiaoRoyalPlaza;
+
+    const adapter = createHudInspectAdapter({
+      store,
+      eventBus,
+      camera,
+      renderer,
+      acts34: null,
+      zixiaoDiorama,
+      artifactGroup: new THREE.Group(),
+      windowEntries: [],
+      interactables: [],
+      raycaster: new THREE.Raycaster(),
+      mirrorWater: {} as MirrorWaterSystem,
+      wudangAudio: createStubAudio(),
+    });
+
+    const getTagByTitle = (title: string): HTMLButtonElement => {
+      const btn = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('#floatLabels button'),
+      ).find((b) => b.querySelector('em')?.textContent === title);
+      expect(btn).toBeDefined();
+      return btn!;
+    };
+
+    const censerBtn = getTagByTitle('紫霄宝鼎');
+    const hallBtns = ZIXIAO_HOTSPOTS.map((spot) => getTagByTitle(spot.shortLabel));
+
+    // Entry into Zixiao Square (p=0.405, camZ=-68.8): 紫霄宝鼎 appears first; 3 hall tags remain hidden
+    camera.position.set(0, 5.28, -68.8);
+    camera.lookAt(0, 8.2, -95.1);
+    camera.updateMatrixWorld();
+    adapter.updateFloatingArtworkLabels();
+
+    expect(Number(censerBtn.style.opacity)).toBeGreaterThan(0.8);
+    expect(censerBtn.classList.contains('is-live')).toBe(true);
+    for (const hb of hallBtns) {
+      expect(Number(hb.style.opacity || '0')).toBe(0);
+      expect(hb.classList.contains('is-live')).toBe(false);
+    }
+
+    // Deeper into Zixiao Square (camZ=-78.0): all 3 Zixiao Main Hall tags are now live
+    store.state.route.currentP = 0.47;
+    camera.position.set(0.4, 6.1, -78.0);
+    camera.lookAt(0, 9.1, -95.1);
+    camera.updateMatrixWorld();
+    adapter.updateFloatingArtworkLabels();
+
+    for (const hb of hallBtns) {
+      expect(Number(hb.style.opacity)).toBeGreaterThan(0.8);
+      expect(hb.classList.contains('is-live')).toBe(true);
+    }
+
+    adapter.dispose();
   });
 });

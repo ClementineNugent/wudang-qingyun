@@ -1025,4 +1025,76 @@ describe('sanctuary deep module', () => {
     buildTerrace12Architecture({ scene: scene3, fogAct1, materials: mats3 });
     expect(pendingKitOnLoad).toHaveLength(3);
   });
+
+  it('keeps Act 2 rear cliffShoulderL/R clear of the central doorway axis and fades them out over camZ -81 -> -90', () => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(() => {
+      return new THREE.Texture();
+    });
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const zixiao = buildZixiaoRoyalPlaza({ scene, fogAct1, materials, interactables: [] });
+    const cliffL = zixiao.root.getObjectByName('ZixiaoCliffShoulderL') as THREE.Mesh;
+    const cliffR = zixiao.root.getObjectByName('ZixiaoCliffShoulderR') as THREE.Mesh;
+    const rangeR = zixiao.root.getObjectByName('ZixiaoCliffRangeR') as THREE.Mesh;
+    expect(cliffL).toBeDefined();
+    expect(cliffR).toBeDefined();
+    expect(rangeR).toBeDefined();
+
+    // Verify physical X-bounds stay strictly outside the central doorway corridor (|X| > 4.5m)
+    zixiao.root.updateMatrixWorld(true);
+    const boxL = new THREE.Box3().setFromObject(cliffL);
+    const boxR = new THREE.Box3().setFromObject(cliffR);
+    const boxRangeR = new THREE.Box3().setFromObject(rangeR);
+    expect(boxL.max.x).toBeLessThan(-4.5);
+    expect(boxR.min.x).toBeGreaterThan(4.5);
+    expect(boxRangeR.min.x).toBeGreaterThan(4.5);
+
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+    const stepAtZ = (z: number) => {
+      camera.position.set(0, 6.2, z);
+      zixiao.update({
+        t: 1.0,
+        dt: 0.016,
+        camera,
+        curFog: fogAct1,
+        curFogDensity: 0.003,
+        state: { inspecting: null, act2CurtainVis: 0, hoveredObj: null },
+      });
+    };
+
+    const matL = cliffL.material as THREE.ShaderMaterial;
+    const matR = cliffR.material as THREE.ShaderMaterial;
+
+    // Hero shots (-68.8, -75.6, -80.2): rear cliffs stay 100% visible with uPassThrough = 0
+    stepAtZ(-75.6);
+    expect(cliffL.visible).toBe(true);
+    expect(cliffR.visible).toBe(true);
+    expect(matL.uniforms.uPassThrough!.value).toBe(0);
+    expect(matR.uniforms.uPassThrough!.value).toBe(0);
+
+    // Mid-stair fade (-85.5): smoothly halfway faded
+    stepAtZ(-85.5);
+    expect(cliffL.visible).toBe(true);
+    expect(matL.uniforms.uPassThrough!.value).toBeGreaterThan(0.4);
+    expect(matL.uniforms.uPassThrough!.value).toBeLessThan(0.6);
+
+    // Before reaching Zixiao Hall threshold (-90.5): rear mountain photo cards completely hidden
+    stepAtZ(-90.5);
+    expect(cliffL.visible).toBe(false);
+    expect(cliffR.visible).toBe(false);
+    expect(rangeR.visible).toBe(false);
+    expect(zixiao.peakMesh.visible).toBe(false);
+    expect(matL.uniforms.uPassThrough!.value).toBe(1);
+
+    zixiao.dispose();
+  });
 });

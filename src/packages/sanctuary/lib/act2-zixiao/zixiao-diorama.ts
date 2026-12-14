@@ -925,7 +925,11 @@ export function buildZixiaoRoyalPlaza({
           float sideFeather = smoothstep(0.0, 0.05, vUv.x) * smoothstep(0.0, 0.05, 1.0 - vUv.x);
           float mistWave = sin(vUv.x * 11.0 + uTime * 0.05) * 0.025 + sin(vUv.x * 23.0 + 1.4) * 0.014;
           float baseFeather = smoothstep(0.0, 0.10, vUv.y + mistWave);
-          alpha *= sideFeather * baseFeather * (1.0 - smoothstep(0.18, 0.78, uPassThrough));
+          // Clear central Zixiao Hall doorway & rear-stair corridor so rear cliff/peak photos never seal the doorway!
+          float portalGapX = smoothstep(3.4, 6.8, abs(vW.x));
+          float portalAboveY = smoothstep(12.2, 16.0, vW.y);
+          float portalClear = max(portalGapX, portalAboveY);
+          alpha *= sideFeather * baseFeather * portalClear * (1.0 - smoothstep(0.0, 1.0, uPassThrough));
           col *= mix(1.0, 0.50, uInspectMix);
 
           float dist = length(cameraPosition - vW);
@@ -1084,7 +1088,7 @@ export function buildZixiaoRoyalPlaza({
     fogScale: 0.1,
     isPeak: true,
     flipX: false,
-    uvRange: [0.22, 0.96, 0.16, 0.98],
+    uvRange: [0.3, 0.96, 0.16, 0.98],
     warmGrade: 0.08,
   });
   // Distant verdant misty Wudang mountain ridge weaving organically behind the cliffs
@@ -1134,17 +1138,21 @@ export function buildZixiaoRoyalPlaza({
   peakMesh.renderOrder = 1;
   root.add(peakMesh);
 
-  // Towering Grounded Stratified Zhanqi Peak Massifs (right towering sunlit crag rises solidly from foothills above upper-right roof; left misty pine-crowned Wudang peak balances Shot A & B!)
-  const cliffShoulderL = new THREE.Mesh(new THREE.PlaneGeometry(45.0, 31.5), shoulderMatL);
-  cliffShoulderL.position.set(-20.4, TERRACE2_Y + 19.2, -122.0);
+  // Towering Grounded Stratified Zhanqi Peak Massifs placed strictly outside the central doorway axis (|X| > 5.1m)
+  // so walking through Zixiao Main Hall toward Act 3 never hits a rear cliff photo card!
+  const cliffShoulderL = new THREE.Mesh(new THREE.PlaneGeometry(41.0, 31.5), shoulderMatL);
+  cliffShoulderL.name = 'ZixiaoCliffShoulderL';
+  cliffShoulderL.position.set(-26.2, TERRACE2_Y + 19.2, -122.0);
   cliffShoulderL.rotation.y = 0.16;
   cliffShoulderL.renderOrder = 1;
-  const cliffShoulderR = new THREE.Mesh(new THREE.PlaneGeometry(50.0, 34.5), shoulderMatR);
-  cliffShoulderR.position.set(22.6, TERRACE2_Y + 19.6, -116.0);
+  const cliffShoulderR = new THREE.Mesh(new THREE.PlaneGeometry(43.0, 34.5), shoulderMatR);
+  cliffShoulderR.name = 'ZixiaoCliffShoulderR';
+  cliffShoulderR.position.set(26.4, TERRACE2_Y + 19.6, -116.0);
   cliffShoulderR.rotation.y = -0.16;
   cliffShoulderR.renderOrder = 1;
-  const cliffRangeR = new THREE.Mesh(new THREE.PlaneGeometry(48.0, 26.0), farRangeMatR);
-  cliffRangeR.position.set(18.0, TERRACE2_Y + 16.5, -128.0);
+  const cliffRangeR = new THREE.Mesh(new THREE.PlaneGeometry(40.0, 26.0), farRangeMatR);
+  cliffRangeR.name = 'ZixiaoCliffRangeR';
+  cliffRangeR.position.set(25.4, TERRACE2_Y + 16.5, -128.0);
   cliffRangeR.rotation.y = -0.14;
   cliffRangeR.renderOrder = 1;
   root.add(cliffShoulderL, cliffShoulderR, cliffRangeR);
@@ -1234,12 +1242,16 @@ export function buildZixiaoRoyalPlaza({
     const approachFade = 1.0 - THREE.MathUtils.smoothstep(camZ, -60.0, -24.0);
     const preArchFog = THREE.MathUtils.smoothstep(camZ, -68.0, -44.0);
 
+    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -90.0, -81.0);
+    const effPass = inspectingZixiao ? 0.0 : passThrough;
+
     const showHall = !usingBlenderHall && hallTexLoaded && camZ < -20.0 && camZ > -95.32;
-    const showRearBackdrop = camZ < -23.5 && camZ > -99.5 && approachFade > 0.004;
+    const showRearBackdrop =
+      camZ < -23.5 && (camZ > -90.2 || inspectingZixiao) && approachFade > 0.004;
     const showVestibule = !usingBlenderHall && hallTexLoaded && camZ < -20.0 && camZ > -116.0;
     hallMesh.visible = showHall;
     midMistMesh.visible = showRearBackdrop;
-    const showBeams = showRearBackdrop && camZ > -92.0;
+    const showBeams = showRearBackdrop && camZ > -90.0;
     for (const sb of sunbeamMeshes) sb.visible = showBeams;
     peakMesh.visible = showRearBackdrop;
     cliffShoulderL.visible = showRearBackdrop;
@@ -1248,9 +1260,6 @@ export function buildZixiaoRoyalPlaza({
     vestibule.update(t, showVestibule);
     gateFacade.update(t, curFog, camZ);
     blenderAssets.update({ t, dt, camZ, camera, curFog, censerBoost });
-
-    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -98.8, -93.5);
-    const effPass = inspectingZixiao ? 0.0 : passThrough;
 
     censerBoost = Math.max(0, censerBoost - dt * 0.42);
     sunPulseVal = Math.max(0, sunPulseVal - dt * 0.85);
@@ -1290,7 +1299,7 @@ export function buildZixiaoRoyalPlaza({
     midMistMat.uniforms.uTime.value = t;
     midMistMat.uniforms.uFogColor.value.copy(curFog);
     midMistMat.uniforms.uOpacity.value = showRearBackdrop
-      ? approachFade * (1.0 - effPass * 0.85) * (1.0 - inspectMixVal * 0.45)
+      ? approachFade * (1.0 - effPass) * (1.0 - inspectMixVal * 0.45)
       : 0.0;
 
     // Diagonal golden morning god-rays: soft whisper in Shot A (-68.8), radiant piercing shafts in Shot B (-75.3)!
