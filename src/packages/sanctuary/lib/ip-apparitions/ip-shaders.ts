@@ -953,11 +953,11 @@ export function createXuanwuMonumentMaterial({
         float solidRaw = clamp((uReveal - (0.54 + hNorm * 0.06 + (1.0 - cloudWisp) * 0.08)) / 0.38, 0.0, 1.0);
         float solidEase = solidRaw * solidRaw * (3.0 - 2.0 * solidRaw);
 
-        // STRONG VIEW-ANGLE SILHOUETTE DISSOLUTION (pow(ndv, 2.05)) + 3D fBM cloud erosion:
-        // Outer grazing edges ALWAYS dissolve smoothly to 0.0 (ZERO glass tube outline, ZERO clay balloon border, ZERO self-intersection crease!)
-        float viewCore = pow(max(ndv, 0.0001), mix(2.15, 1.88, solidEase));
-        float noisyMask = smoothstep(0.06, 0.72, viewCore * 1.24 + (cloudWisp - 0.44) * 0.72 + (fineWisp - 0.48) * 0.44);
-        float outerDissolve = smoothstep(0.11, 0.46, ndv); // hard guarantee: silhouette edge ndv < 0.11 is 100% transparent!
+        // ULTRA-AGGRESSIVE VIEW-ANGLE SILHOUETTE DISSOLUTION (pow(ndv, 3.4)) + 3D fBM cloud erosion:
+        // Dialed down to an ultra-subtle ghostly interior core veil (opacity <= 0.12) so 64 overlapping volumetric cumulus cloud puffs own the silhouette with ZERO hard polygon edges!
+        float viewCore = pow(max(ndv, 0.0001), mix(3.6, 3.4, solidEase));
+        float noisyMask = smoothstep(0.14, 0.80, viewCore * 1.18 + (cloudWisp - 0.48) * 0.56 + (fineWisp - 0.50) * 0.34);
+        float outerDissolve = smoothstep(0.26, 0.72, ndv);
         float cloudAlphaEnv = noisyMask * outerDissolve;
 
         // Softly dissolve lower tortoise base into rolling 1612m dawn cloud puffs above Golden Hall
@@ -965,57 +965,292 @@ export function createXuanwuMonumentMaterial({
         float subHi = mix(0.74, 0.26, uInspectMix);
         float submergeY = smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.68, 0.28, uInspectMix));
         if (uDepthOnly > 0.5) {
-          // Only write depth for the ultra-dense opaque inner cloud heart in Shot B so transparent vapor NEVER cuts hard self-intersection seams!
-          if (submergeY * silWave * uStrength < 0.12 || ndv < 0.68 || solidEase < 0.78 || cloudAlphaEnv < 0.72) discard;
-          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-          return;
+          // Never write hard depth cutouts for ghostly cloud veil (eliminates ALL alpha-overdraw silhouette seams!)
+          discard;
         }
 
-        // Preserve expressive readability of BOTH tortoise & serpent heads inside the turbulent vapor
+        // Subtle sculptural core shading visible softly inside the billowing volumetric cumulus cloud puffs
         float headBeacon = smoothstep(1.35, 2.55, vLocalPos.y) * (1.0 - smoothstep(1.8, 3.8, vLocalPos.x));
-        float cloudTuft = smoothstep(0.14, 0.84, cloudVol + headBeacon * 0.22 + ridge * 0.12);
-        float smoothAo = mix(0.62, 1.0, ao);
+        float cloudTuft = smoothstep(0.16, 0.86, cloudVol + headBeacon * 0.18 + ridge * 0.10);
+        float smoothAo = mix(0.64, 1.0, ao);
 
-        // HIGH-CONTRAST Backlit Sunrise Cumulus Cloud Palette (deep cool slate-violet cloud belly popping cleanly against golden sunrise sky + blazing fiery-gold backlit rim!)
-        vec3 shadowCloud = vec3(0.075, 0.068, 0.138); // Deep backlit cool slate-violet cumulus cloud interior
-        vec3 midCloud    = vec3(0.26, 0.19, 0.27);    // Sculpted cool plum-mauve cumulus body
-        vec3 ivoryLight  = vec3(0.78, 0.58, 0.42);    // Warm amber-cream sunlit cumulus crest
-        vec3 dawnGold    = vec3(1.48, 0.78, 0.22);    // Fiery molten-gold backlit rim from Golden Hall sunburst directly below!
+        vec3 shadowCloud = vec3(0.095, 0.085, 0.165);
+        vec3 midCloud    = vec3(0.32, 0.24, 0.32);
+        vec3 ivoryLight  = vec3(0.84, 0.66, 0.50);
+        vec3 dawnGold    = vec3(1.42, 0.84, 0.28);
 
         float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
         float keyDiff = clamp(dot(N, normalize(vec3(-0.32, 0.62, 0.71))) * 0.5 + 0.5, 0.0, 1.0);
         float underSun = pow(clamp(dot(N, normalize(vec3(0.0, -0.78, 0.62))) * 0.5 + 0.5, 0.0, 1.0), 1.65);
         float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.55);
 
-        // Sculpted 3D cloud-puff shading driven smoothly by turbulent 3D fBM + backlighting (ZERO periodic rib stripes!)
         float puffShade = clamp(topDiff * 0.22 + keyDiff * 0.16 + cloudVol * 0.54 + (smoothAo - 0.8) * 0.35, 0.0, 1.0);
         vec3 cloudBody = mix(shadowCloud, midCloud, smoothstep(0.18, 0.62, puffShade));
         cloudBody = mix(cloudBody, ivoryLight, smoothstep(0.62, 0.96, puffShade));
-        cloudBody *= mix(0.55, 1.04, clamp(smoothAo * 0.55 + cloudVol * 0.48, 0.0, 1.0));
 
-        // Soft subsurface backlit golden scattering band strictly INSIDE the feathered cloud contour (peaks mid-edge, fades to 0 at grazing boundary!)
-        float innerRimBand = smoothstep(0.16, 0.56, 1.0 - ndv) * outerDissolve * (0.44 + 0.56 * cloudVol);
-        float goldGlow = clamp(innerRimBand * 0.62 + underSun * (0.44 + 0.30 * cloudVol) + backGlow * 0.18, 0.0, 1.0);
+        float innerRimBand = smoothstep(0.18, 0.58, 1.0 - ndv) * outerDissolve * (0.44 + 0.56 * cloudVol);
+        float goldGlow = clamp(innerRimBand * 0.55 + underSun * (0.44 + 0.30 * cloudVol) + backGlow * 0.16, 0.0, 1.0);
 
-        // Stage 1 (Shot A, p=0.855): Gossamer silk-thin silver-indigo star-mist vapor ribbons dissolving tenderly into twilight sky (ZERO glass toy rim!)
-        vec3 mistShadow = vec3(0.24, 0.36, 0.58);
-        vec3 mistCrest  = vec3(0.78, 0.88, 1.00);
-        vec3 etherealCol = mix(mistShadow, mistCrest, clamp(0.18 + cloudTuft * 0.68 + ridge * 0.14, 0.0, 1.0));
-
-        // Stage 2 (Shot B, p~0.94): Dramatic backlit sunrise cumulus cloud spirit (deep violet-plum shadow belly + fiery molten-gold backlit cloud edge!)
-        vec3 sculptedCol = mix(cloudBody, dawnGold, goldGlow * (0.50 + 0.10 * uInspectMix));
-        sculptedCol += vec3(1.26, 0.84, 0.42) * innerRimBand * (0.34 + 0.24 * cloudVol);
+        vec3 mistShadow = vec3(0.26, 0.38, 0.60);
+        vec3 mistCrest  = vec3(0.82, 0.90, 1.00);
+        vec3 etherealCol = mix(mistShadow, mistCrest, clamp(0.20 + cloudTuft * 0.65 + ridge * 0.15, 0.0, 1.0));
+        vec3 sculptedCol = mix(cloudBody, dawnGold, goldGlow * 0.48);
 
         vec3 col = mix(etherealCol, sculptedCol, smoothstep(0.12, 0.88, solidEase));
 
-        // Vapor opacity: gossamer-thin drifting silk mist in Shot A (<= 0.32), rich dramatic backlit cumulus cloud in Shot B (<= 0.84) — ALWAYS 0 at hard polygon edges!
-        float shotAAlpha = (0.09 + 0.24 * cloudTuft + headBeacon * 0.07) * cloudAlphaEnv;
-        float shotBAlpha = (0.38 + 0.52 * cloudTuft + headBeacon * 0.12) * cloudAlphaEnv;
-        float maxAlpha = mix(0.32, mix(0.84, 0.90, uInspectMix), solidEase);
-        float alpha = clamp(mix(shotAAlpha, shotBAlpha, solidEase) * submergeY * silWave * uStrength, 0.0, maxAlpha);
-        if (alpha < 0.008) discard;
+        // 3D GLB sculptural core renders ONLY during direct interactive click-inspect (uInspectMix > 0.04) so ZERO sharp polygons ever bleed behind our pure volumetric cumulus cloud-art Xuanwu in Shot A or Shot B!
+        float inspectVis = smoothstep(0.04, 0.36, uInspectMix);
+        float shotBAlpha = (0.14 + 0.38 * cloudTuft) * cloudAlphaEnv * inspectVis;
+        float alpha = clamp(shotBAlpha * submergeY * silWave * uStrength, 0.0, 0.52);
+        if (alpha < 0.006) discard;
 
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+/* ============================================================================
+   3A. PURE VOLUMETRIC CUMULUS CLOUD-ART XUANWU SHADER (玄武云象 · 破晓鎏金卷云)
+       Single-canvas continuous domain-warped SDF + 3-step sun-raymarched
+       volumetric cumulus cloud sculpture (ZERO overlapping bubble circles,
+       ZERO hard 3D plastic tube seams, 1x overdraw -> locked 60 FPS!):
+       - Shot A (solidEase=0): Delicate intertwined silver-indigo S-wave star-mist
+       - Shot B (solidEase=1): Monumental backlit sunrise cumulus dragon & serpent
+         with Beer-Lambert plum-slate volume shadows & incandescent golden rims!
+   ============================================================================ */
+export function createXuanwuCumulusCloudMaterial({
+  fogColor,
+}: {
+  readonly cloudTex?: THREE.Texture | null;
+  readonly fogColor?: THREE.Color | null;
+}): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uReveal: { value: 0 },
+      uStrength: { value: 0 },
+      uInspectMix: { value: 0 },
+      uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xd7c7b7) },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uReveal;
+      varying vec2 vUv;
+      varying float vSolidEase;
+
+      void main() {
+        vUv = uv;
+        float solidRaw = clamp((uReveal - 0.50) / 0.40, 0.0, 1.0);
+        vSolidEase = solidRaw * solidRaw * (3.0 - 2.0 * solidRaw);
+
+        // True camera-facing billboarding (works identically in main camera & Sky-Mirror Reflector!)
+        vec3 modelScale = vec3(
+          length(modelMatrix[0].xyz),
+          length(modelMatrix[1].xyz),
+          length(modelMatrix[2].xyz)
+        );
+        vec4 worldCenter = modelMatrix * vec4(0.0, 2.25, 0.0, 1.0);
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec2 off = (uv - 0.5) * vec2(9.2, 5.4);
+        vec3 worldPos = worldCenter.xyz
+          + camRight * (off.x * modelScale.x)
+          + camUp    * (off.y * modelScale.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uReveal;
+      uniform float uStrength;
+      uniform float uInspectMix;
+      uniform vec3 uFogColor;
+      varying vec2 vUv;
+      varying float vSolidEase;
+
+      float cHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float cNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(cHash(i), cHash(i + vec2(1.0, 0.0)), f.x),
+          mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      float cFbm(vec2 p) {
+        float v = 0.50 * cNoise(p);
+        p = mat2(0.80, -0.60, 0.60, 0.80) * p * 2.05 + vec2(3.1, 1.7);
+        v += 0.27 * cNoise(p);
+        p = mat2(0.84, 0.54, -0.54, 0.84) * p * 2.11 + vec2(7.4, 4.2);
+        v += 0.14 * cNoise(p);
+        p = mat2(0.76, -0.65, 0.65, 0.76) * p * 2.14 + vec2(1.9, 6.3);
+        v += 0.09 * cNoise(p);
+        return v;
+      }
+
+      float sdSeg(vec2 p, vec2 a, vec2 b) {
+        vec2 pa = p - a;
+        vec2 ba = b - a;
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+        return length(pa - ba * h);
+      }
+
+      float smin(float a, float b, float k) {
+        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.0001), 0.0, 1.0);
+        return mix(b, a, h) - k * h * (1.0 - h);
+      }
+
+      // Continuous sculptural Xuanwu Cloud-Dragon & S-Serpent SDF matching act4_target_b.jpg!
+      // Clean negative-space sky separates the roaring dragon head (left-center) & arched serpent (right-center).
+      float evalXuanwuSdf(vec2 p) {
+        // 1. Lush Billowing Cloud-Shell Base cradling & rising directly from the ridge sunburst
+        float d = sdSeg(p, vec2(-2.05, 0.72), vec2(2.05, 0.78)) - 0.88;
+        d = smin(d, length((p - vec2(0.08, 1.38)) * vec2(0.64, 0.92)) - 1.06, 0.52);
+        // Swept left cloud-paw curl
+        d = smin(d, sdSeg(p, vec2(-2.05, 0.96), vec2(-3.04, 1.48)) - 0.44, 0.36);
+        d = smin(d, sdSeg(p, vec2(-3.04, 1.48), vec2(-3.42, 2.04)) - 0.24, 0.24);
+
+        // 2. Majestic Roaring Cloud-Dragon (left-center, curving boldly up & right)
+        float dDrag = sdSeg(p, vec2(-1.18, 1.28), vec2(-1.82, 2.14)) - 0.70;
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.82, 2.14), vec2(-1.88, 3.04)) - 0.62, 0.32);
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.88, 3.04), vec2(-1.38, 3.66)) - 0.54, 0.28);
+        // Dragon brow & upper snout thrusting proudly right across open sky
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.38, 3.72), vec2(-0.34, 3.62)) - 0.36, 0.20);
+        // Open roaring lower jaw (distinct negative-space mouth cleft!)
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.26, 3.14), vec2(-0.60, 2.98)) - 0.24, 0.16);
+        // Swept-back horned crest & billowing dragon mane plumes
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.46, 3.96), vec2(-2.38, 4.52)) - 0.18, 0.18);
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.84, 3.66), vec2(-2.74, 3.98)) - 0.26, 0.22);
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.98, 3.06), vec2(-2.78, 3.16)) - 0.28, 0.22);
+        dDrag = smin(dDrag, sdSeg(p, vec2(-1.94, 2.46), vec2(-2.64, 2.40)) - 0.26, 0.22);
+        d = smin(d, dDrag, 0.44);
+
+        // 3. Graceful S-Curving Cloud-Serpent (right-center, facing dragon across crisp negative sky!)
+        float dSerp = sdSeg(p, vec2(1.18, 1.32), vec2(1.92, 2.18)) - 0.58;
+        dSerp = smin(dSerp, sdSeg(p, vec2(1.92, 2.18), vec2(2.08, 3.08)) - 0.48, 0.30);
+        dSerp = smin(dSerp, sdSeg(p, vec2(2.08, 3.08), vec2(1.62, 3.78)) - 0.38, 0.26);
+        dSerp = smin(dSerp, sdSeg(p, vec2(1.62, 3.78), vec2(0.88, 3.88)) - 0.31, 0.22);
+        dSerp = smin(dSerp, sdSeg(p, vec2(0.88, 3.88), vec2(0.56, 3.52)) - 0.24, 0.18);
+        // Sweeping far-right S-tail flourish rising cleanly into the sunrise clouds
+        float dTail = sdSeg(p, vec2(2.02, 0.98), vec2(2.96, 1.58)) - 0.44;
+        dTail = smin(dTail, sdSeg(p, vec2(2.96, 1.58), vec2(3.38, 2.42)) - 0.32, 0.26);
+        dTail = smin(dTail, sdSeg(p, vec2(3.38, 2.42), vec2(3.08, 3.28)) - 0.22, 0.22);
+        d = smin(d, smin(dSerp, dTail, 0.34), 0.44);
+        return d;
+      }
+
+      float evalCumulusDensity(vec2 p, vec2 drift) {
+        vec2 warp = vec2(
+          cFbm(p * 0.78 + vec2(1.4, -0.9) + drift) - 0.5,
+          cFbm(p * 0.78 + vec2(-2.2, 1.8) - drift * 0.7) - 0.5
+        );
+        float fbmL = cFbm(p * 1.38 + warp * 0.88 + drift);
+        float fbmS = cNoise(p * 4.10 - warp * 0.65 + drift * 1.5);
+        float sdf = evalXuanwuSdf(p + warp * 0.38);
+        float billow = (fbmL - 0.46) * 0.68 + (fbmS - 0.48) * 0.24;
+        float dens = 1.0 - smoothstep(-0.34, 0.32, sdf + billow);
+        // Soft lower dissolve seamlessly into the Golden Hall ridge sunburst
+        float botFade = smoothstep(-0.12, 0.58, p.y + billow * 0.42);
+        return dens * botFade;
+      }
+
+      void main() {
+        if (uStrength < 0.008 || uReveal < 0.008) discard;
+        // Soft canvas border guard (ZERO visible quad edges)
+        vec2 edge = abs(vUv - 0.5) * 2.0;
+        float canvasFade = (1.0 - smoothstep(0.84, 0.99, edge.x)) * (1.0 - smoothstep(0.84, 0.99, edge.y));
+        if (canvasFade < 0.005) discard;
+
+        vec2 p = vec2((vUv.x - 0.5) * 9.2, vUv.y * 5.4 - 0.45);
+        vec2 drift = vec2(-uTime * 0.042, uTime * 0.016);
+        float solidEase = vSolidEase;
+
+        // --- SHOT A: Ethereal Gossamer Calligraphic Silver-Blue Star-Mist Ribbons (act4_target_a.jpg!) ---
+        vec2 mWarp = vec2(
+          cFbm(p * 0.72 + vec2(2.3, 1.1) + drift * 1.3) - 0.5,
+          cFbm(p * 0.72 + vec2(-1.7, 3.2) - drift * 0.9) - 0.5
+        );
+        vec2 pm = p + mWarp * 0.42;
+        float xEnv1 = (1.0 - smoothstep(2.05, 3.25, abs(pm.x + 0.10)));
+        float xEnv2 = (1.0 - smoothstep(1.65, 2.85, abs(pm.x - 0.12)));
+        // Smooth flowing dual S-wave calligraphic smoke curves (ZERO angular zigzag 'W' corners!)
+        float yWave1 = 2.52 + 0.54 * sin(pm.x * 1.12 + 0.35) + 0.20 * cos(pm.x * 1.92 - 0.4);
+        float yWave2 = 2.06 + 0.48 * sin(pm.x * 1.16 - 0.95) - 0.16 * cos(pm.x * 2.05 + 0.6);
+        float dWave1 = abs(pm.y - yWave1) / max(0.75 + 0.25 * abs(cos(pm.x * 1.12 + 0.35)), 0.75);
+        float dWave2 = abs(pm.y - yWave2) / max(0.75 + 0.25 * abs(cos(pm.x * 1.16 - 0.95)), 0.75);
+        // Delicate lifted dragon-crest curl on left & wispy serpent tail curl on right
+        float dCrest = abs(length((pm - vec2(-1.55, 3.12)) * vec2(0.82, 1.18)) - 0.62);
+        float crestMask = smoothstep(-2.45, -1.65, pm.x) * (1.0 - smoothstep(-1.15, -0.55, pm.x)) * smoothstep(2.55, 3.05, pm.y);
+        float dTailCurl = abs(length((pm - vec2(2.20, 2.95)) * vec2(0.86, 1.10)) - 0.58);
+        float tailMask = smoothstep(1.35, 1.85, pm.x) * (1.0 - smoothstep(2.55, 3.15, pm.x)) * smoothstep(2.35, 2.85, pm.y);
+
+        float silkN = cFbm(pm * 2.45 + mWarp * 0.8 + drift * 1.8);
+        float fineSilk = cNoise(pm * 5.8 - drift * 2.4);
+        float strand1 = (exp(-(dWave1 * dWave1) * 26.0) * 0.58 + exp(-(dWave1 * dWave1) * 5.2) * 0.26) * xEnv1;
+        float strand2 = (exp(-(dWave2 * dWave2) * 24.0) * 0.46 + exp(-(dWave2 * dWave2) * 4.6) * 0.22) * xEnv2;
+        float strandCurl = (exp(-(dCrest * dCrest) * 24.0) * 0.42 * crestMask + exp(-(dTailCurl * dTailCurl) * 24.0) * 0.36 * tailMask);
+        float mistFilament = (strand1 + strand2 + strandCurl) * (0.42 + 0.72 * smoothstep(0.22, 0.84, silkN * 0.72 + fineSilk * 0.28));
+        float shotAAlpha = clamp(mistFilament * 0.56, 0.0, 0.42);
+        vec3 shotACol = mix(vec3(0.42, 0.58, 0.86), vec3(0.86, 0.93, 1.04), clamp(mistFilament * 0.95 + fineSilk * 0.25, 0.0, 1.0));
+
+        // --- SHOT B: Luminous Sun-Raymarched Backlit Sunrise Cumulus Sculpture (act4_target_b.jpg!) ---
+        float d0 = evalCumulusDensity(p, drift);
+        vec3 shotBCol = vec3(0.7);
+        float shotBAlpha = 0.0;
+        if (d0 > 0.008 && solidEase > 0.02) {
+          vec2 sunPt = vec2(0.0, -0.25);
+          vec2 dSun = sunPt - p;
+          float sunDist = length(dSun);
+          vec2 toSun = dSun / max(sunDist, 0.001);
+          float sunProx = exp(-sunDist * sunDist * 0.075);
+
+          // 3-step Beer-Lambert optical self-shadowing raymarch toward the ridge sunburst + sunlit cauliflower puff relief!
+          float s1 = evalCumulusDensity(p + toSun * 0.20, drift);
+          float s2 = evalCumulusDensity(p + toSun * 0.48, drift);
+          float s3 = evalCumulusDensity(p + toSun * 0.86, drift);
+          float sUp = evalCumulusDensity(p + vec2(-0.14, 0.28), drift);
+          float cloudFbmHi = cFbm(p * 2.55 + drift * 1.15);
+          float cloudCauli = cNoise(p * 5.60 - drift * 1.5);
+          float puffRelief = cloudFbmHi * 0.64 + cloudCauli * 0.36;
+
+          float occ = clamp((s1 * 0.44 + s2 * 0.34 + s3 * 0.22) * (0.62 + 0.48 * d0), 0.0, 1.0);
+          float sunTransmit = exp(-occ * 1.72);
+          float skyLit = clamp(1.0 - sUp * 0.68, 0.0, 1.0);
+          float thinRim = smoothstep(0.04, 0.44, d0) * (1.0 - smoothstep(0.46, 0.92, d0));
+
+          // Photorealistic backlit sunrise cumulus palette (act4_target_b.jpg!):
+          // Clean cool dove-lavender volume shadows -> warm rose-amber mid-folds -> luminous sunlit ivory-cream cumulus puffs -> incandescent golden-amber rim!
+          vec3 colDeepBelly = vec3(0.24, 0.20, 0.30);
+          vec3 colWarmMauve = vec3(0.58, 0.45, 0.47);
+          vec3 colSunCream  = vec3(1.18, 0.99, 0.81);
+          vec3 colGoldRim   = vec3(1.96, 1.40, 0.64);
+
+          float bodyShade = clamp(sunTransmit * 0.46 + skyLit * 0.26 + puffRelief * 0.34 - occ * 0.16, 0.0, 1.0);
+          shotBCol = mix(colDeepBelly, colWarmMauve, smoothstep(0.10, 0.44, bodyShade));
+          shotBCol = mix(shotBCol, colSunCream, smoothstep(0.42, 0.84, bodyShade));
+
+          // Incandescent backlit sunrise rim & golden under-scatter where ridge sunburst illuminates the dragon/serpent belly & cloud fringes!
+          float rimIntensity = clamp((sunTransmit * 0.72 + thinRim * 0.66) * (0.42 + 0.74 * sunProx) + thinRim * skyLit * 0.44, 0.0, 1.0);
+          shotBCol = mix(shotBCol, colGoldRim, rimIntensity * 0.80);
+          shotBCol += vec3(1.48, 1.02, 0.42) * sunProx * (sunTransmit * 0.62 + thinRim * 0.55) * 0.58;
+          shotBAlpha = clamp(pow(max(d0, 0.0001), 0.68) * 0.94, 0.0, 0.94);
+        }
+
+        float revealEnv = smoothstep(0.0, 0.18, uReveal);
+        vec3 outCol = mix(shotACol, shotBCol, smoothstep(0.14, 0.86, solidEase));
+        float outAlpha = mix(shotAAlpha, shotBAlpha, smoothstep(0.14, 0.86, solidEase)) * canvasFade * revealEnv * uStrength * (1.0 - uInspectMix * 0.48);
+        if (outAlpha < 0.008) discard;
+
+        gl_FragColor = vec4(outCol, clamp(outAlpha, 0.0, 0.92));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

@@ -123,43 +123,43 @@ def _height_to_normal(hmap, strength=6.0):
 def generate_golden_hall_textures():
     paths = {}
 
-    # 1. 1024x1024 Ming Satin-Burnished Copper-Gilded Barrel Tile Roof (鎏金古铜筒瓦 — satin roughness 0.34..0.68, ZERO white fireflies!)
+    # 1. 512x512 Ming Satin-Burnished Copper-Gilded Barrel Tile Roof (鎏金古铜筒瓦 — satin anti-aliased roughness 0.40..0.72, ZERO white fireflies!)
     W, H = 512, 512
     u = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
     v = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
     wear = _tileable_fbm(W, H, [(4, 4), (10, 10), (24, 24), (48, 48)], seed=101)
-    fine = _tileable_fbm(W, H, [(32, 32), (64, 64)], seed=137)
+    fine = _tileable_fbm(W, H, [(24, 24), (48, 48)], seed=137)
 
-    cols = 20.0
-    rows = 14.0
+    cols = 18.0
+    rows = 12.0
     tu = (u * cols) % 1.0
     tv = (v * rows) % 1.0
-    # Semi-cylindrical raised cover-tile (筒瓦) + concave pan-tile valley (板瓦)
-    barrel = np.where(tu < 0.46, np.sin(np.clip(tu / 0.46, 0.0, 1.0) * math.pi), 0.0)
-    pan = np.where(tu >= 0.46, 0.16 * (1.0 - np.sin(np.clip((tu - 0.46) / 0.54, 0.0, 1.0) * math.pi)), 0.0)
-    step = np.clip((tv - 0.07) / 0.08, 0.0, 1.0)
-    seam_v = 1.0 - np.exp(-((tv - 0.04) ** 2) * 750.0) * 0.62
+    # Smooth semi-cylindrical cover-tile (筒瓦) + deep antique-bronze pan-tile valley (板瓦)
+    barrel = np.where(tu < 0.50, np.sin(np.clip(tu / 0.50, 0.0, 1.0) * math.pi), 0.0)
+    pan = np.where(tu >= 0.50, 0.14 * (1.0 - np.sin(np.clip((tu - 0.50) / 0.50, 0.0, 1.0) * math.pi)), 0.0)
+    step = np.clip((tv - 0.08) / 0.12, 0.0, 1.0)
+    seam_v = 1.0 - np.exp(-((tv - 0.05) ** 2) * 160.0) * 0.34
 
-    h_tile = np.clip((barrel * 0.80 + pan * 0.25) * (0.86 + 0.14 * step) * seam_v + (fine - 0.5) * 0.04, 0.0, 1.0)
-    gild = np.clip(barrel * 0.92 + (wear - 0.35) * 0.36, 0.0, 1.0) ** 1.15
-    r = (48.0 + 160.0 * gild + (fine - 0.5) * 14.0) * seam_v
-    g = (42.0 + 118.0 * gild + (fine - 0.5) * 12.0) * seam_v
-    b = (34.0 +  46.0 * gild + (fine - 0.5) *  8.0) * seam_v
-    verd = (1.0 - gild) * np.clip((wear - 0.60) * 3.0, 0.0, 1.0) * 0.28
-    r = r * (1.0 - verd) + 60.0 * verd
-    g = g * (1.0 - verd) + 88.0 * verd
-    b = b * (1.0 - verd) + 74.0 * verd
+    h_tile = np.clip((barrel * 0.76 + pan * 0.22) * (0.90 + 0.10 * step) * seam_v + (fine - 0.5) * 0.025, 0.0, 1.0)
+    gild = np.clip(barrel * 0.88 + (wear - 0.38) * 0.30, 0.0, 1.0) ** 1.18
+    r = (42.0 + 148.0 * gild + (fine - 0.5) * 10.0) * seam_v
+    g = (34.0 + 104.0 * gild + (fine - 0.5) *  8.0) * seam_v
+    b = (24.0 +  36.0 * gild + (fine - 0.5) *  6.0) * seam_v
+    verd = (1.0 - gild) * np.clip((wear - 0.64) * 2.8, 0.0, 1.0) * 0.22
+    r = r * (1.0 - verd) + 52.0 * verd
+    g = g * (1.0 - verd) + 74.0 * verd
+    b = b * (1.0 - verd) + 60.0 * verd
 
-    # Anti-aliased satin bronze roughness [0.34 .. 0.78] eliminates pixel specular fireflies!
-    rough = np.clip(0.54 - gild * 0.20 + (1.0 - seam_v) * 0.22 + (fine - 0.5) * 0.06, 0.34, 0.78)
-    metal = np.clip(0.64 + gild * 0.20 - verd * 0.32, 0.44, 0.86)
+    # Anti-aliased satin gilt-bronze roughness [0.40 .. 0.74] eliminates 1px specular fireflies!
+    rough = np.clip(0.58 - gild * 0.18 + (1.0 - seam_v) * 0.16 + (fine - 0.5) * 0.04, 0.40, 0.74)
+    metal = np.clip(0.66 + gild * 0.18 - verd * 0.28, 0.46, 0.84)
     orm = np.stack([np.full_like(rough, 255.0), rough * 255.0, metal * 255.0], axis=-1)
 
     p_tb = TEX_DIR / "golden_tiles_base.png"
     p_tn = TEX_DIR / "golden_tiles_nor.png"
     p_to = TEX_DIR / "golden_tiles_orm.png"
     _save_rgb_png(np.uint8(np.clip(np.stack([r, g, b], axis=-1), 0, 255)), p_tb)
-    _save_rgb_png(_height_to_normal(h_tile, strength=5.4), p_tn)
+    _save_rgb_png(_height_to_normal(h_tile, strength=2.6), p_tn)
     _save_rgb_png(np.uint8(np.clip(orm, 0, 255)), p_to)
     paths["tiles"] = (str(p_tb), str(p_tn), str(p_to))
 
@@ -186,56 +186,56 @@ def generate_golden_hall_textures():
     _save_rgb_png(np.uint8(np.clip(br_orm, 0, 255)), p_do)
     paths["dark_bronze"] = (str(p_db), str(p_dn), str(p_do))
 
-    # 3. 512x512 Hand-Chased Satin Burnished Gilded Bronze (正脊、龙头螭吻、仙人走兽 — satin 0.34..0.52, ZERO pixel fireflies!)
+    # 3. 512x512 Hand-Chased Satin Burnished 24K Antique Gilt-Bronze (正脊、龙头螭吻、仙人走兽 — deep rich bronze-gold, ZERO pale yellow!)
     g1 = _tileable_fbm(S, S, [(6, 6), (14, 14), (32, 32)], seed=307)
-    g2 = _tileable_fbm(S, S, [(36, 36), (72, 72)], seed=349)
-    gr = 172.0 + g1 * 50.0 + (g2 - 0.5) * 14.0
-    gg = 128.0 + g1 * 42.0 + (g2 - 0.5) * 12.0
-    gb =  54.0 + g1 * 24.0 + (g2 - 0.5) *  8.0
-    g_rough = np.clip(0.36 + (1.0 - g1) * 0.16 + (g2 - 0.5) * 0.05, 0.32, 0.54)
-    g_metal = np.clip(0.80 + g1 * 0.08, 0.78, 0.88)
+    g2 = _tileable_fbm(S, S, [(28, 28), (56, 56)], seed=349)
+    gr = 148.0 + g1 * 48.0 + (g2 - 0.5) * 12.0
+    gg = 104.0 + g1 * 38.0 + (g2 - 0.5) * 10.0
+    gb =  38.0 + g1 * 18.0 + (g2 - 0.5) *  6.0
+    g_rough = np.clip(0.40 + (1.0 - g1) * 0.16 + (g2 - 0.5) * 0.04, 0.36, 0.58)
+    g_metal = np.clip(0.78 + g1 * 0.08, 0.76, 0.86)
     g_orm = np.stack([np.full_like(g_rough, 255.0), g_rough * 255.0, g_metal * 255.0], axis=-1)
 
     p_gb = TEX_DIR / "gilded_base.png"
     p_gn = TEX_DIR / "gilded_nor.png"
     p_go = TEX_DIR / "gilded_orm.png"
     _save_rgb_png(np.uint8(np.clip(np.stack([gr, gg, gb], axis=-1), 0, 255)), p_gb)
-    _save_rgb_png(_height_to_normal(g1 * 0.55 + g2 * 0.45, strength=2.4), p_gn)
+    _save_rgb_png(_height_to_normal(g1 * 0.55 + g2 * 0.45, strength=1.8), p_gn)
     _save_rgb_png(np.uint8(np.clip(g_orm, 0, 255)), p_go)
     paths["gilded"] = (str(p_gb), str(p_gn), str(p_go))
 
-    # 4. 512x512 Weathered 600-Year Imperial Hanbaiyu White Marble (汉白玉须弥座 — carved ashlar stone courses & cool-warm weathering!)
+    # 4. 512x512 Weathered 600-Year Imperial Hanbaiyu White Marble (汉白玉须弥座 — unified luminous ivory-white Hanbaiyu matching outer circular balustrade!)
     m1 = _tileable_fbm(S, S, [(4, 4), (10, 10), (24, 24)], seed=409)
     m2 = _tileable_fbm(S, S, [(24, 10), (48, 20), (80, 36)], seed=443)
     m_w = _domain_warp(m2, m1, m2, sx=18.0, sy=12.0)
-    vein = np.exp(-((m_w - 0.52) ** 2) * 30.0) * 0.24
+    vein = np.exp(-((m_w - 0.52) ** 2) * 30.0) * 0.20
     mv = np.linspace(0.0, 1.0, S, dtype=np.float32)[:, None]
     mu = np.linspace(0.0, 1.0, S, dtype=np.float32)[None, :]
-    m_seam_v = 1.0 - np.exp(-((np.minimum((mv * 6.0) % 1.0, 1.0 - ((mv * 6.0) % 1.0))) ** 2) * 320.0) * 0.30
-    m_seam_u = 1.0 - np.exp(-((np.minimum((mu * 4.0) % 1.0, 1.0 - ((mu * 4.0) % 1.0))) ** 2) * 360.0) * 0.16
+    m_seam_v = 1.0 - np.exp(-((np.minimum((mv * 6.0) % 1.0, 1.0 - ((mv * 6.0) % 1.0))) ** 2) * 300.0) * 0.24
+    m_seam_u = 1.0 - np.exp(-((np.minimum((mu * 4.0) % 1.0, 1.0 - ((mu * 4.0) % 1.0))) ** 2) * 340.0) * 0.14
     m_seam = m_seam_v * m_seam_u
-    mr = (156.0 + (m1 - 0.5) * 30.0 - vein * 34.0) * m_seam
-    mg = (150.0 + (m1 - 0.5) * 28.0 - vein * 34.0) * m_seam
-    mb = (142.0 + (m1 - 0.5) * 26.0 - vein * 30.0) * m_seam
+    mr = (206.0 + (m1 - 0.5) * 26.0 - vein * 28.0) * m_seam
+    mg = (202.0 + (m1 - 0.5) * 24.0 - vein * 28.0) * m_seam
+    mb = (196.0 + (m1 - 0.5) * 22.0 - vein * 24.0) * m_seam
     p_mb = TEX_DIR / "marble_base.png"
     p_mn = TEX_DIR / "marble_nor.png"
     _save_rgb_png(np.uint8(np.clip(np.stack([mr, mg, mb], axis=-1), 0, 255)), p_mb)
-    _save_rgb_png(_height_to_normal(m1 * 0.50 + m_w * 0.25 + m_seam * 0.25, strength=5.0), p_mn)
+    _save_rgb_png(_height_to_normal(m1 * 0.50 + m_w * 0.25 + m_seam * 0.25, strength=4.2), p_mn)
     paths["marble"] = (str(p_mb), str(p_mn))
 
-    # 5. 512x512 Tianzhu Summit Domain-Warped Quartzite Cliff Rock (used ONLY for dark inner chamber recess & deep sub-terrace rock)
+    # 5. 512x512 Deep Solemn Shadowed Sanctuary Obsidian-Bronze Backing (#0a0604 — ZERO beige interior washout!)
     wx = _tileable_fbm(S, S, [(4, 4), (8, 8)], seed=607)
     wy = _tileable_fbm(S, S, [(4, 4), (8, 8)], seed=619)
     slab = _domain_warp(_tileable_fbm(S, S, [(4, 12), (8, 24), (16, 48)], seed=641), wx, wy, sx=28.0, sy=18.0)
     grit = _tileable_fbm(S, S, [(32, 32), (64, 64)], seed=683)
     h_rk = np.clip(slab * 0.72 + grit * 0.28, 0.0, 1.0)
-    rr = 42.0 + h_rk * 44.0
-    rg = 40.0 + h_rk * 42.0
-    rb = 38.0 + h_rk * 40.0
+    rr = 10.0 + h_rk * 9.0
+    rg =  7.0 + h_rk * 6.0
+    rb =  5.0 + h_rk * 5.0
     p_rb = TEX_DIR / "summit_rock_base.png"
     p_rn = TEX_DIR / "summit_rock_nor.png"
     _save_rgb_png(np.uint8(np.clip(np.stack([rr, rg, rb], axis=-1), 0, 255)), p_rb)
-    _save_rgb_png(_height_to_normal(h_rk, strength=6.5), p_rn)
+    _save_rgb_png(_height_to_normal(h_rk, strength=3.2), p_rn)
     paths["summit_rock"] = (str(p_rb), str(p_rn))
 
     return paths
@@ -365,21 +365,20 @@ def add_sculpted_chiwen_dragon(bm, x_end, y_c, z_ridge, side_sign):
 
 
 def add_roof_guardian_beast(bm, pos, tangent, is_immortal=False, is_chui_shou=False):
-    """Sculpt one crisp miniature Ming roof guardian beast silhouette (仙人 / 垂兽 / 走兽) along a hip ridge."""
+    """Sculpt one sturdy, weighty Ming cast-bronze roof guardian beast silhouette (仙人 / 垂兽 / 走兽) along a hip ridge (ZERO spiky toothpicks!)."""
     yaw = math.atan2(tangent.y, tangent.x)
     if is_immortal:
-        # 仙人骑凤 (Immortal riding phoenix perched right at the flying eave corner tip!)
-        add_box(bm, pos.x, pos.y, pos.z + 0.09, 0.22, 0.12, 0.12, (0, 0, yaw))
-        add_box(bm, pos.x, pos.y, pos.z + 0.24, 0.11, 0.10, 0.24, (0, 0, yaw))
-        add_box(bm, pos.x, pos.y, pos.z + 0.38, 0.08, 0.08, 0.10, (0, 0, yaw))
+        # 仙人骑凤 (Substantial cast-bronze corner guardian)
+        add_box(bm, pos.x, pos.y, pos.z + 0.08, 0.24, 0.15, 0.13, (0, 0, yaw))
+        add_box(bm, pos.x, pos.y, pos.z + 0.20, 0.15, 0.13, 0.18, (0, 0, yaw))
     elif is_chui_shou:
-        # 垂兽 (Larger squatting dragon guardian anchoring the upper end of the beast procession!)
-        add_box(bm, pos.x, pos.y, pos.z + 0.16, 0.24, 0.20, 0.28, (0, 0, yaw))
-        add_box(bm, pos.x, pos.y, pos.z + 0.34, 0.18, 0.16, 0.16, (0, 0, yaw))
+        # 垂兽 (Squatting cast-bronze dragon guardian anchoring the upper hip ridge)
+        add_box(bm, pos.x, pos.y, pos.z + 0.14, 0.26, 0.22, 0.24, (0, 0, yaw))
+        add_box(bm, pos.x, pos.y, pos.z + 0.28, 0.20, 0.18, 0.14, (0, 0, yaw))
     else:
-        # 走兽 (Crisp imperial guardian beast: dragon/phoenix/lion/seahorse silhouette!)
-        add_box(bm, pos.x, pos.y, pos.z + 0.10, 0.13, 0.09, 0.16, (0, 0, yaw))
-        add_box(bm, pos.x, pos.y, pos.z + 0.20, 0.09, 0.08, 0.10, (0, 0, yaw))
+        # 走兽 (Sturdy low-profile imperial bronze guardian beast)
+        add_box(bm, pos.x, pos.y, pos.z + 0.08, 0.15, 0.12, 0.13, (0, 0, yaw))
+        add_box(bm, pos.x, pos.y, pos.z + 0.16, 0.11, 0.10, 0.08, (0, 0, yaw))
 
 
 def build_wudian_copper_roof(
@@ -419,7 +418,7 @@ def build_wudian_copper_roof(
             x, y = -xh, -u * yh
         return Vector((x, y, z_curve + z_kick - drop_z))
 
-    thick = 0.14
+    thick = 0.22
     for side, nu in [("front", u_steps_x), ("back", u_steps_x), ("left", u_steps_y), ("right", u_steps_y)]:
         top_g, bot_g = [], []
         for si in range(s_steps + 1):
@@ -451,12 +450,14 @@ def build_wudian_copper_roof(
                 except ValueError:
                     pass
 
-        # Gilded drip-tile eave fascia + circular Wadang (瓦当) teeth along front/side outer eave edge!
-        f_top = [bm_gild.verts.new(roof_pt(side, -1.0 + 2.0 * (ui / nu), 1.0, -0.025)) for ui in range(nu + 1)]
-        f_bot = [bm_gild.verts.new(roof_pt(side, -1.0 + 2.0 * (ui / nu), 1.0, thick + 0.04)) for ui in range(nu + 1)]
+        # Weighty cast-bronze drip-tile eave fascia + rounded Wadang (瓦当) rhythm along outer eave edge (uses bm_tiles for rich gilt-bronze harmony, ZERO flat pale-yellow edge strip!)
+        f_top = [bm_tiles.verts.new(roof_pt(side, -1.0 + 2.0 * (ui / nu), 1.0, -0.02)) for ui in range(nu + 1)]
+        f_bot = [bm_tiles.verts.new(roof_pt(side, -1.0 + 2.0 * (ui / nu), 1.0, thick + 0.05)) for ui in range(nu + 1)]
         for ui in range(nu):
             try:
-                bm_gild.faces.new([f_top[ui], f_bot[ui], f_bot[ui + 1], f_top[ui + 1]])
+                ff = bm_tiles.faces.new([f_top[ui], f_bot[ui], f_bot[ui + 1], f_top[ui + 1]])
+                for lp, uv in zip(ff.loops, [(ui * 0.2, 0.0), (ui * 0.2, 0.2), ((ui + 1) * 0.2, 0.2), ((ui + 1) * 0.2, 0.0)]):
+                    lp[uv_t].uv = uv
             except ValueError:
                 pass
 
@@ -485,13 +486,13 @@ def build_wudian_copper_roof(
                 pm = Matrix.Translation(pmid) @ Matrix.Rotation(pyaw, 4, "Z") @ Matrix.Diagonal((pl, 0.085, 0.085, 1.0))
                 bmesh.ops.create_cube(bm_soffit, size=1.0, matrix=pm)
 
-        # Real 3D cylindrical copper barrel-tile ribs (立体铜筒瓦垄 — smooth 6-sided cylinders kill box-edge specular fireflies!)
+        # Real 3D cylindrical copper barrel-tile ribs (立体铜筒瓦垄 — smooth-shaded 6-sided heavy cast-bronze flutes kill specular pixel fireflies!)
         if add_3d_ribs:
-            n_ribs = 22 if side in ("front", "back") else 14
+            n_ribs = 22 if side in ("front", "back") else 12
             for ri in range(1, n_ribs):
                 u_r = -0.94 + 1.88 * (ri / n_ribs)
-                s_pts = [0.04, 0.38, 0.72, 1.01]
-                r_pts = [roof_pt(side, u_r, sv, -0.036) for sv in s_pts]
+                s_pts = [0.03, 0.36, 0.69, 1.01]
+                r_pts = [roof_pt(side, u_r, sv, -0.044) for sv in s_pts]
                 for k in range(len(r_pts) - 1):
                     p0, p1 = r_pts[k], r_pts[k + 1]
                     seg = p1 - p0
@@ -510,14 +511,14 @@ def build_wudian_copper_roof(
                         cap_ends=False,
                         cap_tris=False,
                         segments=6,
-                        radius1=0.034,
-                        radius2=0.034,
-                        depth=l + 0.025,
+                        radius1=0.052,
+                        radius2=0.052,
+                        depth=l + 0.03,
                         matrix=m,
                     )
-                # Gilded circular Wadang medallion (瓦当) right at the lower tip of each rib!
-                w_pt = roof_pt(side, u_r, 1.015, -0.02)
-                add_cyl(bm_gild, w_pt.x, w_pt.y, w_pt.z - 0.04, w_pt.z + 0.04, 0.044, 0.044, segs=6)
+                # Smooth cast-bronze Wadang medallion (瓦当) at the lower tip of each rib
+                w_pt = roof_pt(side, u_r, 1.015, -0.01)
+                add_cyl(bm_tiles, w_pt.x, w_pt.y, w_pt.z - 0.052, w_pt.z + 0.052, 0.058, 0.058, segs=6)
 
     # 4 Sweeping Diagonal Hip Ridges (垂脊) + Sculpted 仙人骑凤 & 走兽 Guardian Procession!
     for sx in (-1.0, 1.0):
@@ -525,6 +526,7 @@ def build_wudian_copper_roof(
             side_ref = "front" if sy < 0 else "back"
             u_corner = sx if sy < 0 else -sx
             pts = [roof_pt(side_ref, u_corner, si / s_steps, -0.095) for si in range(s_steps + 1)]
+            # Sturdy cast-bronze hip ridge beam (bm_gild) with smooth corner proportions
             for i in range(len(pts) - 1):
                 p0, p1 = pts[i], pts[i + 1]
                 mid = (p0 + p1) * 0.5
@@ -532,28 +534,27 @@ def build_wudian_copper_roof(
                 l = seg.length
                 yaw = math.atan2(seg.y, seg.x)
                 pitch = -math.asin(max(-1.0, min(1.0, seg.z / max(1e-5, l))))
-                m = Matrix.Translation(mid) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(pitch, 4, "Y") @ Matrix.Diagonal((l + 0.09, 0.22, 0.22, 1.0))
+                m = Matrix.Translation(mid) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(pitch, 4, "Y") @ Matrix.Diagonal((l + 0.09, 0.25, 0.24, 1.0))
                 bmesh.ops.create_cube(bm_gild, size=1.0, matrix=m)
 
-            # Place 仙人骑凤 at flying corner tip (s=0.98), n_beasts guardian animals along s=0.88..0.52, and 垂兽 at s=0.42!
+            # Place 仙人骑凤 at corner (s=0.95), 5 sturdy guardian beasts along s=0.84..0.52, and 垂兽 at s=0.41!
             def _eval_hip(s_val):
                 p = roof_pt(side_ref, u_corner, s_val, -0.17)
                 p_next = roof_pt(side_ref, u_corner, min(1.0, s_val + 0.04), -0.17)
                 return p, (p_next - p).normalized()
 
-            p_imm, t_imm = _eval_hip(0.985)
+            p_imm, t_imm = _eval_hip(0.95)
             add_roof_guardian_beast(bm_gild, p_imm, t_imm, is_immortal=True)
-            for bi in range(n_beasts):
-                sv = 0.89 - bi * (0.37 / max(1, n_beasts - 1))
+            for bi in range(min(n_beasts, 5)):
+                sv = 0.84 - bi * (0.32 / max(1, min(n_beasts, 5) - 1))
                 pb, tb = _eval_hip(sv)
                 add_roof_guardian_beast(bm_gild, pb, tb)
             p_cs, t_cs = _eval_hip(0.41)
             add_roof_guardian_beast(bm_gild, p_cs, t_cs, is_chui_shou=True)
 
-            # Delicate hanging bronze wind-bell (檐角铜铃) anchored by a slender suspension rod into the eave soffit!
-            bell_p = roof_pt(side_ref, u_corner, 1.0, 0.30)
-            add_cyl(bm_gild, bell_p.x, bell_p.y, bell_p.z + 0.03, bell_p.z + 0.20, 0.014, 0.014, segs=6)
-            add_cyl(bm_gild, bell_p.x, bell_p.y, bell_p.z - 0.16, bell_p.z + 0.04, 0.065, 0.032, segs=8)
+            # Subtle tucked antique-bronze wind-bell under eave corner (uses bm_soffit so it stays dark antique bronze!)
+            bell_p = roof_pt(side_ref, u_corner, 0.96, 0.34)
+            add_cyl(bm_soffit, bell_p.x, bell_p.y, bell_p.z - 0.14, bell_p.z + 0.06, 0.055, 0.028, segs=8)
 
     # Authentic Ming Imperial Straight Bronze Main Ridge (正脊) + Twin Sculpted Dragon Chiwen Finials (龙头螭吻)!
     if add_main_ridge:
@@ -599,11 +600,9 @@ def add_bronze_lattice_bay(bm_bronze, bm_gild, x_center, y_face, z_bot, z_top, b
     apron_h = h * 0.32
     transom_z = z_top - 0.36
 
-    # Upper transom fretwork bar
-    add_box(bm_bronze, x_center, y_face, z_top - 0.05, bay_w, d + 0.04, 0.10)
-    add_box(bm_bronze, x_center, y_face, transom_z, bay_w, d + 0.02, 0.08)
-    # Continuous subtle antique-gold lintel fillet
-    add_box(bm_gild, x_center, y_face - 0.045, transom_z, bay_w * 0.96, 0.024, 0.032)
+    # Upper transom fretwork bar (substantial cast-bronze architrave, ZERO sub-pixel hairline trim!)
+    add_box(bm_bronze, x_center, y_face, z_top - 0.05, bay_w, d + 0.05, 0.12)
+    add_box(bm_bronze, x_center, y_face, transom_z, bay_w, d + 0.03, 0.11)
 
     for li in range(n_leaves):
         lx = x_center - bay_w * 0.5 + (li + 0.5) * lw
@@ -630,27 +629,26 @@ def add_bronze_lattice_bay(bm_bronze, bm_gild, x_center, y_face, z_bot, z_top, b
             )
             bmesh.ops.create_cube(bm, size=1.0, matrix=m_world)
 
-        # Outer vertical stiles & horizontal rails
-        _add_leaf_box(bm_bronze, lx - lw * 0.45, 0.0, z_bot + h * 0.5, 0.068, d, h)
-        _add_leaf_box(bm_bronze, lx + lw * 0.45, 0.0, z_bot + h * 0.5, 0.068, d, h)
-        _add_leaf_box(bm_bronze, lx, 0.0, z_bot + apron_h, lw * 0.92, d, 0.078)
-        _add_leaf_box(bm_bronze, lx, 0.0, z_bot + 0.05, lw * 0.92, d, 0.10)
+        # Substantial cast-bronze outer vertical stiles & horizontal rails (>= 2px wide at 35m -> ZERO 1px wireframe aliasing!)
+        _add_leaf_box(bm_bronze, lx - lw * 0.44, 0.0, z_bot + h * 0.5, 0.092, d + 0.02, h)
+        _add_leaf_box(bm_bronze, lx + lw * 0.44, 0.0, z_bot + h * 0.5, 0.092, d + 0.02, h)
+        _add_leaf_box(bm_bronze, lx, 0.0, z_bot + apron_h, lw * 0.92, d + 0.02, 0.105)
+        _add_leaf_box(bm_bronze, lx, 0.0, z_bot + 0.06, lw * 0.92, d + 0.02, 0.12)
 
-        # Solid lower bronze apron panel (裙板) with recessed molded antique-gold relief frame
-        _add_leaf_box(bm_bronze, lx,  0.015, z_bot + apron_h * 0.5, lw * 0.84, 0.045, apron_h * 0.86)
-        _add_leaf_box(bm_gild,   lx, -0.018, z_bot + apron_h * 0.5, lw * 0.62, 0.018, apron_h * 0.58)
-        _add_leaf_box(bm_bronze, lx, -0.025, z_bot + apron_h * 0.5, lw * 0.48, 0.014, apron_h * 0.44)
+        # Solid lower cast-bronze apron panel (裙板) with recessed molded antique-bronze relief panel (ZERO bright thin gold wire outline!)
+        _add_leaf_box(bm_bronze, lx,  0.015, z_bot + apron_h * 0.5, lw * 0.84, 0.055, apron_h * 0.86)
+        _add_leaf_box(bm_bronze, lx, -0.022, z_bot + apron_h * 0.5, lw * 0.58, 0.032, apron_h * 0.56)
 
-        # Embossed Ming lattice grille bars (铜铸菱花格心)
-        g_bot = z_bot + apron_h + 0.06
-        g_top = transom_z - 0.06
+        # Anti-aliased monumental cast-bronze Ming lattice mullions (0.064m wide -> silky smooth in both direct facade & water reflection!)
+        g_bot = z_bot + apron_h + 0.07
+        g_top = transom_z - 0.07
         g_h = g_top - g_bot
-        for sx in (-0.24, 0.0, 0.24):
-            _add_leaf_box(bm_bronze, lx + sx * lw, 0.0, (g_bot + g_top) * 0.5, 0.028, 0.048, g_h)
-        for ri in range(1, 5):
-            rz = g_bot + g_h * (ri / 5.0)
-            _add_leaf_box(bm_bronze, lx, 0.0, rz, lw * 0.86, 0.048, 0.028)
-        _add_leaf_box(bm_gild, lx, -0.014, (g_bot + g_top) * 0.5, 0.10, 0.028, 0.10, (0.0, 0.785, 0.0))
+        for sx in (-0.18, 0.18):
+            _add_leaf_box(bm_bronze, lx + sx * lw, 0.0, (g_bot + g_top) * 0.5, 0.064, 0.068, g_h)
+        for ri in range(1, 4):
+            rz = g_bot + g_h * (ri / 4.0)
+            _add_leaf_box(bm_bronze, lx, 0.0, rz, lw * 0.86, 0.068, 0.062)
+        _add_leaf_box(bm_bronze, lx, -0.018, (g_bot + g_top) * 0.5, 0.12, 0.042, 0.12, (0.0, 0.785, 0.0))
 
 
 def add_marble_balustrade_run(bm_marble, p0, p1, z_base, h_rail=0.86, n_bays=3, skip_start_post=False, skip_end_post=False):
@@ -739,33 +737,33 @@ def build_tianzhu_golden_hall():
     mat_tiles = make_pbr_mat(
         "MAT_GoldenHall_GildedTiles",
         base_path=tex["tiles"][0], nor_path=tex["tiles"][1], orm_path=tex["tiles"][2],
-        metallic=0.72, roughness=0.44, nor_strength=0.42
+        metallic=0.72, roughness=0.48, nor_strength=0.26
     )
     mat_gilded = make_pbr_mat(
         "MAT_GoldenHall_GildedBeasts",
         base_path=tex["gilded"][0], nor_path=tex["gilded"][1], orm_path=tex["gilded"][2],
-        metallic=0.74, roughness=0.40, nor_strength=0.55
+        metallic=0.76, roughness=0.44, nor_strength=0.38
     )
     mat_bronze = make_pbr_mat(
         "MAT_GoldenHall_DarkBronze",
         base_path=tex["dark_bronze"][0], nor_path=tex["dark_bronze"][1], orm_path=tex["dark_bronze"][2],
-        metallic=0.60, roughness=0.58, nor_strength=0.45
+        metallic=0.58, roughness=0.64, nor_strength=0.38
     )
     # Warm dark antique roasted-bronze eave soffit & rafters (contrasts crisply with satin 24K gilded eaves & bronze dougong — ZERO murky olive!)
     mat_soffit = make_pbr_mat(
         "MAT_GoldenHall_EaveSoffit",
-        rgba=(0.068, 0.036, 0.015, 1.0), metallic=0.26, roughness=0.82
+        rgba=(0.058, 0.030, 0.012, 1.0), metallic=0.22, roughness=0.86
     )
     mat_marble = make_pbr_mat(
         "MAT_GoldenHall_Marble",
         base_path=tex["marble"][0], nor_path=tex["marble"][1],
-        metallic=0.02, roughness=0.78, nor_strength=1.15
+        metallic=0.02, roughness=0.80, nor_strength=1.05
     )
-    # Deep solemn oxidized dark-bronze interior sanctuary alcove (#150f09 — frames sculpted golden Zhenwu cleanly!)
+    # Deep solemn shadowed sanctuary obsidian-bronze alcove (#0a0604 — frames sculpted golden Zhenwu reverently with ZERO beige washout!)
     mat_rock = make_pbr_mat(
         "MAT_GoldenHall_SummitRock",
         base_path=tex["summit_rock"][0], nor_path=tex["summit_rock"][1],
-        rgba=(0.032, 0.022, 0.014, 1.0), metallic=0.05, roughness=0.94, nor_strength=0.90
+        rgba=(0.010, 0.006, 0.004, 1.0), metallic=0.02, roughness=0.98, nor_strength=0.55
     )
     # Subtle warm amber altar candle flames flanking the sculpted golden Zhenwu statue inside the deep dark sanctuary alcove
     mat_lamp = make_pbr_mat(
@@ -955,45 +953,42 @@ def build_tianzhu_golden_hall():
     # Dark interior alcove floor slab
     add_box(bm_rock, 0.0, front_y + 1.35, Z_FLOOR + 0.10, 3.0, 2.55, 0.18)
 
-    # Recessed Sculptural Burnished-Gold Zhenwu Altar Shrine (真武大帝鎏金坐像神龛) inside deep dark #150f09 bronze alcove (ZERO blown-out yellow wall!)
-    add_box(bm_bronze, 0.0, front_y + 1.58, Z_FLOOR + 0.38, 1.78, 0.74, 0.76)  # dark stepped bronze Sumeru altar base
-    add_box(bm_gild,   0.0, front_y + 1.54, Z_FLOOR + 0.78, 1.86, 0.78, 0.06)  # chased gilded altar cornice
-    add_cyl(bm_gild,   0.0, front_y + 1.20, Z_FLOOR + 0.81, Z_FLOOR + 0.98, 0.16, 0.13, segs=10)  # ritual bronze incense censer
-    # Sculpted recognizable 3D gilded-bronze seated Zhenwu (真武大帝): lotus plinth, broad crossed lotus knees (跏趺坐膝), armored torso & Daoist wide sleeves, sculpted head, imperial crown & pierced mandorla halo!
-    zy = front_y + 1.62
-    add_cyl(bm_gild,   0.0, zy, Z_FLOOR + 0.81, Z_FLOOR + 0.94, 0.62, 0.54, segs=12)  # lower lotus petal dais
-    add_cyl(bm_gild,   0.0, zy, Z_FLOOR + 0.94, Z_FLOOR + 1.06, 0.52, 0.58, segs=12)  # upper lotus seat cushion
-    # Wide sculpted crossed-leg seated lap & twin rounded knees (iconic triangular seated deity silhouette — NOT a smooth cone!)
-    add_box(bm_gild,   0.0, zy - 0.04, Z_FLOOR + 1.24, 1.12, 0.56, 0.34)
+    # Recessed Sculptural Burnished-Gold Zhenwu Altar Shrine (真武大帝鎏金坐像神龛) inside deep solemn #0a0604 sanctuary alcove!
+    add_box(bm_rock,   0.0, front_y + 1.58, Z_FLOOR + 0.36, 1.84, 0.78, 0.72)  # dark shadowed Sumeru altar base
+    add_box(bm_gild,   0.0, front_y + 1.54, Z_FLOOR + 0.74, 1.88, 0.80, 0.06)  # chased gilded altar cornice
+    add_cyl(bm_gild,   0.0, front_y + 1.18, Z_FLOOR + 0.77, Z_FLOOR + 0.96, 0.17, 0.14, segs=10)  # ritual bronze incense censer
+    # Sculpted recognizable 3D gilded-bronze seated Zhenwu (真武大帝): lotus plinth, broad crossed lotus knees, armored torso, solemn head, imperial crown & crisp circular pierced halo ring!
+    zy = front_y + 1.56
+    add_cyl(bm_gild,   0.0, zy, Z_FLOOR + 0.77, Z_FLOOR + 0.92, 0.68, 0.60, segs=14)  # lower lotus petal dais
+    add_cyl(bm_gild,   0.0, zy, Z_FLOOR + 0.92, Z_FLOOR + 1.06, 0.58, 0.64, segs=14)  # upper lotus seat cushion
+    add_box(bm_gild,   0.0, zy - 0.04, Z_FLOOR + 1.26, 1.24, 0.60, 0.38)
     for ks in (-1.0, 1.0):
-        add_cyl(bm_gild, ks * 0.44, zy - 0.08, Z_FLOOR + 1.06, Z_FLOOR + 1.38, 0.24, 0.19, segs=10)  # sculpted left/right crossed knees
-        add_box(bm_gild, ks * 0.38, zy - 0.18, Z_FLOOR + 1.12, 0.30, 0.18, 0.24, (0.28, 0.0, ks * 0.22))  # draped Ming imperial robe folds
-    # Narrowed imperial armored waist -> broader chest -> sculpted broad Ming pauldrons & flowing Daoist sleeves!
-    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 1.38, Z_FLOOR + 1.60, 0.27, 0.23, segs=12)  # belted armored waist
-    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 1.58, Z_FLOOR + 1.94, 0.24, 0.31, segs=12)  # armored Ming breastplate torso
-    add_box(bm_gild,   0.0, zy - 0.14, Z_FLOOR + 1.50, 0.46, 0.22, 0.18)                     # folded forearms/hands resting in Daoist mudra
+        add_cyl(bm_gild, ks * 0.48, zy - 0.08, Z_FLOOR + 1.06, Z_FLOOR + 1.42, 0.27, 0.21, segs=12)  # sculpted crossed knees
+        add_box(bm_gild, ks * 0.42, zy - 0.18, Z_FLOOR + 1.14, 0.34, 0.20, 0.26, (0.28, 0.0, ks * 0.22))
+    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 1.42, Z_FLOOR + 1.66, 0.30, 0.26, segs=12)  # belted armored waist
+    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 1.64, Z_FLOOR + 2.04, 0.27, 0.35, segs=12)  # armored Ming breastplate torso
+    add_box(bm_gild,   0.0, zy - 0.15, Z_FLOOR + 1.56, 0.52, 0.24, 0.20)                     # folded forearms/hands
     for ss in (-1.0, 1.0):
-        add_cyl(bm_gild, ss * 0.36, zy + 0.02, Z_FLOOR + 1.66, Z_FLOOR + 1.96, 0.14, 0.16, segs=10)  # sculpted broad armored shoulder pauldrons
-        add_box(bm_gild, ss * 0.42, zy - 0.04, Z_FLOOR + 1.52, 0.18, 0.24, 0.36, (0.14, ss * 0.18, 0.0))  # hanging Daoist wide sleeves
-    # Distinct slender neck, sculpted head, flowing hair framing shoulders, and tall imperial golden Daoist lotus crown (披发金冠)!
-    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 1.94, Z_FLOOR + 2.04, 0.095, 0.085, segs=10)
-    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 2.04, Z_FLOOR + 2.30, 0.145, 0.132, segs=12)  # head & solemn face
-    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 2.28, Z_FLOOR + 2.48, 0.115, 0.055, segs=10)  # golden Daoist topknot lotus crown
-    add_box(bm_bronze, 0.0, zy + 0.10, Z_FLOOR + 2.02, 0.38, 0.10, 0.34)                     # dark bronze flowing Zhenwu hair backing
-    # Pierced circular ring bronze-and-gold mandorla halo (背光环 — open ring, NOT a solid drum!)
-    halo_cz = Z_FLOOR + 1.96
-    halo_r = 0.66
-    for hi in range(14):
-        ang = (hi / 14.0) * math.tau
+        add_cyl(bm_gild, ss * 0.40, zy + 0.02, Z_FLOOR + 1.72, Z_FLOOR + 2.06, 0.16, 0.18, segs=10)  # broad shoulder pauldrons
+        add_box(bm_gild, ss * 0.46, zy - 0.04, Z_FLOOR + 1.56, 0.20, 0.26, 0.40, (0.14, ss * 0.18, 0.0))  # hanging Daoist wide sleeves
+    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 2.04, Z_FLOOR + 2.15, 0.105, 0.095, segs=10)
+    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 2.15, Z_FLOOR + 2.44, 0.165, 0.150, segs=14)  # head & solemn face
+    add_cyl(bm_gild,   0.0, zy + 0.02, Z_FLOOR + 2.42, Z_FLOOR + 2.66, 0.130, 0.062, segs=12)  # golden Daoist topknot lotus crown
+    add_box(bm_rock,   0.0, zy + 0.12, Z_FLOOR + 2.12, 0.42, 0.10, 0.38)                     # deep dark flowing hair backing
+    # Crisp circular pierced golden mandorla halo ring framing Zhenwu's head & shoulders (matches act4_target_b.jpg!)
+    halo_cz = Z_FLOOR + 2.04
+    halo_r = 0.74
+    for hi in range(18):
+        ang = (hi / 18.0) * math.tau
         hx_r = math.cos(ang) * halo_r
         hz_r = halo_cz + math.sin(ang) * halo_r
         if hz_r < Z_FLOOR + 1.18:
             continue
-        add_box(bm_gild, hx_r, zy + 0.26, hz_r, 0.24, 0.06, 0.075, (0.0, -ang + math.pi * 0.5, 0.0))
-    # Twin delicate warm altar candlesticks & tiny glowing candle flames (NO flat glowing yellow back wall!)
-    for ls in (-0.72, 0.72):
-        add_cyl(bm_bronze, ls, front_y + 1.24, Z_FLOOR + 0.81, Z_FLOOR + 1.26, 0.055, 0.032, segs=8)
-        add_cyl(bm_lamp,   ls, front_y + 1.24, Z_FLOOR + 1.26, Z_FLOOR + 1.40, 0.036, 0.010, segs=8)
+        add_box(bm_gild, hx_r, zy + 0.26, hz_r, 0.26, 0.07, 0.09, (0.0, -ang + math.pi * 0.5, 0.0))
+    # Twin delicate warm altar candlesticks & warm candle flames
+    for ls in (-0.76, 0.76):
+        add_cyl(bm_bronze, ls, front_y + 1.22, Z_FLOOR + 0.77, Z_FLOOR + 1.24, 0.055, 0.032, segs=8)
+        add_cyl(bm_lamp,   ls, front_y + 1.22, Z_FLOOR + 1.24, Z_FLOOR + 1.40, 0.040, 0.012, segs=8)
 
     # Dense Lower-Eave Ming Imperial Bronze Dougong Bracket Frieze (下檐满排密檐铜斗拱 — 40 clusters!)
     z_dg_low = Z_LOWER_EAVE - 0.22
@@ -1033,23 +1028,23 @@ def build_tianzhu_golden_hall():
     # =========================================================================
     # C. IMPERIAL DOUBLE-EAVE WUDIAN COPPER HIP ROOFS (重檐庑殿顶 + 立体铜瓦垄 + 龙头螭吻 + 64 走兽!)
     # =========================================================================
-    # Lower Sweeping Hip Roof (下檐庑殿顶)
+    # Lower Sweeping Hip Roof (下檐庑殿顶 — weighty dignified Ming cast-bronze eave curve!)
     build_wudian_copper_roof(
         bm_tiles, bm_gild, bm_soffit,
         x_top_half=UP_W * 0.5 + 0.12, y_top_half=UP_D * 0.5 + 0.12,
-        x_eave_half=7.20, y_eave_half=5.62,
+        x_eave_half=7.05, y_eave_half=5.52,
         z_eave=Z_LOWER_EAVE - 0.06, z_top=Z_UPPER_WALL_BOT + 0.25,
-        upkick=0.68, corner_flare=0.88,
-        add_main_ridge=False, n_beasts=7, add_3d_ribs=True
+        upkick=0.46, corner_flare=0.52,
+        add_main_ridge=False, n_beasts=5, add_3d_ribs=True
     )
     # Upper Sweeping Imperial Hip Roof (上檐庑殿顶 — crowning main ridge + twin sculpted Ming Dragon Chiwen!)
     build_wudian_copper_roof(
         bm_tiles, bm_gild, bm_soffit,
         x_top_half=2.66, y_top_half=0.08,
-        x_eave_half=6.32, y_eave_half=4.82,
+        x_eave_half=6.18, y_eave_half=4.74,
         z_eave=Z_UPPER_EAVE - 0.12, z_top=Z_UPPER_EAVE + 2.38,
-        upkick=0.76, corner_flare=0.98,
-        add_main_ridge=True, n_beasts=7, add_3d_ribs=True
+        upkick=0.52, corner_flare=0.58,
+        add_main_ridge=True, n_beasts=5, add_3d_ribs=True
     )
 
     # =========================================================================
