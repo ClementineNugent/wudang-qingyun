@@ -680,16 +680,17 @@ export function buildCloudIpApparitions({
       ? 1.0
       : THREE.MathUtils.smoothstep(-camera.position.z, 179.0, 185.5);
     const scrollSilhouette = isInspecting ? 1.0 : dawnSilhouette * distGate;
-    // Downstream visual condensation curve (strictly 0 when progressP <= 0.806 -> visAt80 === 0 guaranteed;
-    // luminous ethereal cloud-gold apparition at Shot A -> majestic sculptural cloud-ivory climax at Shot B!)
+    // Native Cool Star-Abyss (p=0.855 -> ethereal cloud-filigree silhouette, targetReveal ~ 0.46)
+    // -> Molten Golden Sunrise Climax (p=0.914..0.944 -> full 1.0 sculpted backlit cloud monument)!
+    // Strictly 0 when progressP <= 0.806 -> visAt80 === 0 guaranteed!
     const climaxRamp =
       scrollSilhouette > 0.001
-        ? THREE.MathUtils.smoothstep(progressP, 0.852, 0.92) * distGate
+        ? THREE.MathUtils.smoothstep(progressP, 0.914, 0.944) * distGate
         : 0.0;
     const scrollCondense = isInspecting ? 1.0 : Math.max(dawnXuanwu * distGate, climaxRamp);
     const targetReveal = isInspecting
       ? 1.0
-      : THREE.MathUtils.clamp(scrollSilhouette * 0.68 + scrollCondense * 0.32, 0.0, 1.0);
+      : THREE.MathUtils.clamp(scrollSilhouette * 0.46 + scrollCondense * 0.54, 0.0, 1.0);
 
     xuanwuInspectMix = reducedMotion
       ? isInspecting

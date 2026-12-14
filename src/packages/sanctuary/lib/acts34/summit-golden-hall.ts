@@ -494,12 +494,12 @@ export function attachTianzhuGoldenHall3D({
            float ridgeBand = ${isRoof ? 'smoothstep(3.8, 6.8, hRel)' : '0.0'};
            float eastGraze = 0.58 + 0.42 * (1.0 - smoothstep(-5.2, 4.2, vHallWorldPos.x));
            float dawnReveal = clamp(max(uHallInspect, max(uBodyLight, uRidgeLight * ridgeBand * eastGraze)), 0.0, 1.0);
-           // Linear-space shadow cool-slate tint ONLY while shrouded during Three Heaven Gates climb
-           vec3 coolShadow = gl_FragColor.rgb * vec3(0.56, 0.62, 0.72);
+           // Cool silver-blue star-abyss twilight tone at p=0.855 (dawnReveal=0), surging into warm molten sunrise at p=0.94 (dawnReveal=1)!
+           vec3 coolShadow = gl_FragColor.rgb * vec3(0.46, 0.55, 0.70);
            gl_FragColor.rgb = mix(coolShadow, gl_FragColor.rgb, dawnReveal);
            vec3 doorPos = vec3(0.0, uTerraceY + 2.85, -230.8);
            vec3 dDoorV = vHallWorldPos - doorPos;
-           float doorGlow = exp(-dot(dDoorV, dDoorV) * 0.68) * (1.0 - smoothstep(0.65, 1.45, abs(vHallWorldPos.x))) * uBodyLight;
+           float doorGlow = exp(-dot(dDoorV, dDoorV) * 0.68) * (1.0 - smoothstep(0.65, 1.45, abs(vHallWorldPos.x))) * (0.28 + 0.72 * uBodyLight);
            ${
              isRoof
                ? `
@@ -516,8 +516,10 @@ export function attachTianzhuGoldenHall3D({
            float upCatch = smoothstep(-0.1, 0.75, hN.y);
            float specCap = min(frontSpec * ${isBeasts ? '0.22' : '0.16'} + backRim * ${isBeasts ? '0.36' : '0.26'} + hFres * upCatch * ${isBeasts ? '0.14' : '0.10'}, 0.34);
            gl_FragColor.rgb += vec3(1.06, 0.72, 0.25) * specCap * dawnReveal;
-           float firstGlint = ridgeBand * eastGraze * uRidgeLight * (1.0 - uHallInspect);
-           gl_FragColor.rgb += vec3(0.26, 0.16, 0.045) * (0.30 + 0.70 * roofLuma) * firstGlint;
+           // Iconic '屋脊初金' first razor-line of molten sunrise gold kissing upper ridges & Chiwen during cool twilight Shot A (p=0.855)!
+           float ridgeCrest = ${isBeasts ? 'smoothstep(3.6, 5.4, hRel)' : 'smoothstep(5.0, 8.2, hRel) * smoothstep(0.25, 0.85, hN.y)'};
+           float firstGlint = ridgeCrest * eastGraze * uRidgeLight * (1.0 - uBodyLight * 0.65) * (1.0 - uHallInspect);
+           gl_FragColor.rgb += vec3(0.95, 0.60, 0.18) * (0.36 + 0.64 * roofLuma) * firstGlint * ${isBeasts ? '0.95' : '0.52'};
            // Soft satin highlight shoulder prevents grazing white fireflies on thin ribs & hip ridges
            gl_FragColor.rgb = gl_FragColor.rgb / (vec3(1.0) + max(gl_FragColor.rgb - vec3(1.18), vec3(0.0)) * 0.78);`
                : ''
@@ -558,13 +560,14 @@ export function attachTianzhuGoldenHall3D({
            gl_FragColor.rgb += vec3(0.86, 0.46, 0.14) * doorGlow * 0.28;`
                : ''
            }
-           // Ultra-clean 1612m golden aerial perspective (ZERO milky grey fog wall obscuring Golden Hall at Shot A or Shot B!)
+           // Crisp cool twilight air (ZERO opaque white fog blob blocking the marble pedestal & Danbi stairs at p=0.855!)
            float hallDist = length(cameraPosition - vHallWorldPos);
            float mistWisp = 0.5 + 0.5 * sin(vHallWorldPos.x * 0.28 - uHallTime * 0.34 + vHallWorldPos.y * 0.36);
-           float aerialHaze = ${isLamp ? '0.0' : '(0.028 + 0.016 * (1.0 - smoothstep(uTerraceY + 0.5, uTerraceY + 5.5, vHallWorldPos.y))) * (1.0 - uHallInspect)'};
-           float bodyVeilBoost = ${isLamp ? '0.0' : '(1.0 - dawnReveal) * 0.24 * (1.0 - uHallInspect)'};
+           float lowPedestalBand = 1.0 - smoothstep(uTerraceY + 0.3, uTerraceY + 4.4, vHallWorldPos.y);
+           float aerialHaze = ${isLamp ? '0.0' : '(0.022 + 0.012 * lowPedestalBand) * (1.0 - uHallInspect)'};
+           float bodyVeilBoost = ${isLamp ? '0.0' : '(1.0 - dawnReveal) * 0.045 * (1.0 - uHallInspect)'};
            float farVeil = ${isLamp ? '0.0' : 'smoothstep(54.0, 92.0, hallDist) * (1.0 - uHallInspect * 0.96)'};
-           float totalMist = clamp(max(aerialHaze, max(farVeil * (0.56 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.72);
+           float totalMist = clamp(max(aerialHaze, max(farVeil * (0.56 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.58);
            vec3 dawnMistTone = mix(uHallMistCol * 0.94, vec3(0.84, 0.60, 0.34), 0.42 * uBodyLight);
            ${
              isRock
@@ -743,47 +746,37 @@ export function attachTianzhuGoldenHall3D({
         : 0.0
       : THREE.MathUtils.damp(veilUniforms.uHallInspect.value, isInspecting ? 1.0 : 0.0, 5.0, dt);
     const insp = veilUniforms.uHallInspect.value;
-    // Downstream visual reveal remap (keeps computeSummitDawnState contract untouched):
-    // Shrouds Golden Hall while climbing Three Heaven Gates (p < 0.78, camZ > -182.5), then parts curtains wide
-    // and unveils full gilded-bronze hall + white-marble pedestal cleanly as soon as visitor steps onto Terrace 4!
-    const camReveal = THREE.MathUtils.smoothstep(-camZ, 182.5, 187.5);
-    const pWarmBoost = Math.max(
-      THREE.MathUtils.smoothstep(currentP, 0.782, 0.816) * 0.84 +
-        THREE.MathUtils.smoothstep(currentP, 0.855, 0.932) * 0.16,
-      camReveal * 0.86,
+    // Honor native Cool Star-Abyss (p=0.855, 清冷星渊 · 屋脊初金 with crystal-clear marble pedestal & Danbi!) -> Molten Golden Sunrise Climax (p=0.912..0.942)!
+    const camPartCurtains = THREE.MathUtils.smoothstep(-camZ, 180.0, 186.0);
+    const sunriseSurge = THREE.MathUtils.smoothstep(currentP, 0.912, 0.942);
+    const arrivalUpper = Math.max(
+      THREE.MathUtils.smoothstep(currentP, 0.808, 0.846),
+      camPartCurtains,
     );
-    const pUpperBoost = Math.max(THREE.MathUtils.smoothstep(currentP, 0.78, 0.812), camReveal);
-    const pLowerBoost = Math.max(THREE.MathUtils.smoothstep(currentP, 0.784, 0.815), camReveal);
-    const pRidgeBoost = Math.max(
-      THREE.MathUtils.smoothstep(currentP, 0.782, 0.816) * 0.92 +
-        THREE.MathUtils.smoothstep(currentP, 0.855, 0.932) * 0.08,
-      camReveal * 0.92,
-    );
-    const pBodyBoost = Math.max(
-      THREE.MathUtils.smoothstep(currentP, 0.788, 0.817) * 0.88 +
-        THREE.MathUtils.smoothstep(currentP, 0.855, 0.93) * 0.12,
-      camReveal * 0.88,
+    const arrivalLower = Math.max(
+      THREE.MathUtils.smoothstep(currentP, 0.812, 0.85),
+      camPartCurtains,
     );
 
     const rimWarm = Math.max(
       dawn ? dawn.cloudRimMix : THREE.MathUtils.smoothstep(summitMix, 0.1, 0.55),
-      pWarmBoost,
+      sunriseSurge,
     );
     const baseUpper = Math.max(
       dawn ? dawn.curtainUpperOpen : THREE.MathUtils.smoothstep(-camZ, 174.0, 192.0),
-      pUpperBoost,
+      Math.max(arrivalUpper, sunriseSurge),
     );
     const baseLower = Math.max(
       dawn ? dawn.curtainLowerOpen : THREE.MathUtils.smoothstep(-camZ, 178.0, 196.0),
-      pLowerBoost,
+      Math.max(arrivalLower, sunriseSurge),
     );
     const baseRidge = Math.max(
       dawn ? dawn.ridgeGlintMix : THREE.MathUtils.smoothstep(summitMix, 0.22, 0.72),
-      pRidgeBoost,
+      THREE.MathUtils.smoothstep(currentP, 0.814, 0.852) * 0.64 + sunriseSurge * 0.36,
     );
     const baseBody = Math.max(
       dawn ? dawn.hallBodyMix : THREE.MathUtils.smoothstep(summitMix, 0.35, 0.88),
-      pBodyBoost,
+      sunriseSurge,
     );
     const upperOpen = THREE.MathUtils.lerp(baseUpper, 1.0, insp);
     const lowerOpen = THREE.MathUtils.lerp(baseLower, 1.0, insp);
