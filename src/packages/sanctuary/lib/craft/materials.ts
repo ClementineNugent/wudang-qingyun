@@ -813,12 +813,12 @@ export function createOpeningMaterials({
   }
 
   const redWallMat = makeArchitecturalMat({
-    baseColorHex: 0xcab4ac,
+    baseColorHex: 0xc4aba4,
     texMap: plasterDiff,
     norMap: plasterNor,
     roughMap: plasterRough,
     uvScale: 0.22,
-    bumpGain: 0.32,
+    bumpGain: 0.24,
     isWall: 1.0,
     spotGain: 1.0,
   });
@@ -1162,37 +1162,55 @@ export function createOpeningMaterials({
         vec3 fallbackSky = mix(vec3(0.88, 0.88, 0.87), vec3(0.48, 0.64, 0.82), smoothstep(0.08, 0.58, h));
         vec3 cMorn = mix(mix(cMornPhoto, fallbackSky, 0.56), crispSky, forwardBlend * (1.0 - uMorningMix * 0.22));
 
-        // High-dynamic-range Act 4 Golden Summit Sunrise Sky: crisp 2K cumulus clouds balancing cool slate-blue/lavender tops against fiery apricot-gold backlit undersides + dramatic solar sunburst & radial crepuscular rays!
-        vec3 dawnBase = pow(max(cDawn, vec3(0.0001)), vec3(0.94, 1.02, 1.12)) * vec3(1.06, 0.92, 0.82);
-        vec3 coolZenith = mix(vec3(0.46, 0.44, 0.54), vec3(0.24, 0.31, 0.46), smoothstep(0.16, 0.58, h));
-        vec3 warmHorizon = vec3(1.16, 0.74, 0.38);
-        vec3 dawnGrad = mix(warmHorizon, coolZenith, smoothstep(0.02, 0.48, h));
+        // Act 4 Tianzhu Summit Pre-Dawn Star-Abyss Prelude (p=0.855, cameraPosition.z < -184): deep crystalline cool slate-indigo twilight + natural scattered pinpoint stars + whispered silver-gold low horizon!
+        float onSummit = 1.0 - smoothstep(-188.0, -178.0, cameraPosition.z);
+        vec3 starTwilight = mix(vec3(0.32, 0.38, 0.50), vec3(0.11, 0.18, 0.34), smoothstep(0.04, 0.52, h));
+        float twCloud = smoothstep(0.44, 0.84, heroLuma) * forwardBlend;
+        starTwilight = mix(starTwilight, vec3(0.38, 0.44, 0.58), twCloud * 0.28);
+        float lowWhisper = (1.0 - smoothstep(0.01, 0.14, h)) * smoothstep(0.25, 0.95, max(-vDir.z, 0.0));
+        starTwilight += vec3(0.18, 0.14, 0.10) * lowWhisper * 0.55;
+        vec2 starGrid = vec2(az * 72.0, el * 72.0);
+        vec2 sCell = floor(starGrid);
+        vec2 sFract = fract(starGrid) - 0.5;
+        float sRand = fract(sin(dot(sCell, vec2(127.1, 311.7))) * 43758.5453);
+        float sSpark = smoothstep(0.986, 0.999, sRand) * (1.0 - smoothstep(0.06, 0.22, length(sFract))) * smoothstep(0.10, 0.38, h);
+        starTwilight += vec3(0.82, 0.88, 1.00) * sSpark * (0.72 + 0.28 * sin(uTime * 1.4 + sRand * 40.0));
+        vec3 cMornAct = mix(cMorn, starTwilight, onSummit);
+
+        // High-dynamic-range Act 4 Molten Sunrise Climax (p~0.94): deep steel-blue upper sky vs fiery apricot-gold backlit cumulus clouds + crisp central sunrise sunburst star & radial crepuscular rays!
+        vec3 dawnBase = pow(max(cDawn, vec3(0.0001)), vec3(0.94, 1.02, 1.12)) * vec3(1.02, 0.90, 0.82);
+        vec3 coolZenith = mix(vec3(0.36, 0.40, 0.54), vec3(0.17, 0.26, 0.44), smoothstep(0.14, 0.56, h));
+        vec3 warmHorizon = vec3(1.18, 0.72, 0.34);
+        vec3 dawnGrad = mix(warmHorizon, coolZenith, smoothstep(0.02, 0.46, h));
         float dCloudBillow = smoothstep(0.34, 0.82, heroLuma);
-        float dCloudRim = smoothstep(0.52, 0.88, heroLuma) * (1.0 - smoothstep(0.18, 0.56, h));
-        vec3 dCloudDark = mix(vec3(0.30, 0.34, 0.48), vec3(0.54, 0.44, 0.50), smoothstep(0.05, 0.36, h));
-        vec3 dCloudLit = mix(vec3(0.98, 0.72, 0.46), vec3(1.24, 0.94, 0.58), dCloudRim);
-        vec3 dawnClouds = mix(dawnGrad, mix(dCloudDark, dCloudLit, dCloudBillow), forwardBlend * 0.78);
+        float dCloudRim = smoothstep(0.50, 0.88, heroLuma) * (1.0 - smoothstep(0.18, 0.56, h));
+        vec3 dCloudDark = mix(vec3(0.24, 0.28, 0.42), vec3(0.46, 0.38, 0.46), smoothstep(0.05, 0.36, h));
+        vec3 dCloudLit = mix(vec3(0.98, 0.68, 0.40), vec3(1.28, 0.94, 0.54), dCloudRim);
+        vec3 dawnClouds = mix(dawnGrad, mix(dCloudDark, dCloudLit, dCloudBillow), forwardBlend * 0.82);
         // Radiant sunrise starburst & wide radial crepuscular god-rays fanning directly from behind Tianzhu Golden Hall!
-        vec3 sunCoreDir = normalize(vec3(0.0, 0.13, -1.0));
+        vec3 sunCoreDir = normalize(vec3(0.0, 0.145, -1.0));
         float sunCos = max(dot(normalize(vDir), sunCoreDir), 0.0);
-        float sunBurst = pow(max(sunCos, 0.0001), 16.0) * 0.62 + pow(max(sunCos, 0.0001), 4.0) * 0.22;
-        float rayAng = atan(vDir.y - 0.12, vDir.x);
+        float sunBurst = pow(max(sunCos, 0.0001), 48.0) * 1.15 + pow(max(sunCos, 0.0001), 14.0) * 0.58 + pow(max(sunCos, 0.0001), 4.0) * 0.20;
+        float rayAng = atan(vDir.y - 0.14, vDir.x);
         float fanRays = pow(max(0.5 + 0.5 * cos(rayAng * 9.0 + 0.4), 0.0001), 3.0) * 0.62
                       + pow(max(0.5 + 0.5 * cos(rayAng * 15.0 - 0.8), 0.0001), 4.0) * 0.38;
         float rayMask = smoothstep(0.52, 0.96, sunCos) * smoothstep(0.04, 0.42, h) * (1.0 - smoothstep(0.44, 0.72, h));
-        vec3 cDawnRich = mix(dawnBase, dawnClouds, 0.82)
-                       + vec3(1.18, 0.82, 0.42) * sunBurst
-                       + vec3(1.10, 0.78, 0.38) * fanRays * rayMask * 0.48;
-        vec3 col = mix(cMorn, cDawnRich, uDawnMix);
+        vec3 cDawnRich = mix(dawnBase, dawnClouds, 0.86)
+                       + vec3(1.24, 0.88, 0.46) * sunBurst
+                       + vec3(1.12, 0.78, 0.38) * fanRays * rayMask * 0.46;
+        // Keep Act 4 Shot A (low uDawnMix) cool & crystalline before exploding smoothly into full sunrise at Shot B (high uDawnMix)!
+        float summitDawnCurve = onSummit > 0.5 ? smoothstep(0.24, 0.88, uDawnMix) : uDawnMix;
+        vec3 col = mix(cMornAct, cDawnRich, summitDawnCurve);
 
         // Luminous airy morning ivory-champagne horizon radiance
         float maoH = (h - 0.18) / 0.30;
         float maoSunGlow = (sunSide * sunSide * 0.84 + max(-vDir.z, 0.0) * 0.16) * exp(-(maoH * maoH)) * maoMask;
         col += mix(vec3(0.18, 0.15, 0.11), vec3(0.24, 0.23, 0.20), shotASky) * maoSunGlow;
 
-        // Eliminate equirectangular zenith-pole pinch with clear serene powder-blue zenith
+        // Eliminate equirectangular zenith-pole pinch with clear serene zenith matching each act's mood
         float poleFade = smoothstep(0.78, 0.97, abs(vDir.y));
-        vec3 zenithCol = mix(vec3(0.46, 0.62, 0.78), vec3(0.54, 0.49, 0.48), uDawnMix);
+        vec3 zenithBase = mix(vec3(0.46, 0.62, 0.78), vec3(0.11, 0.18, 0.34), onSummit);
+        vec3 zenithCol = mix(zenithBase, vec3(0.32, 0.36, 0.48), summitDawnCurve);
         col = mix(col, zenithCol, poleFade);
 
         // Minimal low horizon haze so crisp photographed cumulus clouds stay 100% razor-sharp!
@@ -1202,14 +1220,14 @@ export function createOpeningMaterials({
         float seamArg = (vDir.y - 0.14) / 0.11;
         float seamMask = sunAhead * sunAhead * sunAhead * exp(-(seamArg * seamArg));
         vec3 maoHorCol = vec3(0.92, 0.85, 0.74);
-        vec3 baseHorMist = mix(maoHorCol, vec3(0.46, 0.58, 0.69), uMorningMix);
-        vec3 horMist = mix(baseHorMist, vec3(0.84, 0.64, 0.42), max(uDawnMix, uRimWarm * sunAhead * 0.72));
-        col = mix(col, horMist, horBand * mix(0.18, 0.42, max(uDawnMix, uRimWarm * 0.45)));
+        vec3 baseHorMist = mix(mix(maoHorCol, vec3(0.46, 0.58, 0.69), uMorningMix), vec3(0.32, 0.38, 0.50), onSummit);
+        vec3 horMist = mix(baseHorMist, vec3(0.84, 0.64, 0.42), max(summitDawnCurve, uRimWarm * sunAhead * 0.45));
+        col = mix(col, horMist, horBand * mix(0.18, 0.38, max(summitDawnCurve, uRimWarm * 0.35)));
         col = mix(col, uFogColor, uColdMist * (0.86 - 0.24 * smoothstep(0.10, 0.65, h)));
 
         // Stage 2-4 golden horizon seam -> full dawn sun-bloom straight ahead behind Golden Hall
-        float rimSeam = seamMask * uRimWarm * (1.0 - uDawnMix * 0.65);
-        float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.52, h)) * uDawnMix;
+        float rimSeam = seamMask * uRimWarm * (1.0 - summitDawnCurve * 0.65) * (1.0 - onSummit * 0.65);
+        float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.52, h)) * summitDawnCurve;
         col += vec3(0.36, 0.21, 0.06) * rimSeam + vec3(0.26, 0.15, 0.05) * dawnBloom;
 
         gl_FragColor = vec4(col, 1.0);

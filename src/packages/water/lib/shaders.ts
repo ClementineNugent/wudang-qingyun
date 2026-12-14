@@ -260,20 +260,21 @@ export function buildMirrorWaterShaderConfig({
         vec2 n1 = texture2D(uNormalMap, vec2(pw.x * 0.58, pw.y * 0.74) + vec2(wt * 0.002, wt * 0.003)).rg * 2.0 - 1.0;
         vec2 n2 = texture2D(uNormalMap, vec2(pw.x * 1.32, pw.y * 1.68) - vec2(wt * 0.003, wt * 0.004)).rg * 2.0 - 1.0;
         vec2 nCap = texture2D(uNormalMap, vec2(pw.x * 2.75, pw.y * 3.45) + vec2(wt * 0.004, -wt * 0.005)).rg * 2.0 - 1.0;
-        // Predominantly calm obsidian-emerald mirror pond broken by natural irregular wind-ripple patches (preserving crisp portal & window reflections with ZERO uniform scanlines!)
-        float act4Calm = mix(1.0, 0.34, isAct4Pool);
-        float windBurst = smoothstep(0.32, 0.88, windPatch);
-        float breezeWeight = mix(0.28, 1.38, windBurst) * calmFar * mix(1.0, 0.52, calmPortalB) * act4Calm;
-        float rippleAmp = mix(1.02, 1.24, shotAWater);
-        vec2 nMix = (nWave * 0.46 + n1 * 0.22 + n2 * 0.20 * (0.50 + 0.50 * detailFade) + nCap * 0.22 * (0.42 + 0.58 * detailFade)) * breezeWeight * rippleAmp;
+        // Organic multi-scale wind-driven capillary ripples across ALL 4 Acts (lively shimmering water in Acts 1-3 + ultra-delicate sacred ripples in Act 4 Sky-Mirror — NEVER dead-flat chrome glass!)
+        float isAct2Pool = step(-98.0, vWorldPos.z) * step(vWorldPos.z, -54.0);
+        float isAct3Pool = step(-170.0, vWorldPos.z) * step(vWorldPos.z, -98.0);
+        float act4Calm = mix(1.0, 0.52, isAct4Pool);
+        float breezeWeight = mix(0.66, 1.44, windPatch) * calmFar * mix(1.0, 0.74, calmPortalB) * act4Calm;
+        float rippleAmp = mix(mix(1.16, 1.32, isAct3Pool), 1.34, shotAWater);
+        vec2 nMix = (nWave * 0.46 + n1 * 0.22 + n2 * 0.22 * (0.55 + 0.45 * detailFade) + nCap * 0.26 * (0.48 + 0.52 * detailFade)) * breezeWeight * rippleAmp;
         // Soft damped concentric water ring around brazier pedestal (zero bright pixel rim!)
         vec2 dBraz = p - vec2(-2.35, -43.2);
         float rBraz = length(dBraz);
         float brazRing = exp(-(rBraz - 1.2) * (rBraz - 1.2) * 0.45) * smoothstep(0.65, 1.05, rBraz) * sin(rBraz * 7.5 - wt * 1.2) * (1.0 - uMorningMix);
         nMix += (dBraz / (rBraz + 0.001)) * brazRing * 0.06;
-        // Calm-patch + irregular wind-ripple breakup (matches Target A & B's mirror stillness + organic localized shimmer!)
-        float swayX = mix(0.0048, 0.0072, shotAWater) * (0.66 + 0.34 * nearSmooth);
-        float stretchY = mix(0.0195, 0.0265, shotAWater);
+        // Multi-scale organic horizontal capillary wave-band breakup (calibrated to R63 Best-of-N across Acts 1-3 + delicate mountain-water micro-ripples on Act 4!)
+        float swayX = mix(mix(0.0064, 0.0074, isAct3Pool), 0.0086, shotAWater) * (0.68 + 0.32 * nearSmooth);
+        float stretchY = mix(mix(0.0245, 0.0295, isAct3Pool), 0.0325, shotAWater);
         vec2 distort = vec2(nMix.x * swayX, nMix.y * stretchY);
 
         // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
@@ -381,14 +382,17 @@ export function buildMirrorWaterShaderConfig({
         float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
         vec3 subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
         vec3 deepWater = mix(
-          mix(vec3(0.010, 0.020, 0.022), uWaterTint * 0.14, 0.24),
-          vec3(0.14, 0.12, 0.11),
+          mix(vec3(0.010, 0.022, 0.022), uWaterTint * 0.24, mix(0.26, 0.62, max(isAct2Pool, isAct3Pool))),
+          mix(vec3(0.065, 0.085, 0.125), vec3(0.14, 0.12, 0.10), uMorningMix * 0.5),
           isAct4Pool
         );
+        // Deep emerald-teal spring water absorption on Act 2 & Act 3 steep angles + cool-to-warm sky Fresnel on Act 4!
+        vec3 act23Tint = mix(vec3(0.018, 0.036, 0.032), vec3(0.014, 0.042, 0.036), isAct3Pool);
+        deepWater = mix(deepWater, act23Tint, max(isAct2Pool, isAct3Pool) * 0.65);
         vec3 waterBase = mix(deepWater, subStone, shallowMask * 0.92);
         // Lift Act 4 dark reflection floor slightly so the unbroken Sky-Mirror reflection of Golden Hall & Xuanwu stays luminous & airy (never muddy black!)
-        vec3 finalRefl = mix(moodyRefl, max(moodyRefl, vec3(0.07, 0.062, 0.058)), isAct4Pool);
-        float reflWeight = clamp(0.12 + 0.78 * fres, 0.12, mix(0.90, 0.94, isAct4Pool));
+        vec3 finalRefl = mix(moodyRefl, max(moodyRefl, vec3(0.055, 0.060, 0.072)), isAct4Pool);
+        float reflWeight = clamp(0.14 + 0.78 * fres, 0.14, mix(mix(0.88, 0.80, max(isAct2Pool, isAct3Pool)), 0.92, isAct4Pool));
         vec3 waterCol = mix(waterBase, finalRefl, reflWeight) * shoreAO * waveShade;
         waterCol = max(waterCol, deepWater * 0.62 * shoreAO);
         // Warm broken amber shimmer on lantern & archway reflections across smooth wind crests

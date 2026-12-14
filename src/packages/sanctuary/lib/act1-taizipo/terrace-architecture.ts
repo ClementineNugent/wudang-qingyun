@@ -1468,10 +1468,10 @@ export function buildTerrace12Architecture({
     `,
   });
 
-  // Tight localized warm amber palace-lantern pools immediately around each lantern (ZERO uniform orange ceiling flood!)
+  // Warm amber palace-lantern pools lifting dark colonnade rafters into readable warm mid-tones without orange flood!
   for (const lz of lanternZList) {
-    const colBounce = new THREE.PointLight(0xffa43e, 2.35, 5.2, 1.9);
-    colBounce.position.set(-5.54, 3.44, lz);
+    const colBounce = new THREE.PointLight(0xffaa48, 3.25, 6.4, 1.65);
+    colBounce.position.set(-5.52, 3.46, lz);
     scene.add(colBounce);
   }
 
@@ -2130,15 +2130,15 @@ export function buildTerrace12Architecture({
         vec2 wispP = vec2(cos(spiralPhi), sin(spiralPhi)) * (1.2 + r * 1.45) + cc * 0.72;
         float finePlume = fbm(wispP * 1.35 + vec2(f * 1.8, -sw * 1.6));
         float silkStrands = smoothstep(0.22, 0.84, fbm(wispP * 2.85 + vec2(finePlume * 2.1, uTime * 0.05)));
-        // High-contrast ethereal milky-jade & cool-slate swirling mist vortex (linear 0.14..0.58 -> NEVER clips to flat white in ACES/sRGB, and reflects with dramatic sculptural swirl in water!)
-        float swirlRidge = clamp(smoothstep(0.08, 0.88, vLum) * 0.66 + finePlume * 0.20 + silkStrands * 0.18, 0.0, 1.0);
-        float swirlContrast = smoothstep(0.14, 0.86, swirlRidge);
-        vec3 vortexCol = mix(vec3(0.14, 0.21, 0.27), vec3(0.58, 0.62, 0.64), swirlContrast);
-        // Subtle recessed stone-arch depth vignette + soft misty inner edge (zero clipped flat-white disc!)
-        float rimFeather = exp(ad * 2.6);
-        vortexCol = mix(vortexCol * mix(0.68, 1.0, smoothstep(0.0, 0.45, -ad)), vec3(0.56, 0.60, 0.62), rimFeather * 0.22);
-        float lowerMist = (1.0 - smoothstep(0.0, 0.44, vUv.y)) * exp(-abs(vUv.x - 0.5) * 1.25);
-        vortexCol = mix(vortexCol, vec3(0.54, 0.58, 0.60), lowerMist * 0.42);
+        // Pearlescent luminous misty Taiji cloud vortex with warm-silver sunlit rim & crisp sculptural slate-jade swirl troughs (reflected clearly in water!)
+        float swirlRidge = clamp(smoothstep(0.08, 0.88, vLum) * 0.64 + finePlume * 0.20 + silkStrands * 0.20, 0.0, 1.0);
+        float swirlContrast = smoothstep(0.12, 0.86, swirlRidge);
+        vec3 vortexCol = mix(vec3(0.18, 0.25, 0.31), vec3(0.64, 0.66, 0.67), swirlContrast);
+        // Soft pearlescent atmospheric bloom wrapping arch perimeter & top step (zero razor cutout line!)
+        float rimFeather = exp(ad * 2.4);
+        vortexCol = mix(vortexCol * mix(0.76, 1.0, smoothstep(0.0, 0.42, -ad)), vec3(0.65, 0.66, 0.66), rimFeather * 0.36);
+        float lowerMist = (1.0 - smoothstep(0.0, 0.48, vUv.y)) * exp(-abs(vUv.x - 0.5) * 1.15);
+        vortexCol = mix(vortexCol, vec3(0.64, 0.66, 0.66), lowerMist * 0.48);
 
         // Shot A: true recessed 3D vaulted stone tunnel opening into a feathered sunlit misty inner courtyard archway (ZERO flat opaque cream oval card!)
         float innerAd = ly < 1.98 ? abs(lx) - 1.32 : length(vec2(lx, ly - 1.98)) - 1.32;
