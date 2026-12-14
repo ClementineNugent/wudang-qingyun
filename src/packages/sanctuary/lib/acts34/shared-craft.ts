@@ -142,6 +142,8 @@ export interface CutoutCliffOptions {
   readonly mistBaseY?: number;
   readonly mistTopY?: number;
   readonly swayAmp?: number;
+  readonly clipLeftX?: number;
+  readonly clipRightX?: number;
 }
 
 export interface Acts34SharedCraft {
@@ -532,10 +534,10 @@ export function createActs34SharedCraft({
           // deep frame-within-frame cinema chiaroscuro in Shot B (camZ ~ -165.0)!
           float shotBMix = smoothstep(154.0, 162.0, -cameraPosition.z);
 
-          // DEEP CINEMATIC COOL-CHARCOAL PROSCENIUM SHADOW on Foreground Ertianmen Arch (crisp chiseled stone relief, ZERO crushed black, ZERO muddy tan!)
+          // DEEP CINEMATIC COOL-CHARCOAL PROSCENIUM SHADOW on Foreground Ertianmen Arch (cool weathered slate-charcoal, ZERO muddy brown!)
           float inFgArch = smoothstep(170.0, 170.82, nz) * (1.0 - smoothstep(172.35, 173.25, nz))
                          * smoothstep(11.34, 11.88, vW.y);
-          float fgArchDark = mix(1.0, mix(0.20, 0.28, smoothstep(2.7, 3.6, abs(vW.x))), inFgArch * shotBMix);
+          float fgArchDark = mix(1.0, mix(0.24, 0.30, smoothstep(2.7, 3.6, abs(vW.x))), inFgArch * shotBMix);
 
           // Directional golden morning sunlight from upper-left-front + cool mountain sky fill
           vec3 L = normalize(vec3(-0.56, 0.66, 0.50));
@@ -550,60 +552,62 @@ export function createActs34SharedCraft({
           // Crisp stair tread vs shadowed riser chiaroscuro (smooth continuous stairs in Shot A; sculpted steps in Shot B!)
           float isStepTread = onStair3 * smoothstep(0.72, 0.92, N0.y);
           float isStepRiser = onStair3 * smoothstep(0.72, 0.92, an.z);
-          float treadLift = mix(1.0, mix(1.16, 1.28, shotBMix), isStepTread);
-          float riserShade = mix(1.0, mix(0.46, 0.30, shotBMix), isStepRiser);
+          float treadLift = mix(1.0, mix(1.16, 1.30, shotBMix), isStepTread);
+          float riserShade = mix(1.0, mix(0.46, 0.28, shotBMix), isStepRiser);
 
           // Subtle natural vaulted arch shading right beneath Yitianmen's stone vault in Shot A (NO mid-stair seam!)
           float yitianVault = smoothstep(162.6, 164.0, nz) * (1.0 - smoothstep(164.4, 166.2, nz)) * (1.0 - shotBMix) * onStair3;
           float shotAStairTone = mix(1.0, 0.72, yitianVault);
 
-          // SHOT B: Exact diagonal golden morning sunbeam-to-stair grounding (matches gateRayMeshes 1:1!)
-          // + warm sunlit foreground threshold flagstones strictly on upward-facing floor (N0.y > 0.65, y < 11.6 — NEVER on arch ceiling!)
-          float diagCoord = vW.x + (nz - 177.2) * 0.58;
-          float b1 = exp(-(((diagCoord + 0.95) / 0.88) * ((diagCoord + 0.95) / 0.88)));
-          float b2 = exp(-(((diagCoord - 0.38) / 1.08) * ((diagCoord - 0.38) / 1.08)));
-          float upperLeftMistGlow = smoothstep(178.2, 183.0, nz) * (1.0 - smoothstep(-0.6, 2.8, vW.x));
+          // SHOT B: Soft organic golden morning sunbeam-to-stair illumination + sunlit foreground threshold flagstones!
+          float diagCoord = vW.x + (nz - 177.0) * 0.56;
+          float b1 = exp(-(((diagCoord + 0.85) / 1.15) * ((diagCoord + 0.85) / 1.15)));
+          float b2 = exp(-(((diagCoord - 0.55) / 1.35) * ((diagCoord - 0.55) / 1.35)));
+          float upperLeftMistGlow = smoothstep(177.5, 183.0, nz) * (1.0 - smoothstep(-0.8, 3.0, vW.x));
           float upperBeamMask = smoothstep(173.4, 174.8, nz) * (1.0 - smoothstep(183.4, 184.6, nz));
-          float stairShaft = (b1 * 1.18 + b2 * 1.05 + upperLeftMistGlow * 0.72) * upperBeamMask;
+          float stairShaft = (b1 * 1.12 + b2 * 0.96 + upperLeftMistGlow * 0.78) * upperBeamMask;
 
-          // Warm golden morning sunlight grazing ONLY the upward-facing foreground threshold flagstones (y < 11.6!)
+          // Warm golden morning sunlight grazing ONLY the upward-facing foreground threshold flagstones between the open doors (y < 11.6!)
           float fgFlagZone = smoothstep(166.0, 168.0, nz) * (1.0 - smoothstep(172.6, 173.8, nz))
                            * smoothstep(0.65, 0.92, N0.y) * (1.0 - smoothstep(11.35, 11.75, vW.y));
-          float fgDiag = ((vW.x + (nz - 170.6) * 0.42) - 0.15) / 2.25;
-          float fgFloorSun = exp(-(fgDiag * fgDiag)) * fgFlagZone * 1.16;
+          float fgDiag = ((vW.x + (nz - 170.6) * 0.38) - 0.10) / 1.85;
+          float fgDoorEdgeShade = mix(0.62, 1.0, 1.0 - smoothstep(1.85, 2.75, abs(vW.x)));
+          float fgFloorSun = exp(-(fgDiag * fgDiag)) * fgFlagZone * 1.48;
 
           // Cool lower-mid stair shadow contrast between sunlit foreground flagstones & diagonal mid-stair sunbeams
           float midStairCoolShadow = smoothstep(173.1, 174.4, nz) * (1.0 - smoothstep(178.5, 182.0, nz)) * onStair3 * shotBMix;
-          float stairContrastMul = mix(1.0, 0.54, midStairCoolShadow * (1.0 - clamp(stairShaft * 0.85, 0.0, 1.0)));
-          float sunShaft = clamp((stairShaft * (0.28 + 0.72 * max(N.y, 0.0)) + fgFloorSun) * shotBMix, 0.0, 1.45);
+          float stairContrastMul = mix(1.0, 0.50, midStairCoolShadow * (1.0 - clamp(stairShaft * 0.85, 0.0, 1.0)))
+                                 * mix(1.0, fgDoorEdgeShade, fgFlagZone * shotBMix);
+          float sunShaft = clamp((stairShaft * (0.28 + 0.72 * max(N.y, 0.0)) + fgFloorSun) * shotBMix, 0.0, 1.65);
 
-          // Cool slate-charcoal shadow fill on foreground arch so stone reads authentic mossy grey-charcoal (ZERO muddy brown/tan!)
-          vec3 fgCoolAlbedo = mix(albedo, vec3(dot(albedo, vec3(0.299, 0.587, 0.114))) * vec3(0.86, 0.92, 0.96), inFgArch * shotBMix * 0.74);
+          // Pure cool charcoal-slate stone albedo in foreground Ertianmen framing arch (94% cool desat -> ZERO warm yellow-brown mud!)
+          vec3 fgCoolAlbedo = mix(albedo, vec3(dot(albedo, vec3(0.299, 0.587, 0.114))) * vec3(0.72, 0.80, 0.88), inFgArch * shotBMix * 0.94);
           vec3 baseSkyFill = mix(vec3(0.22, 0.28, 0.34), vec3(0.42, 0.46, 0.49), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-          vec3 fgShadowFill = mix(vec3(0.18, 0.22, 0.26), vec3(0.28, 0.32, 0.36), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+          vec3 fgShadowFill = mix(vec3(0.18, 0.23, 0.29), vec3(0.28, 0.33, 0.39), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
           vec3 skyFill = mix(baseSkyFill, fgShadowFill, inFgArch * shotBMix);
 
-          vec3 sunCol = vec3(1.12, 0.98, 0.80);
-          vec3 lightAcc = (skyFill * 0.54
-                        + sunCol * (ndl * 0.68 + wrapNdl * 0.32) * 0.82 * treadLift * riserShade * stairContrastMul * shotAStairTone) * fgArchDark
-                        + vec3(1.38, 1.02, 0.52) * sunShaft * 1.18;
+          // Cool blue-neutral direct fill on foreground shadowed arch (only localized ember-amber firelight kisses stone near iron brackets!)
+          vec3 sunCol = mix(vec3(1.12, 0.98, 0.80), vec3(0.50, 0.58, 0.68), inFgArch * shotBMix * 0.88);
+          vec3 lightAcc = (skyFill * 0.56
+                        + sunCol * (ndl * 0.68 + wrapNdl * 0.32) * 0.80 * treadLift * riserShade * stairContrastMul * shotAStairTone) * fgArchDark
+                        + vec3(1.40, 1.04, 0.54) * sunShaft * 1.18;
 
-          // Tight localized warm amber-orange lantern pools illuminating ONLY the shadowed jambs & piers beside each lantern!
+          // Tight localized fiery ember-amber lantern light pools (keeps foreground arch jambs cool weathered charcoal — ZERO mustard-tan wash!)
           vec3 dE1 = vW - vec3(-3.04, 14.12, -170.56);
           vec3 dE2 = vW - vec3( 3.04, 14.12, -170.56);
-          vec3 dS1 = vW - vec3(-2.78, 16.70, -183.10);
-          vec3 dS2 = vW - vec3( 2.78, 16.70, -183.10);
+          vec3 dS1 = vW - vec3(-2.92, 16.87, -183.10);
+          vec3 dS2 = vW - vec3( 2.92, 16.87, -183.10);
           vec3 dY1 = vW - vec3(-4.38, 10.22, -162.65);
           vec3 dY2 = vW - vec3( 4.38, 10.22, -162.65);
-          float eLampTight = exp(-dot(dE1, dE1) * 1.15) + exp(-dot(dE2, dE2) * 1.15);
-          float eLampCore  = 1.0 / (1.0 + dot(dE1, dE1) * 5.2) + 1.0 / (1.0 + dot(dE2, dE2) * 5.2);
-          float sLamp = 1.0 / (1.0 + dot(dS1, dS1) * 1.80) + 1.0 / (1.0 + dot(dS2, dS2) * 1.80);
+          float eLampTight = exp(-dot(dE1, dE1) * 2.15) + exp(-dot(dE2, dE2) * 2.15);
+          float eLampCore  = 1.0 / (1.0 + dot(dE1, dE1) * 6.5) + 1.0 / (1.0 + dot(dE2, dE2) * 6.5);
+          float sLamp = (exp(-dot(dS1, dS1) * 2.20) + exp(-dot(dS2, dS2) * 2.20)) * 0.72;
           float yLamp = 1.0 / (1.0 + dot(dY1, dY1) * 1.80) + 1.0 / (1.0 + dot(dY2, dY2) * 1.80);
-          float lampGlow = (eLampTight * 0.68 + eLampCore * 0.72) * (0.45 + 0.55 * shotBMix) + sLamp * 0.70 + yLamp * 0.44;
-          lightAcc += vec3(1.58, 0.74, 0.14) * lampGlow * 0.78;
+          float lampGlow = (eLampTight * 0.52 + eLampCore * 0.45) * (0.42 + 0.58 * shotBMix) + sLamp + yLamp * 0.44;
+          lightAcc += vec3(1.65, 0.62, 0.10) * lampGlow * 0.88;
 
           float trimHighlight = uIsTrim * (0.025 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0) + 0.025 * ndl) * fgArchDark;
-          vec3 col = fgCoolAlbedo * lightAcc + sunCol * spec * treadLift * fgArchDark * stairContrastMul + vec3(0.80, 0.80, 0.78) * trimHighlight;
+          vec3 col = fgCoolAlbedo * lightAcc + sunCol * spec * treadLift * fgArchDark * stairContrastMul + vec3(0.76, 0.80, 0.84) * trimHighlight;
 
           // Atmospheric mountain mist depth (smooth cool-silver valley haze in Shot A; golden mist veil on upper terraces in Shot B!)
           float dist = length(cameraPosition - vW);
@@ -728,20 +732,22 @@ export function createActs34SharedCraft({
         float fineGrain = cNoise(pUv * 6.4 + vec2(4.1, 2.7)) * 0.55 + cNoise(pUv * 15.0 + vec2(1.3, 6.2)) * 0.45;
         float rainStreak = cFbm(vec2(pUv.x * 6.8, pUv.y * 0.52 + 2.1));
 
-        // Authentic dusty chalky Ming iron-oxide terracotta-vermilion (#863022 — desaturated from fiery orange!)
+        // Authentic historic weathered dusty Ming limewash terracotta plaster (aged mineral exfoliation — ZERO bokeh spots, ZERO flat plastic red!)
         float txLuma = dot(tx, vec3(0.299, 0.587, 0.114));
-        vec3 desatPhoto = mix(vec3(txLuma), tx, 0.56);
-        vec3 chalkyTerracotta = desatPhoto * vec3(0.45, 0.22, 0.175);
-        // Subtle aged limewash tonal drift & mineral plaster dust ONLY (ZERO bright circular bokeh spots!)
-        chalkyTerracotta *= (0.86 + 0.24 * broadVar) * (0.92 + 0.16 * fineGrain);
-        float dustChalk = smoothstep(0.42, 0.78, txLuma) * (0.35 + 0.65 * broadVar);
-        vec3 dustyTone = vec3(dot(chalkyTerracotta, vec3(0.299, 0.587, 0.114))) * vec3(1.18, 0.88, 0.78);
-        vec3 albedo = mix(chalkyTerracotta, dustyTone, dustChalk * 0.36);
-        // Dark weathered rainwater mineral streaks running downward across ancient plaster
-        albedo = mix(albedo, albedo * vec3(0.62, 0.58, 0.57), smoothstep(0.54, 0.86, rainStreak) * 0.34);
+        vec3 desatPhoto = mix(vec3(txLuma), tx, 0.54);
+        vec3 chalkyTerracotta = desatPhoto * vec3(0.47, 0.23, 0.185);
+        chalkyTerracotta *= (0.85 + 0.26 * broadVar) * (0.91 + 0.18 * fineGrain);
+        float dustChalk = smoothstep(0.38, 0.76, txLuma) * (0.35 + 0.65 * broadVar);
+        vec3 dustyTone = vec3(dot(chalkyTerracotta, vec3(0.299, 0.587, 0.114))) * vec3(1.16, 0.89, 0.80);
+        vec3 albedo = mix(chalkyTerracotta, dustyTone, dustChalk * 0.42);
+        // Subtle aged lime-plaster mineral flaking near stone plinths (fine photograph-driven cracks, never round spots!)
+        float plasterPeel = smoothstep(0.62, 0.88, txLuma * 0.65 + fineGrain * 0.35) * smoothstep(0.30, 0.75, broadVar);
+        albedo = mix(albedo, vec3(0.24, 0.19, 0.16), plasterPeel * 0.24);
+        // Dark weathered rainwater mineral streaks running downward from roof eaves
+        albedo = mix(albedo, albedo * vec3(0.60, 0.56, 0.55), smoothstep(0.52, 0.85, rainStreak) * 0.36);
 
         float nz = -vW.z;
-        float onStair3 = smoothstep(161.2, 162.4, nz) * (1.0 - smoothstep(184.6, 186.0, nz));
+        float onStair3 = smoothstep(161.2, 162.4, nz) * (1.0 - smoothstep(184.8, 186.2, nz));
         float stairY = mix(9.2, 16.0, clamp((nz - 162.0) / 22.0, 0.0, 1.0));
         float floorRef = mix(9.2, stairY, onStair3);
         float relY = max(vW.y - floorRef, 0.0);
@@ -750,56 +756,76 @@ export function createActs34SharedCraft({
         float dampBase = 1.0 - smoothstep(0.22, 1.38, relY);
         albedo *= mix(1.0, 0.52, dampBase * (0.55 + 0.45 * rainStreak));
 
-        // Crisp overhanging walnut eave shadow + vertical stone pilaster contact AO on Shot A right gallery wall
+        // 1) Crisp overhanging walnut eave cast shadow + chalky mineral plaster patina on Shot A right gallery wall
         float isRightGallery = smoothstep(4.8, 5.4, vW.x) * (1.0 - onStair3);
         float eaveDist = max(5.22 - relY, 0.0);
-        float eaveShadow = mix(0.20, 1.0, smoothstep(0.14, 1.38, eaveDist));
+        float eaveShadow = mix(0.13, 1.0, smoothstep(0.24, 1.56, eaveDist));
         float pilDist = min(min(abs(vW.z - (-124.2)), abs(vW.z - (-134.0))),
                         min(abs(vW.z - (-143.8)), min(abs(vW.z - (-152.6)), abs(vW.z - (-160.6)))));
-        float pilAo = mix(0.62, 1.0, smoothstep(0.12, 0.55, pilDist));
+        float pilAo = mix(0.56, 1.0, smoothstep(0.12, 0.55, pilDist));
+        float galChalk = smoothstep(0.46, 0.82, broadVar) * (0.45 + 0.55 * fineGrain);
+        albedo = mix(albedo, albedo * vec3(0.95, 0.88, 0.84) + vec3(0.065, 0.048, 0.036) * plasterPeel, isRightGallery * galChalk * 0.48);
         albedo *= mix(1.0, eaveShadow * pilAo, isRightGallery);
 
-        // Deep dramatic architectural shadow on Foreground Ertianmen flank & courtyard walls in Shot B (muted weathered dark terracotta!)
+        // 2) DEEP DOUBLE-EAVE OVERHANG SHADOW & AUTHENTIC DUSTY CHALKY MING LIMEWASH WEATHERING ON SANTIANMEN (三天门, z ≈ -184.2)!
+        float isSantianmen = smoothstep(182.6, 183.4, nz) * (1.0 - smoothstep(185.0, 186.0, nz));
+        float sLowEaveDrop = max(17.85 - vW.y, 0.0);
+        float sLowShade = mix(0.18, 1.0, smoothstep(0.10, 1.48, sLowEaveDrop));
+        // Upper pavilion story (y = 17.85..18.50) & clerestory story (y = 19.10..19.88) deeply shaded beneath overhanging Xieshan eaves!
+        float sStory1 = smoothstep(17.75, 17.95, vW.y) * (1.0 - smoothstep(18.65, 18.85, vW.y));
+        float sStory2 = smoothstep(18.95, 19.15, vW.y) * (1.0 - smoothstep(20.10, 20.30, vW.y));
+        float sStoryShade = mix(1.0, 0.40, clamp(sStory1 + sStory2, 0.0, 1.0));
+        // Radial contact shadow hugging Santianmen's stone arch voussoirs + dusty rose-terracotta chalk exfoliation on facade!
+        float sArchR = length(vec2(vW.x, max(vW.y - 15.67, 0.0)));
+        float sArchAo = mix(0.64, 1.0, smoothstep(2.05, 2.75, sArchR));
+        float sLowerWeath = 1.0 - smoothstep(15.2, 16.7, vW.y);
+        vec3 sDustyBase = vec3(dot(albedo, vec3(0.299, 0.587, 0.114))) * vec3(1.26, 0.78, 0.68);
+        albedo = mix(albedo, sDustyBase, isSantianmen * 0.34);
+        albedo = mix(albedo, vec3(0.46, 0.38, 0.34), isSantianmen * plasterPeel * (0.30 + 0.50 * sLowerWeath));
+        albedo *= mix(1.0, sLowShade * sStoryShade * sArchAo, isSantianmen);
+
+        // Deep dramatic architectural shadow on Foreground Ertianmen flank & courtyard walls in Shot B (dusty aged weathered terracotta!)
         float shotBMix = smoothstep(154.0, 162.0, -cameraPosition.z);
         float inFgArch = smoothstep(169.8, 170.8, nz) * (1.0 - smoothstep(172.4, 173.4, nz));
-        float fgMood = mix(1.0, 0.19, inFgArch * shotBMix);
-        // Slightly dustier aged weathered plaster on foreground shadowed piers so hanging amber lanterns pop like warm jewels!
-        albedo = mix(albedo, vec3(dot(albedo, vec3(0.299, 0.587, 0.114))) * vec3(1.16, 0.74, 0.62), inFgArch * shotBMix * 0.42);
+        float fgMood = mix(1.0, 0.16, inFgArch * shotBMix);
+        albedo = mix(albedo, vec3(dot(albedo, vec3(0.299, 0.587, 0.114))) * vec3(1.16, 0.74, 0.64), inFgArch * shotBMix * 0.54);
+        albedo = mix(albedo, vec3(0.38, 0.31, 0.28), inFgArch * shotBMix * plasterPeel * 0.34);
 
         vec3 L = normalize(vec3(-0.56, 0.66, 0.50));
         float ndl = max(dot(N, L), 0.0);
         float wrapNdl = clamp((dot(N, L) + 0.34) / 1.34, 0.0, 1.0);
         vec3 skyFill = vec3(0.26, 0.30, 0.34) * (0.50 + 0.50 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
 
-        // Grazing late-morning diagonal sun gradient across Shot A right corridor wall (brighter foreground/mid-low -> crisp overhang shadow under eaves!)
-        float gallerySunGrad = 1.0 - smoothstep(134.0, 160.0, nz);
-        float galleryLowSun = smoothstep(0.45, 2.0, relY) * smoothstep(0.55, 1.85, eaveDist);
-        float rightSunBoost = 0.84 + 0.56 * gallerySunGrad * galleryLowSun;
-        vec3 sunCol = mix(vec3(1.04, 0.92, 0.78), vec3(1.22, 0.98, 0.74), isRightGallery * 0.58);
-        vec3 lightAcc = (skyFill * 0.52 + sunCol * (ndl * 0.62 + wrapNdl * 0.38) * mix(0.84, rightSunBoost, isRightGallery)) * fgMood;
+        // STRONG GRAZING MORNING SUNLIGHT slashing diagonally onto Shot A's weathered right gallery terracotta wall!
+        float gallerySunGrad = 1.0 - smoothstep(130.0, 159.0, nz);
+        float gallerySunBand = smoothstep(0.32, 1.45, relY) * smoothstep(0.85, 2.35, eaveDist);
+        float rightSunBoost = 0.88 + 1.08 * (0.45 + 0.55 * gallerySunGrad) * gallerySunBand;
+        vec3 sunCol = mix(vec3(1.04, 0.92, 0.78), vec3(1.36, 1.06, 0.76), isRightGallery * 0.72);
+        vec3 lightAcc = (skyFill * 0.52 + sunCol * (ndl * 0.64 + wrapNdl * 0.36) * mix(0.82, rightSunBoost, isRightGallery)) * fgMood;
 
-        // Restrained natural warm amber-orange lantern firelight pools illuminating shadowed red piers & gallery sconces (ZERO neon orange blowout!)
+        // Crisp focused warm amber-orange lantern firelight pools on BOTH Ertianmen shadowed piers & Santianmen wall sconces!
         vec3 eL = vW - vec3(-3.04, 14.12, -170.56);
         vec3 eR = vW - vec3( 3.04, 14.12, -170.56);
-        float eGlow = (exp(-dot(eL, eL) * 1.35) + exp(-dot(eR, eR) * 1.35)) * 0.52
-                    + (1.0 / (1.0 + dot(eL, eL) * 5.6) + 1.0 / (1.0 + dot(eR, eR) * 5.6)) * 0.42;
-        vec3 sL = vW - vec3(-2.78, 16.70, -183.10);
-        vec3 sR = vW - vec3( 2.78, 16.70, -183.10);
-        float sGlow = (1.0 / (1.0 + dot(sL, sL) * 1.65) + 1.0 / (1.0 + dot(sR, sR) * 1.65)) * 1.05;
+        float eGlow = (exp(-dot(eL, eL) * 1.45) + exp(-dot(eR, eR) * 1.45)) * 0.96
+                    + (1.0 / (1.0 + dot(eL, eL) * 5.2) + 1.0 / (1.0 + dot(eR, eR) * 5.2)) * 0.62;
+        vec3 sL = vW - vec3(-2.92, 16.87, -183.10);
+        vec3 sR = vW - vec3( 2.92, 16.87, -183.10);
+        float sGlow = (exp(-dot(sL, sL) * 2.35) + exp(-dot(sR, sR) * 2.35)) * 0.94
+                    + (1.0 / (1.0 + dot(sL, sL) * 6.5) + 1.0 / (1.0 + dot(sR, sR) * 6.5)) * 0.55;
         vec3 g1 = vW - vec3(5.55, 12.65, -143.8);
         vec3 g2 = vW - vec3(5.55, 12.65, -152.6);
         vec3 g3 = vW - vec3(5.55, 12.85, -153.8);
         vec3 g4 = vW - vec3(5.55, 12.85, -159.2);
         float gGlow = (1.0 / (1.0 + dot(g1, g1) * 1.65) + 1.0 / (1.0 + dot(g2, g2) * 1.65)
                      + 1.0 / (1.0 + dot(g3, g3) * 1.65) + 1.0 / (1.0 + dot(g4, g4) * 1.65)) * 0.85;
-        lightAcc += vec3(1.52, 0.74, 0.18) * (eGlow + sGlow + gGlow);
+        lightAcc += vec3(1.75, 0.68, 0.12) * (eGlow + sGlow + gGlow);
 
         vec3 col = albedo * lightAcc;
         float dist = length(cameraPosition - vW);
         float stairWarmZone = smoothstep(174.5, 184.0, nz) * shotBMix;
-        float effDensity = min(uFogDensity, mix(0.0040, 0.0050, stairWarmZone));
+        float effDensity = min(uFogDensity, mix(0.0040, 0.0048, stairWarmZone));
         float fd = effDensity * dist;
-        float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.30);
+        float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.28);
         vec3 mistCol = mix(uFogColor, vec3(0.94, 0.88, 0.76), stairWarmZone * 0.75);
         col = mix(col, mistCol, fogF);
 
@@ -811,20 +837,20 @@ export function createActs34SharedCraft({
   });
   fogAwareMats.push(act3CrimsonWallMat);
 
-  // Authentic Luminous Glossy Ming Peacock-Turquoise Glazed Ceramic Barrel Tiles (琉璃瓦 — ZERO dark navy, ZERO white wireframe edges!)
+  // Authentic Deep Satin Ming Jade-Peacock Glazed Ceramic Barrel Tiles (琉璃瓦 — rich antique emerald-teal, ZERO bright sky-blue/pink ridge glare!)
   const act3PeacockTileMat = new THREE.MeshPhysicalMaterial({
     map: tileStd?.map ?? null,
     normalMap: tileStd?.normalMap ?? null,
-    normalScale: new THREE.Vector2(1.85, 1.85),
+    normalScale: new THREE.Vector2(1.9, 1.9),
     roughnessMap: tileStd?.roughnessMap ?? null,
-    color: 0x7adcd6,
-    emissive: new THREE.Color(0x0c3c3c),
-    emissiveIntensity: 0.34,
-    roughness: 0.22,
-    metalness: 0.05,
-    clearcoat: 0.78,
-    clearcoatRoughness: 0.16,
-    envMapIntensity: 0.82,
+    color: 0x4aa8a1,
+    emissive: new THREE.Color(0x062726),
+    emissiveIntensity: 0.22,
+    roughness: 0.32,
+    metalness: 0.03,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.34,
+    envMapIntensity: 0.3,
   });
   act3PeacockTileMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -855,12 +881,17 @@ export function createActs34SharedCraft({
          float ptNdv = clamp(abs(dot(ptN, ptV)), 0.0, 1.0);
          float ptOm = max(1.0 - ptNdv, 0.0001);
          float ptFres = ptOm * ptOm;
-         float ptUp = smoothstep(0.08, 0.82, ptN.y);
-         // Broad luminous peacock-turquoise ceramic sky-glaze sheen (ZERO sharp white silhouette outlines!)
-         totalEmissiveRadiance += vec3(0.11, 0.44, 0.43) * (ptUp * (0.26 + 0.28 * ptFres));`,
+         float ptUp = smoothstep(0.12, 0.85, ptN.y);
+         // Restrain grazing cyan sheen on Shot B shadowed foreground low walls & Shot A glancing gallery roof ridge!
+         float ptNz = -vAct3TileW.z;
+         float inFgLowWall = smoothstep(168.5, 170.0, ptNz) * (1.0 - smoothstep(172.8, 174.2, ptNz))
+                           * (1.0 - smoothstep(14.3, 15.2, vAct3TileW.y)) * smoothstep(154.0, 162.0, -cameraPosition.z);
+         float inGalRoof = smoothstep(4.6, 5.2, vAct3TileW.x) * (1.0 - smoothstep(161.0, 163.0, ptNz));
+         float tileSheen = (1.0 - inFgLowWall * 0.72) * (1.0 - inGalRoof * 0.58);
+         totalEmissiveRadiance += vec3(0.05, 0.24, 0.23) * (ptUp * (0.18 + 0.12 * ptFres)) * tileSheen;`,
       );
   };
-  act3PeacockTileMat.customProgramCacheKey = () => 'wudang_act3_peacock_tile_v6_s3b';
+  act3PeacockTileMat.customProgramCacheKey = () => 'wudang_act3_peacock_tile_v8_s3b';
 
   // Deep Shadowed Dark-Walnut Ming Eave Timber & Procedural 3D Rafter-Rib Soffit Shader (ZERO flat bright tan boards!)
   const act3WarmSoffitMat = new THREE.ShaderMaterial({
@@ -1073,18 +1104,18 @@ export function createActs34SharedCraft({
         float mossMask = smoothstep(0.32, 0.82, N.y) * smoothstep(0.46, 0.80, dNoise(vW.xz * 7.5 + vW.y * 2.0));
         baseStone = mix(baseStone, vec3(0.072, 0.135, 0.062), mossMask * 0.58);
 
-        // Crisp raking sunlight from upper-left + sharp canyon sky rim carving scales, snout, brow & antlers!
-        vec3 Lkey = normalize(vec3(-0.66, 0.62, 0.42));
-        vec3 Lfront = normalize(vec3(0.30, 0.24, 0.92));
+        // Crisp raking sunlight from upper-left + sharp canyon sky rim carving Yuan dragon scales, snout, brow & antlers!
+        vec3 Lkey = normalize(vec3(-0.68, 0.60, 0.42));
+        vec3 Lfront = normalize(vec3(0.32, 0.26, 0.91));
         float ndl = max(dot(N, Lkey), 0.0);
-        float wrap = clamp((dot(N, Lkey) + 0.16) / 1.16, 0.0, 1.0);
+        float wrap = clamp((dot(N, Lkey) + 0.14) / 1.14, 0.0, 1.0);
         float fill = max(dot(N, Lfront), 0.0);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-        float rim = pow(max(1.0 - ndv, 0.0001), 2.2) * smoothstep(-0.15, 0.85, N.y + 0.35);
+        float rim = pow(max(1.0 - ndv, 0.0001), 2.0) * smoothstep(-0.12, 0.85, N.y + 0.38);
 
-        vec3 ambient = mix(vec3(0.09, 0.10, 0.10), vec3(0.24, 0.25, 0.23), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-        vec3 col = baseStone * (ambient * 0.64 + vec3(1.32, 1.18, 0.96) * (ndl * 0.86 + wrap * 0.14) + vec3(0.34, 0.33, 0.30) * fill * 0.34)
-                 + vec3(0.58, 0.58, 0.54) * rim * 0.52;
+        vec3 ambient = mix(vec3(0.08, 0.09, 0.09), vec3(0.24, 0.25, 0.23), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+        vec3 col = baseStone * (ambient * 0.62 + vec3(1.42, 1.26, 1.02) * (ndl * 0.88 + wrap * 0.12) + vec3(0.38, 0.36, 0.33) * fill * 0.36)
+                 + vec3(0.66, 0.64, 0.58) * rim * 0.58;
 
         float dist = length(cameraPosition - vW);
         float effD = min(uFogDensity, 0.0040);
@@ -2095,6 +2126,8 @@ export function createActs34SharedCraft({
       mistBaseY = 0.0,
       mistTopY = 0.24,
       swayAmp = 0.0,
+      clipLeftX = -999.0,
+      clipRightX = 999.0,
     }: CutoutCliffOptions = {},
   ): THREE.ShaderMaterial {
     const mat = new THREE.ShaderMaterial({
@@ -2113,6 +2146,8 @@ export function createActs34SharedCraft({
         uMistBaseY: { value: mistBaseY },
         uMistTopY: { value: mistTopY },
         uSwayAmp: { value: swayAmp },
+        uClipLeftX: { value: clipLeftX },
+        uClipRightX: { value: clipRightX },
       },
       vertexShader: /* glsl */ `
         uniform float uTime;
@@ -2142,13 +2177,24 @@ export function createActs34SharedCraft({
         uniform float uFlipX;
         uniform float uMistBaseY;
         uniform float uMistTopY;
+        uniform float uClipLeftX;
+        uniform float uClipRightX;
         varying vec2 vUv;
         varying vec3 vW;
 
         void main() {
+          // Strict world-X corridor shield:
+          // - clipLeftX gates ONLY below right gallery roofline (vW.y < 14.95) so right wall is 100% bleed-free while cliffs ABOVE roof keep natural jagged rock silhouettes (ZERO razor vertical line!)
+          // - clipRightX strictly shields Feishu & left parapet from left-cliff mist ghosting!
+          float belowGalRoof = 1.0 - smoothstep(14.55, 15.05, vW.y);
+          float clipL = uClipLeftX > -500.0 ? mix(1.0, smoothstep(uClipLeftX, uClipLeftX + 0.35, vW.x), belowGalRoof) : 1.0;
+          float clipR = uClipRightX < 500.0 ? (1.0 - smoothstep(uClipRightX - 0.35, uClipRightX, vW.x)) : 1.0;
+          float clipMask = clipL * clipR;
+          if (clipMask < 0.01) discard;
+
           vec2 uv = vec2(uFlipX > 0.5 ? (1.0 - vUv.x) : vUv.x, vUv.y);
           vec4 s = texture2D(uMap, uv);
-          float alpha = s.a * uOpacity;
+          float alpha = s.a * uOpacity * clipMask;
           if (alpha < 0.02) discard;
 
           // Soft side & base valley mist feathering (wide feather avoids any hard vertical plane cut!)

@@ -336,8 +336,14 @@ export function buildAct3Nanyan({
     );
     nyEaveOut.position.set(6.1, TERRACE3_Y + 5.26, ACT3_ZMID);
     root.add(nyEaveIn, nyEaveOut);
-    // Sculpted glazed ceramic main roof ridge (zero bright yellow top line!)
-    addBox(root, 0.18, 0.15, ACT3_LEN + 0.5, act3PeacockTileMat, 6.1, TERRACE3_Y + 5.84, ACT3_ZMID);
+    // Rounded cylindrical glazed ceramic main roof ridge roll (eliminates bright flat blue-white glare stripe!)
+    const nyRidgeRoll = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, ACT3_LEN + 0.5, 10),
+      act3PeacockTileMat,
+    );
+    nyRidgeRoll.rotation.x = Math.PI * 0.5;
+    nyRidgeRoll.position.set(6.1, TERRACE3_Y + 5.83, ACT3_ZMID);
+    root.add(nyRidgeRoll);
   } else {
     addBox(
       root,
@@ -377,18 +383,18 @@ export function buildAct3Nanyan({
       varying vec2 vUv;
       varying vec3 vW;
       void main() {
-        // Subtle recessed shadow-box inner vignette + crisp top overhanging eave shadow cast across glass
+        // Subtle recessed shadow-box inner vignette + crisp top overhanging eave shadow softening overhead picture light glare!
         float edgeX = min(vUv.x, 1.0 - vUv.x);
         float edgeY = min(vUv.y, 1.0 - vUv.y);
         float frameVig = 1.0 - smoothstep(0.0, 0.085, min(edgeX, edgeY));
-        float topEaveShade = smoothstep(0.42, 0.98, vUv.y);
+        float topEaveShade = smoothstep(0.36, 0.98, vUv.y);
         // Subtle oblique museum-glass skylight reflection ribbon (gives real glass depth instead of flat LCD!)
         float diag = (vUv.x * 0.72 - vUv.y * 0.58 + 0.16) / 0.24;
-        float glassGlint = exp(-(diag * diag)) * smoothstep(0.20, 0.88, vUv.y) * 0.16;
-        vec3 absorbCol = vec3(0.055, 0.052, 0.048);
-        vec3 reflCol = vec3(0.76, 0.80, 0.82);
-        vec3 col = mix(absorbCol, reflCol, glassGlint / max(0.32 + glassGlint, 0.001));
-        float alpha = clamp(0.24 + topEaveShade * 0.20 + frameVig * 0.34 + glassGlint * 0.65, 0.0, 0.66);
+        float glassGlint = exp(-(diag * diag)) * smoothstep(0.20, 0.88, vUv.y) * 0.13;
+        vec3 absorbCol = vec3(0.048, 0.045, 0.042);
+        vec3 reflCol = vec3(0.74, 0.78, 0.80);
+        vec3 col = mix(absorbCol, reflCol, glassGlint / max(0.34 + glassGlint, 0.001));
+        float alpha = clamp(0.26 + topEaveShade * 0.28 + frameVig * 0.34 + glassGlint * 0.58, 0.0, 0.72);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -620,13 +626,18 @@ export function buildAct3Nanyan({
     rotY: 0.14,
   });
 
-  // Grounded 3D gnarled Wudang cliff pine growing directly out of the weathered rocky cliff outcrop beside Yitianmen!
+  // Grounded twin 3D gnarled Wudang cliff pines growing directly out of the weathered rocky cliff outcrop beside Yitianmen!
   const shotAYitianmenPineAnchor = new THREE.Group();
   shotAYitianmenPineAnchor.name = 'ShotAYitianmenCliffPine';
   shotAYitianmenPineAnchor.position.set(-6.85, TERRACE3_Y + 1.08, -165.8);
   shotAYitianmenPineAnchor.rotation.y = 0.24;
-  shotAYitianmenPineAnchor.scale.setScalar(1.16);
-  root.add(shotAYitianmenPineAnchor);
+  shotAYitianmenPineAnchor.scale.setScalar(1.18);
+  const shotAYitianmenUpperPineAnchor = new THREE.Group();
+  shotAYitianmenUpperPineAnchor.name = 'ShotAYitianmenUpperCliffPine';
+  shotAYitianmenUpperPineAnchor.position.set(-6.25, TERRACE3_Y + 2.65, -166.9);
+  shotAYitianmenUpperPineAnchor.rotation.y = -0.38;
+  shotAYitianmenUpperPineAnchor.scale.setScalar(0.94);
+  root.add(shotAYitianmenPineAnchor, shotAYitianmenUpperPineAnchor);
 
   // Shot B dedicated framing group (towering sunlit Wudang granite cliffs + lush deep-emerald 3D cliff pines framing BOTH outer & inner flanks!)
   const shotBBackdropGroup = new THREE.Group();
@@ -681,13 +692,13 @@ export function buildAct3Nanyan({
               m.alphaTest = 0.34;
               m.transparent = false;
               m.depthWrite = true;
-              m.envMapIntensity = 0.64;
-              m.roughness = 0.84;
+              m.envMapIntensity = 0.42;
+              m.roughness = 0.86;
               m.metalness = 0.0;
-              // Lush sunlit deep-emerald Wudang pine needles (ZERO #000 pitch-black silhouette!)
-              m.color.setHex(0x74a65c);
-              m.emissive = new THREE.Color(0x163015);
-              m.emissiveIntensity = 0.48;
+              // True 3D volumetric sunlit deep-emerald Wudang pine needles (directional sun-lit crowns vs rich deep pine shadow — NEVER #000 black AND NEVER flat 2D green!)
+              m.color.setHex(0x6c9c54);
+              m.emissive = new THREE.Color(0x0c1e0c);
+              m.emissiveIntensity = 0.2;
               m.vertexColors = true;
               if (m.map) {
                 m.map.wrapS = THREE.ClampToEdgeWrapping;
@@ -699,7 +710,12 @@ export function buildAct3Nanyan({
                 shader.vertexShader = shader.vertexShader
                   .replace(
                     '#include <common>',
-                    '#include <common>\nuniform float uPineTime;\nvarying float vPineCrown;\nvarying vec3 vPineW;',
+                    '#include <common>\nuniform float uPineTime;\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
+                  )
+                  .replace(
+                    '#include <beginnormal_vertex>',
+                    `#include <beginnormal_vertex>
+                     vPineN = normalize(mat3(modelMatrix) * objectNormal);`,
                   )
                   .replace(
                     '#include <begin_vertex>',
@@ -719,18 +735,23 @@ export function buildAct3Nanyan({
                 shader.fragmentShader = shader.fragmentShader
                   .replace(
                     '#include <common>',
-                    '#include <common>\nvarying float vPineCrown;\nvarying vec3 vPineW;',
+                    '#include <common>\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
                   )
                   .replace(
                     '#include <emissivemap_fragment>',
                     `#include <emissivemap_fragment>
-                     // Sun-kissed emerald canopy subsurface translucency + soft atmospheric mountain mist lift!
+                     // 3D directional morning sun-kissed canopy top vs deep forest-emerald shaded underside!
+                     vec3 pN = normalize(vPineN);
+                     float sunTop = clamp(dot(pN, normalize(vec3(-0.55, 0.72, 0.42))) * 0.5 + 0.5, 0.0, 1.0);
+                     float crownLit = smoothstep(0.22, 0.90, sunTop * 0.65 + vPineCrown * 0.35);
                      float pineDist = length(cameraPosition - vPineW);
-                     float mistLift = smoothstep(14.0, 38.0, pineDist) * 0.24;
-                     totalEmissiveRadiance += vec3(0.09, 0.17, 0.06) * (0.35 + 0.65 * vPineCrown) + vec3(0.16, 0.21, 0.20) * mistLift;`,
+                     float mistLift = smoothstep(16.0, 42.0, pineDist) * 0.22;
+                     vec3 shadowEmerald = vec3(0.025, 0.062, 0.030);
+                     vec3 sunlitOlive = vec3(0.145, 0.225, 0.075);
+                     totalEmissiveRadiance += mix(shadowEmerald, sunlitOlive, crownLit) + vec3(0.14, 0.19, 0.19) * mistLift;`,
                   );
               };
-              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v6_s3b';
+              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v7_s3b';
               m.needsUpdate = true;
               continue;
             }
@@ -746,8 +767,9 @@ export function buildAct3Nanyan({
           }
         });
         feishuPinePerch.add(gltf.scene);
-        // Reuse shared GPU pine buffers across Yitianmen & Shot B outer/inner flanks (no floating Shot A right trunk!)
+        // Reuse shared GPU pine buffers across twin Yitianmen 3D cliff pines & Shot B outer/inner flanks!
         shotAYitianmenPineAnchor.add(gltf.scene.clone(true));
+        shotAYitianmenUpperPineAnchor.add(gltf.scene.clone(true));
         shotBOuterPineL.add(gltf.scene.clone(true));
         shotBOuterPineR.add(gltf.scene.clone(true));
         shotBPineLeftAnchor.add(gltf.scene.clone(true));
@@ -1303,17 +1325,17 @@ export function buildAct3Nanyan({
       `,
     });
 
-  // Delicate wispy curling luminous sunlit incense smoke (crisp tendrils reading clearly over dark carved stone dragon!)
-  const incenseSmokeMat = makeIncenseSmokeMat(0.56, 0.024, 0.19);
-  const dragonFarSmokeMat = makeIncenseSmokeMat(0.36, 0.02, 0.15);
+  // Delicate curling sunlit gossamer silk incense smoke (gracefully visible beside carved Yuan stone dragon without occluding relief!)
+  const incenseSmokeMat = makeIncenseSmokeMat(0.29, 0.018, 0.135);
+  const dragonFarSmokeMat = makeIncenseSmokeMat(0.19, 0.014, 0.11);
 
-  // Primary delicate sunlit smoke rising from the 3D tripod bronze censer incense sticks
-  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.38), incenseSmokeMat);
-  smokeRibbon.position.set(0.02, 0.54, 0.04);
-  smokeRibbon.rotation.x = -0.05;
-  // Secondary delicate wisp rising from the mini bronze burner atop the 3D carved stone dragon head
-  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.8), dragonFarSmokeMat);
-  farSmokeRibbon.position.set(0.0, 1.38, -0.44);
+  // Primary delicate sunlit smoke curling gracefully slightly rightward from the 3D tripod bronze censer incense sticks
+  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.24), incenseSmokeMat);
+  smokeRibbon.position.set(0.09, 0.5, 0.04);
+  smokeRibbon.rotation.set(-0.05, 0, -0.06);
+  // Secondary whisper-thin wisp rising from the mini bronze burner atop the 3D carved stone dragon head
+  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.68), dragonFarSmokeMat);
+  farSmokeRibbon.position.set(0.04, 1.36, -0.44);
   dragonArtifactGroup.add(smokeRibbon, farSmokeRibbon);
 
   // Clickable bounding plane preserving exact `kind: 'dragon'` hook across the entire archway
@@ -1362,74 +1384,80 @@ export function buildAct3Nanyan({
     readonly order?: number;
     readonly shotAOnly?: boolean;
     readonly shotBOnly?: boolean;
+    readonly clipLeftX?: number;
+    readonly clipRightX?: number;
   }> = [
-    // 1. SHOT A MONUMENTAL TOWERING SUNLIT WUDANG GRANITE CLIFF FACE rising seamlessly BEHIND the Upper-Right Gallery Roof!
-    //    Strict clearance math: leftEdgeX = posX - (w*0.5)*cos(rotY) >= +6.50 (100% BEHIND right gallery wall x=+6.1, ZERO wall bleed!)
-    //    flipX: true puts the organic stepped pine-crowned cliff contour on the left & colossal sheer granite cliff wall rising off top-right!
+    // 1. SHOT A COLOSSAL TOWERING SUNLIT WUDANG GRANITE CLIFF FACE rising naturally above the Right Red Gallery Roof!
+    //    Positioned so flipX's organic jagged granite & pine left silhouette rises majestically across the upper-right sky
+    //    (Y-gated clipLeftX shields right gallery wall below roofline with ZERO vertical clip line against the sky!)
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [16.5, TERRACE3_Y + 14.4, -151.2],
-      rotY: -0.26,
-      w: 20.6,
+      pos: [12.0, TERRACE3_Y + 13.8, -150.2],
+      rotY: -0.34,
+      w: 23.0,
       h: 31.0,
       flipX: true,
-      warmTint: [1.05, 1.0, 0.89],
+      warmTint: [1.06, 1.01, 0.88],
       fogScale: 0.08,
       op: 0.99,
       mistBaseY: 0.0,
-      mistTopY: 0.06,
+      mistTopY: 0.04,
       order: -1,
       shotAOnly: true,
+      clipLeftX: 6.26,
     },
-    // Second monumental upper-right granite cliff buttress seamlessly extending the sheer granite face behind gallery end (-162)!
+    // Second towering sunlit granite cliff peak stepping naturally back into the misty upper-right canyon sky!
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [16.2, TERRACE3_Y + 14.2, -162.5],
-      rotY: -0.22,
-      w: 23.6,
-      h: 32.5,
+      pos: [15.0, TERRACE3_Y + 13.4, -161.2],
+      rotY: -0.26,
+      w: 25.0,
+      h: 31.0,
       flipX: true,
-      warmTint: [1.02, 0.99, 0.9],
-      fogScale: 0.13,
-      op: 0.98,
+      warmTint: [1.02, 0.98, 0.9],
+      fogScale: 0.14,
+      op: 0.97,
       mistBaseY: 0.0,
-      mistTopY: 0.1,
+      mistTopY: 0.09,
       order: -2,
       shotAOnly: true,
+      clipLeftX: 6.3,
     },
     // Third receding sheer right granite cliff peak framing the misty upper-right valley past Yitianmen
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      pos: [21.0, TERRACE3_Y + 13.8, -176.5],
+      pos: [21.5, TERRACE3_Y + 13.0, -175.5],
       rotY: -0.22,
       w: 28.0,
-      h: 30.0,
+      h: 29.0,
       flipX: true,
-      warmTint: [0.95, 0.96, 0.93],
+      warmTint: [0.94, 0.96, 0.93],
       fogScale: 0.24,
-      op: 0.94,
+      op: 0.92,
       mistBaseY: 0.02,
-      mistTopY: 0.18,
+      mistTopY: 0.2,
       order: -3,
       shotAOnly: true,
+      clipLeftX: 6.4,
     },
-    // Lush deep-emerald Wudang pine crown peeking over the right gallery roof beside Yitianmen
+    // Lush deep-emerald Wudang pine crown peeking naturally above the far gallery roof beside the sunlit granite cliff base
     {
       url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
-      pos: [9.4, TERRACE3_Y + 7.8, -163.5],
+      pos: [9.6, TERRACE3_Y + 8.6, -161.5],
       rotY: -0.22,
-      w: 7.8,
-      h: 10.6,
-      warmTint: [0.68, 0.84, 0.62],
-      fogScale: 0.18,
+      w: 8.2,
+      h: 11.2,
+      warmTint: [0.66, 0.82, 0.6],
+      fogScale: 0.16,
       op: 0.95,
       mistBaseY: 0.0,
       mistTopY: 0.14,
       swayAmp: 0.07,
       order: -1,
       shotAOnly: true,
+      clipLeftX: 6.26,
     },
-    // 2. SHOT A FAR-LEFT ABYSS VERTIGO & DEEP CANYON SEAL (100% seals raw white void outside far-left parapet — ZERO flat rock slab!)
+    // 2. SHOT A FAR-LEFT ABYSS VERTIGO & DEEP CANYON SEAL (clipRightX: -6.8 strictly behind Feishu & left parapet — ZERO ghostly mist wash over Feishu!)
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
       pos: [-15.2, TERRACE3_Y - 1.2, -148.5],
@@ -1444,8 +1472,9 @@ export function buildAct3Nanyan({
       mistTopY: 0.03,
       order: -1,
       shotAOnly: true,
+      clipRightX: -6.85,
     },
-    // Deep canyon evergreen forest floor veil tucked strictly in far-left abyss (max X < -9.5, NEVER poking near Yitianmen!)
+    // Deep canyon evergreen forest floor veil tucked strictly in far-left abyss (clipRightX: -7.2, NEVER overlaps Feishu or Yitianmen!)
     {
       url: '/real_v7/zixiao_diorama/zixiao_zhanqi_peak.webp',
       pos: [-24.5, TERRACE3_Y - 4.4, -149.0],
@@ -1460,6 +1489,7 @@ export function buildAct3Nanyan({
       mistTopY: 0.02,
       order: -2,
       shotAOnly: true,
+      clipRightX: -7.2,
     },
     // Sheer sunlit Nanyan left chasm cliff gorge visible wide open past parapet & through Dragon Shrine arch!
     {
@@ -1476,6 +1506,7 @@ export function buildAct3Nanyan({
       mistTopY: 0.1,
       order: -1,
       shotAOnly: true,
+      clipRightX: -6.85,
     },
     // Second monumental sheer sunlit canyon cliff plunging into the deep left chasm gorge between Dragon Shrine & Yitianmen!
     {
@@ -1506,6 +1537,22 @@ export function buildAct3Nanyan({
       op: 0.88,
       mistBaseY: 0.04,
       mistTopY: 0.28,
+      order: -3,
+      shotAOnly: true,
+    },
+    // Mid-distance misty layered karst peak visible cleanly in the left valley chasm between Dragon Shrine & Yitianmen!
+    {
+      url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
+      pos: [-12.2, TERRACE3_Y + 6.4, -177.5],
+      rotY: 0.28,
+      w: 20.0,
+      h: 24.0,
+      flipX: false,
+      warmTint: [0.91, 0.95, 0.96],
+      fogScale: 0.46,
+      op: 0.82,
+      mistBaseY: 0.04,
+      mistTopY: 0.34,
       order: -3,
       shotAOnly: true,
     },
@@ -1663,6 +1710,8 @@ export function buildAct3Nanyan({
       mistBaseY: cs.mistBaseY ?? 0.02,
       mistTopY: cs.mistTopY ?? 0.24,
       swayAmp: cs.swayAmp ?? 0.0,
+      clipLeftX: cs.clipLeftX ?? -999.0,
+      clipRightX: cs.clipRightX ?? 999.0,
     });
     act3DeferredPhotoBindings.push({ url: cs.url, mat: cMat });
     cutoutMats.push(cMat);
@@ -1754,15 +1803,16 @@ export function buildAct3Nanyan({
       number,
     ]
   > = [
-    [-20.5, TERRACE3_Y - 0.4, -124.0, 24.0, 9.0, 0.12, 0, 0.58, -999.0, -7.2, -999.0],
-    [-23.5, TERRACE3_Y + 0.6, -140.0, 26.0, 9.4, 0.08, 2, 0.5, -999.0, -7.6, -999.0],
-    [-19.5, TERRACE3_Y - 1.1, -155.5, 22.0, 8.2, -0.06, 1, 0.48, -999.0, -7.8, -999.0],
-    [-17.5, TERRACE3_Y - 1.0, -112.0, 18.0, 6.8, 0.06, 3, 0.48, -999.0, -6.8, -999.0],
-    [18.5, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.14, 0, 0.4, -999.0, 999.0, 6.6],
-    // Soft luminous mountain mist hugging the lower flanks outside 一天门 (kept completely clear of stairs!)
-    [-13.8, TERRACE3_Y + 1.8, -165.8, 16.0, 6.4, 0.22, 2, 0.54, TERRACE3_Y - 0.4, -6.2, -999.0],
-    [14.6, TERRACE3_Y + 2.4, -166.2, 16.0, 6.4, -0.22, 3, 0.46, TERRACE3_Y - 0.2, 999.0, 6.2],
-    [-10.8, TERRACE3_Y + 1.6, -165.2, 10.5, 4.6, 0.18, 0, 0.44, TERRACE3_Y - 0.2, -5.8, -999.0],
+    // All left valley mist ribbons pushed strictly OUTSIDE & BEHIND Feishu & left parapet (clipRightX <= -7.8, ZERO mist in front of Feishu!)
+    [-21.5, TERRACE3_Y - 0.8, -124.0, 22.0, 8.6, 0.12, 0, 0.54, -999.0, -8.4, -999.0],
+    [-24.5, TERRACE3_Y + 0.2, -141.0, 24.0, 9.0, 0.08, 2, 0.46, -999.0, -8.6, -999.0],
+    [-20.5, TERRACE3_Y - 1.2, -158.0, 22.0, 8.2, -0.06, 1, 0.48, -999.0, -8.2, -999.0],
+    [-18.5, TERRACE3_Y - 1.2, -112.0, 18.0, 6.8, 0.06, 3, 0.46, -999.0, -8.0, -999.0],
+    [18.5, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.14, 0, 0.4, -999.0, 999.0, 6.8],
+    // Soft luminous mountain mist hugging the lower flanks outside 一天门 (kept completely behind Feishu & clear of stairs!)
+    [-14.2, TERRACE3_Y + 1.8, -166.2, 16.0, 6.4, 0.22, 2, 0.52, TERRACE3_Y - 0.4, -7.2, -999.0],
+    [14.6, TERRACE3_Y + 2.4, -166.2, 16.0, 6.4, -0.22, 3, 0.46, TERRACE3_Y - 0.2, 999.0, 6.4],
+    [-11.8, TERRACE3_Y + 1.6, -166.4, 10.5, 4.6, 0.18, 0, 0.4, TERRACE3_Y - 0.2, -7.2, -999.0],
     [10.8, TERRACE3_Y + 2.0, -165.4, 10.5, 4.6, -0.18, 1, 0.4, TERRACE3_Y - 0.2, 999.0, 5.8],
     [-12.4, TERRACE3_Y + 3.4, -170.4, 13.0, 5.4, 0.14, 1, 0.42, TERRACE3_Y + 1.8, -5.6, -999.0],
     [12.8, TERRACE3_Y + 3.6, -170.8, 13.0, 5.4, -0.14, 2, 0.4, TERRACE3_Y + 1.8, 999.0, 5.6],
