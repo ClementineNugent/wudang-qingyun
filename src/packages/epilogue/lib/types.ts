@@ -253,9 +253,16 @@ export interface VitrineShopController {
 
 export interface VitrinePbrMaps {
   readonly bronzeBump?: THREE.CanvasTexture;
+  readonly bronzeRough?: THREE.CanvasTexture;
   readonly woodGrainBump?: THREE.CanvasTexture;
+  readonly woodGrainRough?: THREE.CanvasTexture;
   readonly stoneChiselBump?: THREE.CanvasTexture;
+  readonly stoneChiselRough?: THREE.CanvasTexture;
   readonly celadonCrackleBump?: THREE.CanvasTexture;
+  readonly celadonCrackleRough?: THREE.CanvasTexture;
+  readonly silkWeaveBump?: THREE.CanvasTexture;
+  readonly silkWeaveRough?: THREE.CanvasTexture;
+  readonly lacquerGrainBump?: THREE.CanvasTexture;
 }
 
 export type VitrineMaterialPicker = (name: string, origMatName?: string) => THREE.Material;
