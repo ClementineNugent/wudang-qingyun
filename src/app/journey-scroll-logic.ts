@@ -13,6 +13,40 @@ export const EPILOGUE_PAUSE_FRAC = 0.96;
 export const INSPECT_WHEEL_EXIT_COOLDOWN_MS = 450;
 export const INSPECT_WHEEL_EXIT_MIN_DELTA = 12;
 export const DWELL_TOP_ARTWORK_MIN_SEC = 0.6;
+export const EPILOGUE_LOAD_MAX_PASSIVE_RETRIES = 2;
+export const EPILOGUE_LOAD_RETRY_COOLDOWN_MS = 4_000;
+
+export interface EpilogueLoadGateInput {
+  readonly disposed: boolean;
+  readonly mounted: boolean;
+  readonly inFlight: boolean;
+  readonly failedAttempts: number;
+  readonly retryAfterMs: number;
+  readonly nowMs: number;
+  readonly force: boolean;
+}
+
+/**
+ * Decides whether a lazy `import('../packages/epilogue')` attempt should start.
+ * Prevents 60-180fps duplicate `.then/.catch` chaining while in flight, caps passive
+ * retries after transient failures to avoid infinite polling loops, and lets explicit
+ * user clicks (`force: true`) retry immediately once no load is in flight.
+ */
+export function shouldStartEpilogueLoad({
+  disposed,
+  mounted,
+  inFlight,
+  failedAttempts,
+  retryAfterMs,
+  nowMs,
+  force,
+}: EpilogueLoadGateInput): boolean {
+  if (disposed || mounted || inFlight) return false;
+  if (force) return true;
+  if (failedAttempts > EPILOGUE_LOAD_MAX_PASSIVE_RETRIES) return false;
+  if (failedAttempts > 0 && nowMs < retryAfterMs) return false;
+  return true;
+}
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
