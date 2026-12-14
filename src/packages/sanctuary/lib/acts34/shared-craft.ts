@@ -167,7 +167,9 @@ export interface Acts34SharedCraft {
   readonly act3CrimsonWallMat: THREE.ShaderMaterial;
   readonly act3PeacockTileMat: THREE.MeshPhysicalMaterial;
   readonly act3PeacockEaveMats: readonly [THREE.MeshPhysicalMaterial, THREE.Material];
-  readonly act3WarmSoffitMat: THREE.MeshStandardMaterial;
+  readonly act3WarmSoffitMat: THREE.ShaderMaterial;
+  readonly act3CenserBronzeMat: THREE.ShaderMaterial;
+  readonly act3DragonStoneMat: THREE.ShaderMaterial;
   readonly act3AntiqueBronzeMat: THREE.MeshStandardMaterial;
   readonly act3IronMat: THREE.MeshStandardMaterial;
   readonly act3DoorWoodMat: THREE.MeshStandardMaterial;
@@ -549,29 +551,31 @@ export function createActs34SharedCraft({
           float treadLift = mix(1.0, 1.22, isStepTread);
           float riserShade = mix(1.0, 0.28, isStepRiser);
 
-          // Dramatic diagonal golden morning sunbeam pool slanting from upper-left across mid/upper Stairway 3 steps!
-          float bDist1 = ((vW.x + (nz - 175.8) * 0.52) - 0.15) / 2.25;
-          float bDist2 = ((vW.x + (nz - 179.4) * 0.54) + 0.25) / 2.65;
+          // Dramatic diagonal golden morning sunbeam pools slanting from upper-left across Stairway 3 steps & foreground threshold!
+          float bDist1 = ((vW.x + (nz - 175.6) * 0.50) - 0.10) / 1.65;
+          float bDist2 = ((vW.x + (nz - 179.6) * 0.52) + 0.35) / 1.95;
+          float bDistFg = ((vW.x + (nz - 168.8) * 0.48) - 0.45) / 2.20;
           float beamBand1 = exp(-(bDist1 * bDist1));
           float beamBand2 = exp(-(bDist2 * bDist2));
-          float beamZone = smoothstep(172.0, 174.8, nz) * (1.0 - smoothstep(183.2, 185.0, nz));
-          float sunShaft = clamp((beamBand1 * 0.85 + beamBand2 * 1.0) * beamZone * (0.45 + 0.55 * max(N.y, 0.0)), 0.0, 1.0);
+          float beamBandFg = exp(-(bDistFg * bDistFg)) * smoothstep(166.5, 168.0, nz) * (1.0 - smoothstep(170.8, 171.8, nz));
+          float beamZone = smoothstep(171.8, 174.2, nz) * (1.0 - smoothstep(183.4, 185.2, nz));
+          float sunShaft = clamp(((beamBand1 * 0.92 + beamBand2 * 1.05) * beamZone + beamBandFg * 0.72) * (0.35 + 0.65 * max(N.y, 0.0)), 0.0, 1.15);
 
           vec3 skyFill = mix(vec3(0.28, 0.34, 0.40), vec3(0.46, 0.50, 0.52), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
           vec3 sunCol = vec3(1.12, 0.98, 0.78);
           vec3 lightAcc = (skyFill * 0.54
                         + sunCol * (ndl * 0.68 + wrapNdl * 0.32) * 0.82 * treadLift * riserShade) * fgArchDark * fgStepShade
-                        + vec3(1.12, 0.84, 0.42) * sunShaft * 0.88;
+                        + vec3(1.24, 0.90, 0.42) * sunShaft * 1.05;
 
           // Smooth inverse-square warm amber glow from hanging palace lanterns grazing nearby stonework
           float lampGlow = 0.0;
-          vec3 dE1 = vW - vec3(-3.74, 15.15, -170.55);
-          vec3 dE2 = vW - vec3( 3.74, 15.15, -170.55);
+          vec3 dE1 = vW - vec3(-3.36, 15.07, -170.55);
+          vec3 dE2 = vW - vec3( 3.36, 15.07, -170.55);
           vec3 dS1 = vW - vec3(-2.78, 16.70, -183.10);
           vec3 dS2 = vW - vec3( 2.78, 16.70, -183.10);
           vec3 dY1 = vW - vec3(-4.38, 10.22, -162.65);
           vec3 dY2 = vW - vec3( 4.38, 10.22, -162.65);
-          lampGlow += (1.0 / (1.0 + dot(dE1, dE1) * 1.15) + 1.0 / (1.0 + dot(dE2, dE2) * 1.15)) * 0.65;
+          lampGlow += (1.0 / (1.0 + dot(dE1, dE1) * 1.15) + 1.0 / (1.0 + dot(dE2, dE2) * 1.15)) * 0.72;
           lampGlow += (1.0 / (1.0 + dot(dS1, dS1) * 1.15) + 1.0 / (1.0 + dot(dS2, dS2) * 1.15)) * 0.72;
           lampGlow += (1.0 / (1.0 + dot(dY1, dY1) * 1.60) + 1.0 / (1.0 + dot(dY2, dY2) * 1.60)) * 0.45;
           lightAcc += vec3(1.35, 0.74, 0.24) * lampGlow * 0.52;
@@ -736,9 +740,9 @@ export function createActs34SharedCraft({
 
         // Smooth physically-calibrated inverse-square warm amber wall-lantern light pools (ZERO harsh orange blotches!)
         float halo = 0.0;
-        vec3 eL = vW - vec3(-3.74, 15.15, -170.55);
-        vec3 eR = vW - vec3( 3.74, 15.15, -170.55);
-        halo += (1.0 / (1.0 + dot(eL, eL) * 1.45) + 1.0 / (1.0 + dot(eR, eR) * 1.45)) * 1.15;
+        vec3 eL = vW - vec3(-3.36, 15.07, -170.55);
+        vec3 eR = vW - vec3( 3.36, 15.07, -170.55);
+        halo += (1.0 / (1.0 + dot(eL, eL) * 1.25) + 1.0 / (1.0 + dot(eR, eR) * 1.25)) * 1.38;
         vec3 sL = vW - vec3(-2.78, 16.70, -183.10);
         vec3 sR = vW - vec3( 2.78, 16.70, -183.10);
         halo += (1.0 / (1.0 + dot(sL, sL) * 1.35) + 1.0 / (1.0 + dot(sR, sR) * 1.35)) * 1.18;
@@ -779,14 +783,14 @@ export function createActs34SharedCraft({
     normalMap: tileStd?.normalMap ?? null,
     normalScale: new THREE.Vector2(2.2, 2.2),
     roughnessMap: tileStd?.roughnessMap ?? null,
-    color: 0x2a8f92,
-    emissive: new THREE.Color(0x072c30),
-    emissiveIntensity: 0.36,
-    roughness: 0.22,
-    metalness: 0.06,
-    clearcoat: 0.85,
+    color: 0x208f89,
+    emissive: new THREE.Color(0x062b2a),
+    emissiveIntensity: 0.34,
+    roughness: 0.23,
+    metalness: 0.05,
+    clearcoat: 0.84,
     clearcoatRoughness: 0.16,
-    envMapIntensity: 1.85,
+    envMapIntensity: 1.55,
   });
   act3PeacockTileMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -818,24 +822,227 @@ export function createActs34SharedCraft({
          float ptOm = max(1.0 - ptNdv, 0.0001);
          float ptFres = ptOm * ptOm * ptOm;
          float ptUp = smoothstep(0.05, 0.85, ptN.y);
-         // Smooth turquoise-jade morning sky sheen along concave roof eaves (zero harsh specular fireflies!)
-         totalEmissiveRadiance += vec3(0.22, 0.54, 0.54) * ((0.18 + 0.72 * ptFres) * ptUp * 0.34);`,
+         // Smooth emerald-peacock turquoise glaze sheen along concave roof eaves (zero lavender cast!)
+         totalEmissiveRadiance += vec3(0.16, 0.56, 0.52) * ((0.18 + 0.72 * ptFres) * ptUp * 0.36);`,
       );
   };
-  act3PeacockTileMat.customProgramCacheKey = () => 'wudang_act3_peacock_tile_v3';
-  const act3WarmSoffitMat = new THREE.MeshStandardMaterial({
-    map: timberStd?.map ?? null,
-    normalMap: timberStd?.normalMap ?? null,
-    normalScale: new THREE.Vector2(1.4, 1.4),
-    roughnessMap: timberStd?.roughnessMap ?? null,
-    color: 0x624332,
-    emissive: new THREE.Color(0x1e130c),
-    emissiveIntensity: 0.3,
-    roughness: 0.8,
-    metalness: 0.0,
-    envMapIntensity: 0.28,
+  act3PeacockTileMat.customProgramCacheKey = () => 'wudang_act3_peacock_tile_v4';
+
+  // Deep Roasted Dark-Walnut Ming Timber & Rafter Shader (100% immune to cool sky-lavender reflection!)
+  const act3WarmSoffitMat = new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    uniforms: {
+      uFogColor: { value: baseFogColor.clone() },
+      uFogDensity: { value: 0.0044 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vW;
+      varying vec3 vN;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vW;
+      varying vec3 vN;
+
+      float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float wNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+          mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      void main() {
+        vec3 N = normalize(vN);
+        float grain = wNoise(vec2(vW.z * 9.0 + vW.x * 7.0, vW.y * 24.0)) * 0.65
+                    + wNoise(vec2(vW.z * 22.0, vW.y * 5.0)) * 0.35;
+        // Rich dark roasted Ming walnut timber (#3e2618 — ZERO lavender/pinkish cast!)
+        vec3 baseWood = mix(vec3(0.095, 0.052, 0.028), vec3(0.185, 0.108, 0.058), grain);
+        vec3 L = normalize(vec3(-0.56, 0.68, 0.48));
+        float ndl = max(dot(N, L), 0.0);
+        float wrap = clamp((dot(N, L) + 0.38) / 1.38, 0.0, 1.0);
+        // Subtle warm stone-courtyard bounce illuminating rafter undersides
+        float underWarm = smoothstep(-0.15, 0.75, -N.y);
+        vec3 lit = baseWood * (vec3(0.46, 0.40, 0.34)
+                 + vec3(1.12, 0.94, 0.72) * (ndl * 0.55 + wrap * 0.45) * 0.85
+                 + vec3(0.38, 0.26, 0.14) * underWarm * 0.52);
+        float dist = length(cameraPosition - vW);
+        float effD = min(uFogDensity, 0.0048);
+        float fd = effD * dist;
+        vec3 col = mix(lit, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.28));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
   });
+  fogAwareMats.push(act3WarmSoffitMat);
   const act3PeacockEaveMats = [act3PeacockTileMat, act3WarmSoffitMat] as const;
+
+  // Dark Oxidized Antique Ming Bronze Censer Shader (warm bronze/verdigris patina — 100% ZERO purple/violet reflection!)
+  const act3CenserBronzeMat = new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uFogColor: { value: baseFogColor.clone() },
+      uFogDensity: { value: 0.0044 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vW;
+      varying vec3 vN;
+      varying vec3 vL;
+      void main() {
+        vL = position;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vW;
+      varying vec3 vN;
+      varying vec3 vL;
+
+      float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float bNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(bHash(i), bHash(i + vec2(1.0, 0.0)), f.x),
+          mix(bHash(i + vec2(0.0, 1.0)), bHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      void main() {
+        vec3 N = normalize(vN);
+        vec3 V = normalize(cameraPosition - vW);
+        float p1 = bNoise(vW.xy * 11.5 + vW.z * 8.0);
+        float p2 = bNoise(vW.xz * 24.0 + vec2(3.1, 5.7));
+        float pat = p1 * 0.62 + p2 * 0.38;
+
+        // Authentic deep oxidized Ming bronze + subtle antique verdigris crevices + burnished gold rim (matches act3_target_a!)
+        vec3 darkBronze = vec3(0.068, 0.048, 0.025);
+        vec3 warmBronze = vec3(0.185, 0.130, 0.064);
+        vec3 verdigris = vec3(0.062, 0.115, 0.092);
+        vec3 albedo = mix(darkBronze, warmBronze, pat);
+        float verdMask = smoothstep(0.54, 0.86, p2) * smoothstep(-0.35, 0.72, N.y);
+        albedo = mix(albedo, verdigris, verdMask * 0.44);
+
+        vec3 L1 = normalize(vec3(-0.54, 0.72, 0.44));
+        vec3 L2 = normalize(vec3(0.42, 0.35, 0.84));
+        float ndl1 = max(dot(N, L1), 0.0);
+        float ndl2 = max(dot(N, L2), 0.0);
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        float spec1 = pow(max(dot(N, H1), 0.0), 28.0);
+        float spec2 = pow(max(dot(N, H2), 0.0), 20.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float fres = pow(max(1.0 - ndv, 0.0001), 3.0);
+
+        // Deep oxidized bronze body + crisp burnished gold specular highlights (ZERO purple!)
+        vec3 ambient = vec3(0.24, 0.21, 0.16) * (0.52 + 0.48 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+        vec3 col = albedo * (ambient + vec3(1.32, 1.06, 0.66) * ndl1 + vec3(0.58, 0.48, 0.34) * ndl2)
+                 + vec3(0.88, 0.70, 0.38) * (spec1 * 0.58 + spec2 * 0.24)
+                 + vec3(0.42, 0.34, 0.20) * fres * 0.38;
+
+        float dist = length(cameraPosition - vW);
+        float effD = min(uFogDensity, 0.0040);
+        float fd = effD * dist * 0.75;
+        col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.18));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  fogAwareMats.push(act3CenserBronzeMat);
+
+  // Carved Weathered Grey-Tan Yuan Limestone Dragon Shader (crisp chiseled raking relief — ZERO dark purple blob!)
+  const act3DragonStoneMat = new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uFogColor: { value: baseFogColor.clone() },
+      uFogDensity: { value: 0.0044 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vW;
+      varying vec3 vN;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vW;
+      varying vec3 vN;
+
+      float dHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float dNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(dHash(i), dHash(i + vec2(1.0, 0.0)), f.x),
+          mix(dHash(i + vec2(0.0, 1.0)), dHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      void main() {
+        vec3 N = normalize(vN);
+        vec3 V = normalize(cameraPosition - vW);
+        float grain = dNoise(vW.xy * 12.0 + vW.z * 9.0) * 0.60
+                    + dNoise(vW.yz * 28.0 + vec2(4.2, 1.9)) * 0.40;
+        // Rich weathered dark grey-tan Yuan carved limestone with deep sculptural shadow relief (matches act3_target_a!)
+        vec3 baseStone = mix(vec3(0.145, 0.148, 0.132), vec3(0.34, 0.33, 0.285), grain);
+        float mossMask = smoothstep(0.45, 0.85, N.y) * smoothstep(0.55, 0.84, dNoise(vW.xz * 7.5));
+        baseStone = mix(baseStone, vec3(0.11, 0.16, 0.09), mossMask * 0.46);
+
+        // Strong raking sunlight from upper-left + backlit canyon sky rim carving dragon snout, horns & scales!
+        vec3 Lkey = normalize(vec3(-0.62, 0.64, 0.45));
+        vec3 Lfront = normalize(vec3(0.32, 0.28, 0.90));
+        float ndl = max(dot(N, Lkey), 0.0);
+        float wrap = clamp((dot(N, Lkey) + 0.22) / 1.22, 0.0, 1.0);
+        float fill = max(dot(N, Lfront), 0.0);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float rim = pow(max(1.0 - ndv, 0.0001), 2.5) * smoothstep(-0.2, 0.8, N.y + 0.35);
+
+        vec3 ambient = mix(vec3(0.14, 0.15, 0.14), vec3(0.32, 0.32, 0.29), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+        vec3 col = baseStone * (ambient * 0.68 + vec3(1.22, 1.10, 0.90) * (ndl * 0.78 + wrap * 0.22) + vec3(0.42, 0.40, 0.35) * fill * 0.42)
+                 + vec3(0.62, 0.60, 0.52) * rim * 0.42;
+
+        float dist = length(cameraPosition - vW);
+        float effD = min(uFogDensity, 0.0040);
+        float fd = effD * dist * 0.75;
+        col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.18));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  fogAwareMats.push(act3DragonStoneMat);
 
   // Muted patinated antique temple bronze (rich weathered bronze patina — zero neon yellow!)
   const act3AntiqueBronzeMat = new THREE.MeshStandardMaterial({
@@ -1934,6 +2141,8 @@ export function createActs34SharedCraft({
     act3PeacockTileMat,
     act3PeacockEaveMats,
     act3WarmSoffitMat,
+    act3CenserBronzeMat,
+    act3DragonStoneMat,
     act3AntiqueBronzeMat,
     act3IronMat,
     act3DoorWoodMat,
