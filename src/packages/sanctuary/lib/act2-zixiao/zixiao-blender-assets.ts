@@ -381,14 +381,14 @@ export function attachZixiaoBlenderAssets({
           } else if (mn.includes('PeacockGlazeTile') || mn.includes('RidgeGoldGlaze')) {
             const isRidge = mn.includes('RidgeGoldGlaze');
             m.side = THREE.DoubleSide;
-            // Glossy wet-porcelain Ming peacock-turquoise ceramic glaze (crisp morning sky sheen, zero matte chalkiness!)
-            m.roughness = isRidge ? 0.26 : 0.22;
-            m.metalness = isRidge ? 0.08 : 0.06;
-            m.envMapIntensity = isRidge ? 1.05 : 1.18;
-            if (m.normalScale) m.normalScale.set(0.46, 0.46);
+            // Thick hand-fired Ming peacock-turquoise ceramic glaze (rich satin-porcelain luster, ZERO 1px white noise sparkles!)
+            m.roughness = isRidge ? 0.34 : 0.3;
+            m.metalness = isRidge ? 0.06 : 0.05;
+            m.envMapIntensity = isRidge ? 0.92 : 1.02;
+            if (m.normalScale) m.normalScale.set(0.38, 0.38);
             if (!patchedGlazeMats.has(m)) {
               patchedGlazeMats.add(m);
-              const sheenGain = isRidge ? 0.22 : 0.34;
+              const sheenGain = isRidge ? 0.18 : 0.28;
               m.onBeforeCompile = (shader) => {
                 shader.vertexShader = shader.vertexShader
                   .replace(
@@ -419,27 +419,27 @@ export function attachZixiaoBlenderAssets({
                      vec3 htH = normalize(htV + htL);
                      float htNdv = clamp(abs(dot(htN, htV)), 0.0, 1.0);
                      float htOm = max(1.0 - htNdv, 0.0001);
-                     float htFres = clamp(htOm * htOm * htOm, 0.0, 0.78);
-                     float htSkyFace = smoothstep(0.08, 0.84, htN.y);
+                     float htFres = clamp(htOm * htOm * htOm, 0.0, 0.65);
+                     float htSkyFace = smoothstep(0.12, 0.86, htN.y);
                      float htSun = clamp(dot(htN, htL), 0.0, 1.0);
-                     float htSpec = clamp(pow(max(dot(htN, htH), 0.0001), 24.0), 0.0, 1.0) * htSkyFace;
-                     float htCrest = smoothstep(0.18, 0.78, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)) * 3.4);
-                     // Wet Ming peacock-turquoise porcelain ceramic clearcoat sheen catching morning sky & sun glints along barrel ribs!
-                     diffuseColor.rgb *= mix(0.74, 1.12, htCrest);
-                     vec3 glazeTint = mix(vec3(0.18, 0.50, 0.58), vec3(0.76, 0.92, 0.96), clamp(htFres * 0.62 + htSpec * 0.75 + htSun * 0.18, 0.0, 1.0));
-                     totalEmissiveRadiance += glazeTint * ((0.16 + 0.72 * htFres + 0.85 * htSpec) * htSkyFace * (0.42 + 0.58 * htCrest) * ${sheenGain.toFixed(2)});`,
+                     float htSpec = clamp(pow(max(dot(htN, htH), 0.0001), 10.0), 0.0, 0.52) * htSkyFace;
+                     float htCrest = smoothstep(0.20, 0.78, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)) * 3.4);
+                     // Lush smooth hand-fired Ming peacock-turquoise glaze sheen (broad ceramic roll-off, zero sparkle fireflies!)
+                     diffuseColor.rgb *= mix(0.76, 1.12, htCrest);
+                     vec3 glazeTint = mix(vec3(0.12, 0.45, 0.53), vec3(0.58, 0.80, 0.85), clamp(htFres * 0.58 + htSpec * 0.55 + htSun * 0.18, 0.0, 1.0));
+                     totalEmissiveRadiance += glazeTint * ((0.16 + 0.64 * htFres + 0.56 * htSpec) * htSkyFace * (0.44 + 0.56 * htCrest) * ${sheenGain.toFixed(2)});`,
                   );
               };
               m.customProgramCacheKey = () =>
-                isRidge ? 'wudang_hall_ridge_glaze_v3' : 'wudang_hall_peacock_glaze_v3';
+                isRidge ? 'wudang_hall_ridge_glaze_v4' : 'wudang_hall_peacock_glaze_v4';
             }
           } else if (mn.includes('AntiqueGold') || mn.includes('PlaquesAtlas')) {
             m.envMapIntensity = 0.68;
             m.roughness = mn.includes('PlaquesAtlas') ? 0.38 : 0.34;
           } else if (mn.includes('LanternSilk')) {
-            m.envMapIntensity = 0.1;
-            m.emissive = new THREE.Color(0xc2681a);
-            m.emissiveIntensity = 0.62;
+            m.envMapIntensity = 0.08;
+            m.emissive = new THREE.Color(0x9a4d12);
+            m.emissiveIntensity = 0.35;
           } else {
             m.envMapIntensity = 0.25;
           }
@@ -523,51 +523,51 @@ export function attachZixiaoBlenderAssets({
           void main() {
             if (uOpacity < 0.01) discard;
             vec2 uv = vUv;
-            // Deep velvety dark mahogany-obsidian Daoist sanctuary chamber (ZERO bright yellow box behind censer & ZERO hollow sky!)
-            float archGlow = exp(-dot((uv - vec2(0.5, 0.24)) * vec2(2.6, 2.2), (uv - vec2(0.5, 0.24)) * vec2(2.6, 2.2)) * 2.8);
-            float ceilingShadow = 1.0 - smoothstep(0.42, 0.84, uv.y) * 0.94;
-            float sideShadow = smoothstep(0.03, 0.22, uv.x) * smoothstep(0.03, 0.22, 1.0 - uv.x);
-            vec3 alcove = mix(vec3(0.008, 0.004, 0.002), vec3(0.048, 0.022, 0.006), archGlow * ceilingShadow * (0.35 + 0.65 * sideShadow));
+            // Solemn coffered dark-mahogany Daoist sanctuary interior — wide full-chamber seal (ZERO sky leak past right jamb & ZERO dark floor blotch!)
+            // Map uv.x across the central sanctuary bay [0.28..0.72] while outer margins stay deep sealed shadowed wood paneling
+            float bayU = clamp((uv.x - 0.28) / 0.44, 0.0, 1.0);
+            float archGlow = exp(-dot((vec2(bayU, uv.y) - vec2(0.5, 0.30)) * vec2(2.4, 2.2), (vec2(bayU, uv.y) - vec2(0.5, 0.30)) * vec2(2.4, 2.2)) * 2.5);
+            float ceilingShadow = 1.0 - smoothstep(0.46, 0.86, uv.y) * 0.92;
+            float sideShadow = smoothstep(0.04, 0.24, bayU) * smoothstep(0.04, 0.24, 1.0 - bayU);
+            vec3 alcove = mix(vec3(0.010, 0.005, 0.003), vec3(0.056, 0.028, 0.009), archGlow * ceilingShadow * (0.35 + 0.65 * sideShadow));
 
-            // Coffered timber interior columns & upper transom crossbeams for genuine indoor depth
-            float colL = smoothstep(0.14, 0.16, uv.x) * (1.0 - smoothstep(0.20, 0.22, uv.x));
-            float colR = smoothstep(0.78, 0.80, uv.x) * (1.0 - smoothstep(0.84, 0.86, uv.x));
-            float transomBar = smoothstep(0.70, 0.73, uv.y) * (1.0 - smoothstep(0.78, 0.81, uv.y));
-            alcove = mix(alcove, vec3(0.022, 0.008, 0.004), clamp(colL + colR, 0.0, 1.0) * 0.68);
-            alcove *= (1.0 - transomBar * 0.74);
+            // Coffered timber interior columns, upper transom beams & dark wood ceiling panels
+            float colL = smoothstep(0.14, 0.16, bayU) * (1.0 - smoothstep(0.20, 0.22, bayU));
+            float colR = smoothstep(0.78, 0.80, bayU) * (1.0 - smoothstep(0.84, 0.86, bayU));
+            float transomBar = smoothstep(0.72, 0.75, uv.y) * (1.0 - smoothstep(0.79, 0.82, uv.y));
+            alcove = mix(alcove, vec3(0.026, 0.011, 0.005), clamp(colL + colR, 0.0, 1.0) * 0.65);
+            alcove *= (1.0 - transomBar * 0.68);
 
-            // Soft solemn shadowed wooden Daoist sanctuary alcove with organic seated Zhenwu silhouette & warm diffused shrine aura (ZERO geometric ring or box!)
-            float altarMask = (1.0 - smoothstep(0.19, 0.24, uv.y)) * smoothstep(0.12, 0.20, uv.x) * (1.0 - smoothstep(0.80, 0.88, uv.x));
-            // Soft diffused warm altar radiance rising gently behind dark-bronze seated silhouette
-            vec2 shrineD = (uv - vec2(0.5, 0.36)) * vec2(3.6, 2.8);
+            // Softly backlit gilded Zhenwu Daoist altar alcove + warm lacquered offering table (natural continuous floor, ZERO black smudge!)
+            float tableTop = smoothstep(0.19, 0.21, uv.y) * (1.0 - smoothstep(0.23, 0.25, uv.y)) * smoothstep(0.16, 0.22, bayU) * (1.0 - smoothstep(0.78, 0.84, bayU));
+            vec2 shrineD = (vec2(bayU, uv.y) - vec2(0.5, 0.38)) * vec2(3.4, 2.8);
             float shrineAura = exp(-dot(shrineD, shrineD));
-            float torsoX = (uv.x - 0.5) / 0.11;
-            float torsoSil = exp(-(torsoX * torsoX)) * smoothstep(0.22, 0.29, uv.y) * (1.0 - smoothstep(0.39, 0.45, uv.y));
-            float headX = (uv.x - 0.5) / 0.045;
-            float headSil = exp(-(headX * headX)) * smoothstep(0.41, 0.44, uv.y) * (1.0 - smoothstep(0.49, 0.52, uv.y));
+            float torsoX = (bayU - 0.5) / 0.11;
+            float torsoSil = exp(-(torsoX * torsoX)) * smoothstep(0.24, 0.30, uv.y) * (1.0 - smoothstep(0.41, 0.47, uv.y));
+            float headX = (bayU - 0.5) / 0.044;
+            float headSil = exp(-(headX * headX)) * smoothstep(0.43, 0.46, uv.y) * (1.0 - smoothstep(0.51, 0.54, uv.y));
             float statueSil = clamp(torsoSil + headSil, 0.0, 1.0);
-            // Recessed carved wood bay panels flanking the shrine
-            float sideWoodL = smoothstep(0.22, 0.26, uv.x) * (1.0 - smoothstep(0.28, 0.31, uv.x)) * smoothstep(0.22, 0.68, uv.y);
-            float sideWoodR = smoothstep(0.69, 0.72, uv.x) * (1.0 - smoothstep(0.74, 0.78, uv.x)) * smoothstep(0.22, 0.68, uv.y);
-            alcove += vec3(0.088, 0.048, 0.015) * shrineAura * 0.52;
-            alcove = mix(alcove, vec3(0.055, 0.030, 0.011), clamp(sideWoodL + sideWoodR, 0.0, 1.0) * 0.45);
-            alcove = mix(alcove, vec3(0.020, 0.010, 0.004), statueSil * 0.78);
-            alcove = mix(alcove, vec3(0.022, 0.010, 0.004), altarMask * 0.88);
+            float floorWarm = (1.0 - smoothstep(0.0, 0.20, uv.y)) * sideShadow;
+            alcove += vec3(0.092, 0.052, 0.017) * shrineAura * 0.54;
+            alcove = mix(alcove, vec3(0.052, 0.022, 0.009), tableTop * 0.65);
+            alcove += vec3(0.022, 0.012, 0.006) * floorWarm;
+            alcove = mix(alcove, vec3(0.024, 0.012, 0.005), statueSil * 0.74);
 
-            // 4 Ultra-Crisp Tiny Distant Altar Candle Pinpricks (delicate realistic sparks, ZERO fuzzy yellow blotches!)
+            // 4 Ultra-Crisp Tiny Distant Perpetual Sanctuary Candle Sparks
             vec3 candles = vec3(0.0);
             float flick1 = 0.92 + 0.08 * sin(uTime * 3.4 + 0.4);
             float flick2 = 0.92 + 0.08 * cos(uTime * 2.9 + 1.8);
-            vec2 cPos0 = vec2(0.28, 0.25);
-            vec2 cPos1 = vec2(0.37, 0.24);
-            vec2 cPos2 = vec2(0.63, 0.24);
-            vec2 cPos3 = vec2(0.72, 0.25);
-            float g0 = exp(-dot((uv - cPos0) * vec2(104.0, 74.0), (uv - cPos0) * vec2(104.0, 74.0)));
-            float g1 = exp(-dot((uv - cPos1) * vec2(110.0, 78.0), (uv - cPos1) * vec2(110.0, 78.0)));
-            float g2 = exp(-dot((uv - cPos2) * vec2(110.0, 78.0), (uv - cPos2) * vec2(110.0, 78.0)));
-            float g3 = exp(-dot((uv - cPos3) * vec2(104.0, 74.0), (uv - cPos3) * vec2(104.0, 74.0)));
+            vec2 cPos0 = vec2(0.29, 0.26);
+            vec2 cPos1 = vec2(0.38, 0.25);
+            vec2 cPos2 = vec2(0.62, 0.25);
+            vec2 cPos3 = vec2(0.71, 0.26);
+            vec2 bUv = vec2(bayU, uv.y);
+            float g0 = exp(-dot((bUv - cPos0) * vec2(110.0, 78.0), (bUv - cPos0) * vec2(110.0, 78.0)));
+            float g1 = exp(-dot((bUv - cPos1) * vec2(116.0, 82.0), (bUv - cPos1) * vec2(116.0, 82.0)));
+            float g2 = exp(-dot((bUv - cPos2) * vec2(116.0, 82.0), (bUv - cPos2) * vec2(116.0, 82.0)));
+            float g3 = exp(-dot((bUv - cPos3) * vec2(110.0, 78.0), (bUv - cPos3) * vec2(110.0, 78.0)));
             float flames = (g0 + g3) * flick1 + (g1 + g2) * flick2;
-            candles += vec3(1.0, 0.72, 0.28) * flames * 0.34;
+            candles += vec3(1.0, 0.74, 0.30) * flames * 0.36;
 
             vec3 col = alcove + candles;
             gl_FragColor = vec4(col, uOpacity);
@@ -576,8 +576,9 @@ export function attachZixiaoBlenderAssets({
           }
         `,
       }) as NonNullable<typeof doorGlowMat>;
-      doorGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 4.48), doorGlowMat);
-      doorGlowMesh.position.set(0.0, 2.22, -5.85);
+      // Full-chamber width (6.8m) placed cleanly behind front doors at z=-4.85 so ZERO bright sky or off-axis white sliver can ever leak past doorway jambs!
+      doorGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 5.15), doorGlowMat);
+      doorGlowMesh.position.set(0.0, 2.52, -4.85);
       doorGlowMesh.renderOrder = 1;
       hallGroup.add(doorGlowMesh);
 
@@ -625,20 +626,20 @@ export function attachZixiaoBlenderAssets({
             m.envMapIntensity = 0.08;
             state.censerEmberMat = m;
           } else if (mn.includes('Bronze') || mn.includes('Gold') || mn.includes('Body')) {
-            // Patinated antique Ming bronze with warm morning rim sheen on upturned hexagonal pagoda eaves (ZERO pitch-black canopy!)
-            m.envMapIntensity = 0.88;
+            // Centuries-old matte oxidized antique dark charcoal-verdigris Ming temple bronze (ZERO shiny chocolate-brown!)
+            m.envMapIntensity = 0.54;
             if (m.map) {
-              m.color.setHex(0x887e6c);
+              m.color.setHex(0x6e6a5b);
+              m.roughness = 0.72;
+              m.metalness = 0.56;
+            } else if (mn.includes('Gold')) {
+              m.color.setHex(0x887850);
               m.roughness = 0.56;
               m.metalness = 0.68;
-            } else if (mn.includes('Gold')) {
-              m.color.setHex(0x9a8252);
-              m.roughness = 0.42;
-              m.metalness = 0.78;
             } else {
-              m.color.setHex(0x4a3d2d);
-              m.roughness = 0.42;
-              m.metalness = 0.76;
+              m.color.setHex(0x3a372f);
+              m.roughness = 0.68;
+              m.metalness = 0.6;
               m.onBeforeCompile = (shader) => {
                 shader.vertexShader = shader.vertexShader
                   .replace(
@@ -667,11 +668,11 @@ export function attachZixiaoBlenderAssets({
                      vec3 bzN = normalize(vBrzWN);
                      float bzOm = max(1.0 - clamp(abs(dot(bzN, bzV)), 0.0, 1.0), 0.0001);
                      float bzFres = bzOm * bzOm;
-                     float bzTop = smoothstep(-0.15, 0.85, bzN.y * 0.70 - bzN.x * 0.45);
-                     totalEmissiveRadiance += vec3(0.42, 0.31, 0.17) * (bzFres * (0.28 + 0.55 * bzTop) * 0.42);`,
+                     float bzTop = smoothstep(-0.15, 0.85, bzN.y * 0.72 - bzN.x * 0.42);
+                     totalEmissiveRadiance += vec3(0.40, 0.36, 0.26) * (bzFres * (0.24 + 0.50 * bzTop) * 0.28);`,
                   );
               };
-              m.customProgramCacheKey = () => 'wudang_censer_bronze_rim_v1';
+              m.customProgramCacheKey = () => 'wudang_censer_bronze_rim_v2';
             }
           }
           m.needsUpdate = true;
@@ -710,7 +711,8 @@ export function attachZixiaoBlenderAssets({
         const src = pineGltf.scene;
         src.traverse((obj) => {
           if (!isRenderableMesh(obj)) return;
-          obj.castShadow = obj.name.includes('Bark');
+          // Disable shadow-casting on outer framing pines so trunks never throw giant stick silhouettes across the sunlit hall doors!
+          obj.castShadow = false;
           obj.receiveShadow = true;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats) {
@@ -804,71 +806,46 @@ export function attachZixiaoBlenderAssets({
         const pg = new THREE.Group();
         pg.name = 'ZixiaoFramingPines3D';
         pg.visible = false;
-        // Grounded grove of sunlit layered 3D Wudang pines framed cleanly on flanks for airy Shot A grandeur & lush Shot B framing!
+
+        // Grounded complete sculpted Blender 3D Wudang pines (/models/nanyan_cliff_pine.glb with real UV-mapped gnarled trunks & branches
+        // rooted cleanly behind the outer courtyard walls — ZERO bare procedural antlers, ZERO floating leaves, ZERO exposed cliff roots!)
         const pinePlacements: readonly {
           readonly pos: readonly [number, number, number];
           readonly rot: readonly [number, number, number];
           readonly scale: readonly [number, number, number];
           readonly canopyOnly?: boolean;
         }[] = [
-          // LEFT FLANK: gnarled ancient textured trunk anchored cleanly on far left edge so pine needles never float disconnected!
+          // LEFT FLANK: complete sculpted 3D ancient Wudang pine rising organically from behind the left courtyard wall into lush layered boughs!
           {
-            pos: [-21.0, TERRACE2_Y + 3.4, -86.2],
-            rot: [0.05, Math.PI - 0.22, 0.08],
-            scale: [1.45, 1.55, 1.45],
-            canopyOnly: true,
-          },
-          {
-            pos: [-21.8, TERRACE2_Y + 7.2, -91.8],
+            pos: [-21.4, TERRACE2_Y + 7.2, -92.0],
             rot: [-0.04, Math.PI + 0.16, -0.05],
-            scale: [1.72, 1.82, 1.68],
+            scale: [1.85, 1.95, 1.8],
           },
           {
-            pos: [-21.8, TERRACE2_Y + 4.4, -98.0],
-            rot: [0.05, Math.PI - 0.26, 0.04],
-            scale: [1.68, 1.78, 1.68],
-            canopyOnly: true,
+            pos: [-20.2, TERRACE2_Y + 4.2, -97.2],
+            rot: [0.04, Math.PI - 0.18, 0.04],
+            scale: [1.62, 1.72, 1.62],
+          },
+          // RIGHT FLANK: matching sculpted 3D ancient Wudang pine rising organically from behind the right courtyard wall & framing Zhanqi Peak!
+          {
+            pos: [21.6, TERRACE2_Y + 7.2, -92.8],
+            rot: [-0.04, -0.16, 0.05],
+            scale: [1.85, 1.95, 1.8],
           },
           {
-            pos: [-23.8, TERRACE2_Y + 9.4, -102.2],
-            rot: [0.02, Math.PI + 0.18, -0.06],
-            scale: [1.95, 2.05, 1.9],
-            canopyOnly: true,
+            pos: [20.4, TERRACE2_Y + 4.2, -98.0],
+            rot: [0.04, 0.22, -0.04],
+            scale: [1.62, 1.72, 1.62],
           },
-          // RIGHT FLANK: lush layered pines framing right cliff & side-hall (ZERO bare splayed roots & crisp forested midground!)
+          // Low valley-forest crowns tucked strictly behind right side-hall ridge to enrich forested mountain slope (never floating in sky!)
           {
-            pos: [21.6, TERRACE2_Y + 3.6, -86.6],
-            rot: [0.05, 0.24, -0.08],
-            scale: [1.48, 1.58, 1.48],
-            canopyOnly: true,
-          },
-          {
-            pos: [23.4, TERRACE2_Y + 7.8, -93.0],
-            rot: [-0.05, -0.18, 0.06],
-            scale: [1.8, 1.9, 1.75],
-            canopyOnly: true,
-          },
-          {
-            pos: [21.2, TERRACE2_Y + 4.4, -99.0],
-            rot: [0.04, 0.26, -0.04],
+            pos: [18.4, TERRACE2_Y + 4.4, -106.5],
+            rot: [0.02, -0.32, 0.04],
             scale: [1.75, 1.85, 1.75],
             canopyOnly: true,
           },
           {
-            pos: [23.2, TERRACE2_Y + 9.4, -102.6],
-            rot: [-0.02, -0.16, 0.05],
-            scale: [2.0, 2.1, 1.95],
-            canopyOnly: true,
-          },
-          // Lush deep midground pine-grove crowns anchoring Zhanqi Peak right cliff slope cleanly above right side-hall!
-          {
-            pos: [17.4, TERRACE2_Y + 4.6, -103.5],
-            rot: [0.02, -0.32, 0.04],
-            scale: [1.7, 1.8, 1.7],
-            canopyOnly: true,
-          },
-          {
-            pos: [20.2, TERRACE2_Y + 5.8, -106.5],
+            pos: [21.2, TERRACE2_Y + 5.6, -109.5],
             rot: [-0.03, 0.22, -0.03],
             scale: [1.95, 2.05, 1.9],
             canopyOnly: true,

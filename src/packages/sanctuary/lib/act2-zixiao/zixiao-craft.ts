@@ -172,17 +172,17 @@ function smoothBell(d: number, radius: number): number {
 }
 
 export function evalDanbiReliefHeight(u: number, v: number): number {
-  // Subtle beveled carved stone curb frame flush with relief (NEVER brighter/higher than dragon relief -> ZERO glaring white rectangle border!)
+  // Low flush stone edge curb (NEVER brighter than carved dragon relief -> ZERO white border line!)
   const bx = Math.min(u, 1.0 - u);
   const by = Math.min(v, 1.0 - v);
   const bDist = Math.min(bx * 2.0, by * 4.0);
-  if (bDist < 0.078) {
-    const ridge = smoothBell(bDist - 0.038, 0.034);
-    return 0.34 + 0.2 * ridge;
+  if (bDist < 0.072) {
+    const ridge = smoothBell(bDist - 0.036, 0.032);
+    return 0.22 + 0.14 * ridge;
   }
-  const innerFrame = smoothBell(bDist - 0.106, 0.016) * 0.24;
+  const innerFrame = smoothBell(bDist - 0.098, 0.016) * 0.16;
 
-  let h = 0.08 + innerFrame;
+  let h = 0.12 + innerFrame;
 
   // Crisp deeply carved sea waves & sacred cliff peak at bottom (海水江崖, v in [0.74, 0.96])
   if (v > 0.74 && v < 0.96) {
@@ -328,9 +328,9 @@ export function applyWudangBluestoneCraftShader(
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-         // Liberate real directional shadow-map contrast from bright hemisphere ambient wash!
-         reflectedLight.indirectDiffuse *= ${indirectScale.toFixed(2)};
-         reflectedLight.directDiffuse *= ${directScale.toFixed(2)};`,
+         // Crisp morning golden-sun vs cool mountain-shadow balustrade/step contrast (matches act2_target_b!)
+         reflectedLight.indirectDiffuse *= vec3(0.76, 0.84, 0.96) * ${indirectScale.toFixed(2)};
+         reflectedLight.directDiffuse *= vec3(1.16, 1.07, 0.92) * ${directScale.toFixed(2)};`,
       );
   };
   mat.customProgramCacheKey = () => cacheKey;
@@ -395,18 +395,18 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
       const micro = vnoise(u * 32, v * 64, 32, 64) * 0.55 + vnoise(u * 96, v * 192, 96, 192) * 0.45;
       hBuf[y * W + x] = h * 0.86 + micro * 0.14;
 
-      // Unified weathered warm-grey Wudang bluestone matching flanking steps seamlessly (ZERO purple-indigo bed & ZERO glaring white rim!)
-      const ao = 0.46 + 0.54 * h;
-      const weather = 0.9 + (micro - 0.5) * 0.2;
+      // Unified weathered warm-grey Wudang bluestone matching flanking steps seamlessly (ZERO purple-indigo cast & ZERO glaring white rim!)
+      const ao = 0.54 + 0.46 * h;
+      const weather = 0.92 + (micro - 0.5) * 0.18;
       const tone = ao * weather;
-      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(206 * tone)));
-      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(202 * tone)));
-      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(190 * tone)));
+      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(216 * tone)));
+      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(209 * tone)));
+      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(192 * tone)));
       dImg.data[idx + 3] = 255;
 
       const rv = Math.min(
         255,
-        Math.max(198, Math.round((0.96 - h * 0.12 + (0.5 - micro) * 0.06) * 255)),
+        Math.max(204, Math.round((0.97 - h * 0.1 + (0.5 - micro) * 0.05) * 255)),
       );
       gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
       gImg.data[idx + 3] = 255;
@@ -414,7 +414,7 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   }
   dCtx.putImageData(dImg, 0, 0);
   gCtx.putImageData(gImg, 0, 0);
-  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 12.2, false, false);
+  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 13.0, false, false);
 
   return {
     map: toTex(diffCv, true, maxAniso, false),

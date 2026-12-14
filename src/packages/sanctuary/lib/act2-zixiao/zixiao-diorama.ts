@@ -186,22 +186,22 @@ export function buildZixiaoRoyalPlaza({
   riserRough.repeat.set(3.4, 1.3);
   riserRough.needsUpdate = true;
 
-  // Weathered Mossy Grey Wudang Bluestone Ashlar suite with liberated directional cast-shadow contrast (ZERO flat pinkish-lavender!)
+  // Weathered Mossy Grey Wudang Bluestone Ashlar suite with crisp sunlit golden-stone vs cool shadow-map balustrade/step contrast!
   const hanbaiyuPanelMat = applyWudangBluestoneCraftShader(
     new THREE.MeshStandardMaterial({
       map: materials.balustradeDiff,
       normalMap: materials.balustradeNor,
       normalScale: new THREE.Vector2(1.95, 1.95),
-      color: 0x9fa39e,
-      roughness: 0.88,
+      color: 0xadaba0,
+      roughness: 0.89,
       metalness: 0.0,
-      envMapIntensity: 0.14,
+      envMapIntensity: 0.1,
     }),
     {
-      cacheKey: 'wudang_act2_bal_panel_v1',
+      cacheKey: 'wudang_act2_bal_panel_v2',
       baseY: TERRACE2_Y,
-      indirectScale: 0.5,
-      directScale: 1.32,
+      indirectScale: 0.36,
+      directScale: 1.64,
       mossGain: 0.22,
       mortarGain: 0.12,
     },
@@ -212,16 +212,16 @@ export function buildZixiaoRoyalPlaza({
       normalMap: ashlarNor,
       normalScale: new THREE.Vector2(1.65, 1.65),
       roughnessMap: ashlarRough,
-      color: 0x999d98,
-      roughness: 0.88,
+      color: 0xa7a59b,
+      roughness: 0.89,
       metalness: 0.0,
-      envMapIntensity: 0.14,
+      envMapIntensity: 0.1,
     }),
     {
-      cacheKey: 'wudang_act2_stone_cap_v1',
+      cacheKey: 'wudang_act2_stone_cap_v2',
       baseY: TERRACE2_Y,
-      indirectScale: 0.48,
-      directScale: 1.34,
+      indirectScale: 0.36,
+      directScale: 1.66,
       mossGain: 0.24,
       mortarGain: 0.2,
     },
@@ -233,17 +233,17 @@ export function buildZixiaoRoyalPlaza({
       normalMap: riserNor,
       normalScale: new THREE.Vector2(1.9, 1.9),
       roughnessMap: riserRough,
-      color: 0x525759,
+      color: 0x56595a,
       roughness: 0.94,
       metalness: 0.0,
-      envMapIntensity: 0.1,
+      envMapIntensity: 0.08,
     }),
     {
-      cacheKey: 'wudang_act2_riser_wall_v1',
+      cacheKey: 'wudang_act2_riser_wall_v2',
       baseY: TERRACE2_Y,
-      indirectScale: 0.44,
-      directScale: 1.18,
-      mossGain: 0.34,
+      indirectScale: 0.34,
+      directScale: 1.38,
+      mossGain: 0.32,
       mortarGain: 0.28,
     },
   );
@@ -253,16 +253,16 @@ export function buildZixiaoRoyalPlaza({
       normalMap: ashlarNor,
       normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: ashlarRough,
-      color: 0xa2a59f,
-      roughness: 0.86,
+      color: 0xb4b1a6,
+      roughness: 0.88,
       metalness: 0.0,
-      envMapIntensity: 0.14,
+      envMapIntensity: 0.09,
     }),
     {
-      cacheKey: 'wudang_act2_stair_tread_v1',
+      cacheKey: 'wudang_act2_stair_tread_v2',
       baseY: TERRACE2_Y,
-      indirectScale: 0.46,
-      directScale: 1.38,
+      indirectScale: 0.34,
+      directScale: 1.72,
       mossGain: 0.18,
       mortarGain: 0.22,
     },
@@ -273,20 +273,20 @@ export function buildZixiaoRoyalPlaza({
     new THREE.MeshStandardMaterial({
       map: danbiMaps.map,
       normalMap: danbiMaps.normalMap,
-      normalScale: new THREE.Vector2(2.35, 2.35),
+      normalScale: new THREE.Vector2(2.45, 2.45),
       roughnessMap: danbiMaps.roughnessMap,
       vertexColors: true,
-      color: 0xa6a59d,
-      roughness: 0.91,
+      color: 0xb2afa3,
+      roughness: 0.93,
       metalness: 0.0,
-      envMapIntensity: 0.1,
+      envMapIntensity: 0.06,
     }),
     {
-      cacheKey: 'wudang_act2_danbi_relief_v3',
+      cacheKey: 'wudang_act2_danbi_relief_v4',
       baseY: TERRACE2_Y,
-      indirectScale: 0.48,
-      directScale: 1.38,
-      mossGain: 0.16,
+      indirectScale: 0.36,
+      directScale: 1.72,
+      mossGain: 0.14,
       mortarGain: 0.02,
     },
   );
@@ -910,21 +910,21 @@ export function buildZixiaoRoyalPlaza({
           float alpha = rawAlpha * uOpacity;
 
           if (alpha < 0.015) discard;
-          // Harmonize icy-blue snow karst peaks into warm Qingdai misty Wudang forested limestone ranges!
+          // Harmonize background mountain ranges into unified lush verdant-ochre misty Wudang geology (ZERO icy alpine snow peaks!)
           if (uWarmGrade > 0.01) {
             float luma = dot(col, vec3(0.30, 0.59, 0.11));
-            vec3 qingdai = mix(vec3(0.20, 0.27, 0.20), vec3(0.75, 0.72, 0.62), smoothstep(0.08, 0.88, luma));
-            vec3 warmed = vec3(col.r * 1.15, col.g * 1.08, col.b * 0.72);
-            col = mix(col, mix(warmed, qingdai, 0.58), uWarmGrade);
+            vec3 verdantWudang = mix(vec3(0.11, 0.20, 0.13), vec3(0.64, 0.63, 0.53), smoothstep(0.06, 0.90, luma));
+            vec3 warmed = vec3(col.r * 1.12, col.g * 1.10, col.b * 0.68);
+            col = mix(col, mix(warmed, verdantWudang, 0.68), uWarmGrade);
           }
-          // Crisp stratified Wudang karst peaks with organic wavy mountain-valley mist fade (ZERO vertical cut seams & ZERO flat white horizontal fog wall!)
-          float ridgeLight = smoothstep(0.30, 0.92, vUv.y);
+          // Grounded stratified Wudang karst peaks descending solidly into forested valleys (ZERO floating rock cutoffs!)
+          float ridgeLight = smoothstep(0.28, 0.92, vUv.y);
           float drift = sin(vUv.x * 3.8 + uTime * 0.12) * 0.5 + 0.5;
-          col = mix(col, col * vec3(1.06, 1.04, 0.95), ridgeLight * 0.52);
+          col = mix(col, col * vec3(1.08, 1.05, 0.92), ridgeLight * 0.54);
           col *= (0.94 + 0.06 * drift * ridgeLight);
           float sideFeather = smoothstep(0.0, 0.05, vUv.x) * smoothstep(0.0, 0.05, 1.0 - vUv.x);
-          float mistWave = sin(vUv.x * 11.0 + uTime * 0.05) * 0.035 + sin(vUv.x * 23.0 + 1.4) * 0.020;
-          float baseFeather = smoothstep(0.01, 0.16, vUv.y + mistWave);
+          float mistWave = sin(vUv.x * 11.0 + uTime * 0.05) * 0.025 + sin(vUv.x * 23.0 + 1.4) * 0.014;
+          float baseFeather = smoothstep(0.0, 0.10, vUv.y + mistWave);
           alpha *= sideFeather * baseFeather * (1.0 - smoothstep(0.18, 0.78, uPassThrough));
           col *= mix(1.0, 0.50, uInspectMix);
 
@@ -1024,20 +1024,21 @@ export function buildZixiaoRoyalPlaza({
       uniform float uOpacity;
       varying vec2 vUv;
       void main() {
-        // Razor-crisp narrow diagonal golden morning crepuscular shafts grazing upper-left eave (ZERO milky white pine smog!)
-        vec2 origin = vec2(0.04, 1.18);
+        // Airy multi-strand delicate golden morning light filaments grazing past upper-left eaves (ZERO blunt grey-white fog cone!)
+        vec2 origin = vec2(0.02, 1.24);
         vec2 d = vUv - origin;
         float dist = length(d);
         float ang = atan(d.x, max(-d.y, 0.05));
-        float s1 = 0.5 + 0.5 * sin(ang * 24.0 + uTime * 0.08 + 0.3);
-        float s2 = 0.5 + 0.5 * sin(ang * 38.0 - uTime * 0.05 + 1.8);
-        float shafts = pow(max(s1, 0.0001), 6.5) * 0.72 + pow(max(s2, 0.0001), 5.4) * 0.28;
-        float distFade = smoothstep(0.10, 0.38, dist) * (1.0 - smoothstep(0.54, 1.18, dist));
+        float s1 = 0.5 + 0.5 * sin(ang * 32.0 + uTime * 0.07 + 0.4);
+        float s2 = 0.5 + 0.5 * sin(ang * 52.0 - uTime * 0.05 + 1.9);
+        float s3 = 0.5 + 0.5 * cos(ang * 18.0 + 1.1);
+        float shafts = pow(max(s1, 0.0001), 4.6) * 0.56 + pow(max(s2, 0.0001), 4.2) * 0.28 + pow(max(s3, 0.0001), 5.0) * 0.16;
+        float distFade = smoothstep(0.12, 0.38, dist) * (1.0 - smoothstep(0.58, 1.18, dist));
         float boxFade = smoothstep(0.08, 0.28, vUv.x) * smoothstep(0.08, 0.28, 1.0 - vUv.x)
-                      * smoothstep(0.08, 0.30, vUv.y) * smoothstep(0.08, 0.34, 1.0 - vUv.y);
-        float a = shafts * distFade * boxFade * 0.42 * uOpacity;
+                      * smoothstep(0.08, 0.30, vUv.y) * smoothstep(0.08, 0.36, 1.0 - vUv.y);
+        float a = shafts * distFade * boxFade * 0.40 * uOpacity;
         if (a < 0.004) discard;
-        vec3 col = mix(vec3(1.0, 0.84, 0.48), vec3(1.0, 0.94, 0.76), smoothstep(0.28, 0.86, shafts));
+        vec3 col = mix(vec3(1.0, 0.85, 0.48), vec3(1.0, 0.96, 0.80), smoothstep(0.24, 0.82, shafts));
         gl_FragColor = vec4(col, a);
       }
     `,
@@ -1049,9 +1050,9 @@ export function buildZixiaoRoyalPlaza({
     readonly rot: readonly [number, number, number];
     readonly size: readonly [number, number];
   }[] = [
-    // Crisp golden sunbeams streaming seamlessly from upper-left sky past the shadowed upper-left roof eave (ZERO top cutoff line!)
-    { pos: [-10.8, TERRACE2_Y + 12.6, -95.2], rot: [0.0, 0.06, 0.64], size: [14.5, 20.5] },
-    { pos: [-13.8, TERRACE2_Y + 14.6, -103.0], rot: [0.0, 0.1, 0.7], size: [17.5, 22.0] },
+    // Gossamer golden morning crepuscular rays slicing delicately across shadowed upper-left roof eaves!
+    { pos: [-11.0, TERRACE2_Y + 13.4, -95.2], rot: [0.0, 0.06, 0.66], size: [15.5, 21.5] },
+    { pos: [-14.0, TERRACE2_Y + 15.0, -103.0], rot: [0.0, 0.1, 0.7], size: [18.0, 22.5] },
   ];
   const sunbeamMeshes = sunbeamSpecs.map((sb) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sb.size[0], sb.size[1]), sunbeamMat);
@@ -1062,38 +1063,37 @@ export function buildZixiaoRoyalPlaza({
     return m;
   });
 
-  // Towering Non-Mirrored Stratified Wudang Zhanqi Peak Massifs:
-  // Warm Qingdai morning harmony unifying left karst peaks & right granite crags (ZERO icy snow-blue mismatch & ZERO smeared midground blur!)
+  // Towering Grounded Unified Wudang Stratified Sandstone Massifs (Zhanqi Peak right + softer mist-veiled Wudang peak left — ZERO icy snow peaks & ZERO flat grey fog wall!)
   const peakMat = makeFoliageOrPeakMat(blankTex, {
-    fogScale: 0.16,
+    fogScale: 0.17,
     isPeak: true,
     flipX: false,
-    uvRange: [0.02, 0.98, 0.24, 0.98],
-    warmGrade: 0.45,
+    uvRange: [0.04, 0.96, 0.24, 0.96],
+    warmGrade: 0.92,
   });
-  // Left broad forested Wudang karst peaks warmed to Qingdai morning mist (ZERO cold glacial cyan!)
+  // Left recessed misty Wudang stratified sandstone massif (unified authentic Wudang geology, softer morning mist distance than Zhanqi Peak right!)
   const shoulderMatL = makeFoliageOrPeakMat(blankTex, {
-    fogScale: 0.13,
+    fogScale: 0.22,
     isPeak: true,
     flipX: true,
-    uvRange: [0.36, 0.98, 0.22, 0.96],
-    warmGrade: 0.85,
+    uvRange: [0.28, 0.96, 0.16, 0.98],
+    warmGrade: 0.28,
   });
-  // Right monumental sheer sunlit Wudang granite cliff monolith (natural sky gap at u=0.22 -> ZERO vertical cut seam!)
+  // Right monumental towering sunlit Wudang Zhanqi Peak sandstone massif rising solidly from forested foothills above upper-right roof!
   const shoulderMatR = makeFoliageOrPeakMat(blankTex, {
-    fogScale: 0.11,
+    fogScale: 0.1,
     isPeak: true,
     flipX: false,
     uvRange: [0.22, 0.96, 0.16, 0.98],
-    warmGrade: 0.12,
+    warmGrade: 0.08,
   });
-  // Distant serrated hazy Wudang mountain ridge warmed to match Zhanqi Peak
+  // Distant verdant misty Wudang mountain ridge weaving organically behind the cliffs
   const farRangeMatR = makeFoliageOrPeakMat(blankTex, {
-    fogScale: 0.18,
+    fogScale: 0.2,
     isPeak: true,
     flipX: false,
-    uvRange: [0.44, 0.98, 0.24, 0.95],
-    warmGrade: 0.82,
+    uvRange: [0.42, 0.98, 0.24, 0.94],
+    warmGrade: 0.94,
   });
 
   function ensureBackdropTextures(): void {
@@ -1108,15 +1108,15 @@ export function buildZixiaoRoyalPlaza({
     const cliffT = loadLazyTex('/real_v7/zixiao_diorama/wudang_canyon_cliff.webp', true);
     hallMat.uniforms.uMap.value = ht;
     hallMat.uniforms.uDepthMap.value = hdt;
-    // Use crisp high-res forested karst mountain texture for continuous foothills (replaces blurry low-res zixiao_zhanqi_peak strip!)
+    // Unified authentic Wudang geology: lush verdant forested karst foothills + grounded sunlit stratified sandstone cliffs on BOTH left (recessed misty) & right (towering Zhanqi Peak)!
     peakMat.uniforms.uMap.value = karstT;
-    shoulderMatL.uniforms.uMap.value = karstT;
+    shoulderMatL.uniforms.uMap.value = cliffT;
     shoulderMatR.uniforms.uMap.value = cliffT;
     farRangeMatR.uniforms.uMap.value = karstT;
     lazyLoadedTexs.push(ht, hdt, pkt, karstT, cliffT);
   }
 
-  // Use crisp detailed karst foothills (replacing stretched low-res zixiao_zhanqi_peak blur behind right side-hall!)
+  // Deep verdant forested valley foothills weaving continuously behind the hall & side-halls
   const PEAK_ARC_R = 56.0;
   const PEAK_ARC_RAD = 1.85;
   const peakGeo = new THREE.CylinderGeometry(
@@ -1134,17 +1134,17 @@ export function buildZixiaoRoyalPlaza({
   peakMesh.renderOrder = 1;
   root.add(peakMesh);
 
-  // Towering Sunlit Stratified Zhanqi Peak Granite Cliff Massifs (natural sky gap on left edge -> ZERO vertical cut seams!)
-  const cliffShoulderL = new THREE.Mesh(new THREE.PlaneGeometry(44.0, 29.0), shoulderMatL);
-  cliffShoulderL.position.set(-22.8, TERRACE2_Y + 17.6, -118.0);
+  // Towering Grounded Stratified Zhanqi Peak Massifs (right towering sunlit crag rises solidly from foothills above upper-right roof; left misty pine-crowned Wudang peak balances Shot A & B!)
+  const cliffShoulderL = new THREE.Mesh(new THREE.PlaneGeometry(45.0, 31.5), shoulderMatL);
+  cliffShoulderL.position.set(-20.4, TERRACE2_Y + 19.2, -122.0);
   cliffShoulderL.rotation.y = 0.16;
   cliffShoulderL.renderOrder = 1;
-  const cliffShoulderR = new THREE.Mesh(new THREE.PlaneGeometry(46.0, 29.5), shoulderMatR);
-  cliffShoulderR.position.set(25.2, TERRACE2_Y + 17.6, -117.5);
+  const cliffShoulderR = new THREE.Mesh(new THREE.PlaneGeometry(50.0, 34.5), shoulderMatR);
+  cliffShoulderR.position.set(22.6, TERRACE2_Y + 19.6, -116.0);
   cliffShoulderR.rotation.y = -0.16;
   cliffShoulderR.renderOrder = 1;
-  const cliffRangeR = new THREE.Mesh(new THREE.PlaneGeometry(46.0, 26.0), farRangeMatR);
-  cliffRangeR.position.set(20.0, TERRACE2_Y + 18.2, -124.5);
+  const cliffRangeR = new THREE.Mesh(new THREE.PlaneGeometry(48.0, 26.0), farRangeMatR);
+  cliffRangeR.position.set(18.0, TERRACE2_Y + 16.5, -128.0);
   cliffRangeR.rotation.y = -0.14;
   cliffRangeR.renderOrder = 1;
   root.add(cliffShoulderL, cliffShoulderR, cliffRangeR);
