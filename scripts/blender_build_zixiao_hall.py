@@ -231,31 +231,22 @@ def generate_hall_textures(tex_dir: Path):
     lat_graded[:, :, 2] = lat_graded[:, :, 2] * 0.28 * wood_mult
     lat_graded = np.clip(lat_graded * ao_v[..., None], 0, 255)
 
-    # Warm candlelit inner-bay lattice variant (soft amber temple glow peeking through upper lattice pane!)
-    xx_l = np.linspace(0.0, 1.0, 384, dtype=np.float32)[None, :]
-    glow_win = (
-        np.exp(-((xx_l - 0.5) / 0.34) ** 2)
-        * np.exp(-((yy_l - 0.42) / 0.16) ** 2)
-        * np.clip(1.0 - cavity * 1.15, 0.0, 1.0)
-    )
+    # Keep all flanking lattice leaves authentic carved weathered Ming cinnabar wood (ZERO fake peach spotlight ovals!)
     lat_lit = lat_graded.copy()
-    lat_lit[:, :, 0] = np.clip(lat_lit[:, :, 0] + glow_win * 165.0, 0, 255)
-    lat_lit[:, :, 1] = np.clip(lat_lit[:, :, 1] + glow_win * 96.0, 0, 255)
-    lat_lit[:, :, 2] = np.clip(lat_lit[:, :, 2] + glow_win * 30.0, 0, 255)
 
     lat_nor = _height_to_normal(lat_lum, strength=4.0)
     p_lat_b = tex_dir / "hall_lattice_base.jpg"
     p_lat_lit = tex_dir / "hall_lattice_lit.jpg"
     p_lat_n = tex_dir / "hall_lattice_nor.jpg"
-    Image.fromarray(lat_graded.astype(np.uint8), mode="RGB").save(p_lat_b, quality=92)
-    Image.fromarray(lat_lit.astype(np.uint8), mode="RGB").save(p_lat_lit, quality=92)
+    Image.fromarray(lat_graded.astype(np.uint8)).save(p_lat_b, quality=92)
+    Image.fromarray(lat_lit.astype(np.uint8)).save(p_lat_lit, quality=92)
     lat_nor.save(p_lat_n, quality=88)
 
     # -------------------------------------------------------------------------
-    # C. REAL GLAZED PEACOCK-TURQUOISE CERAMIC ROOF TILES (from baked PBR!)
+    # C. REAL GLAZED PEACOCK-TURQUOISE CERAMIC ROOF TILES (anti-aliased satin!)
     # -------------------------------------------------------------------------
     im_tile_d = Image.open(src_tile_d).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
-    im_tile_n = Image.open(src_tile_n).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+    im_tile_n = Image.open(src_tile_n).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(radius=0.85))
     # Rich jewel peacock-turquoise ceramic calibration matching act2_target_a/b
     t_arr = np.asarray(im_tile_d, dtype=np.float32)
     t_arr[:, :, 0] *= 0.80
@@ -263,7 +254,7 @@ def generate_hall_textures(tex_dir: Path):
     t_arr[:, :, 2] *= 1.06
     p_tile_b = tex_dir / "hall_glazed_tile_base.jpg"
     p_tile_n = tex_dir / "hall_glazed_tile_nor.jpg"
-    Image.fromarray(np.uint8(np.clip(t_arr, 0, 255)), mode="RGB").save(p_tile_b, quality=92)
+    Image.fromarray(np.uint8(np.clip(t_arr, 0, 255))).save(p_tile_b, quality=92)
     im_tile_n.save(p_tile_n, quality=90)
 
     # -------------------------------------------------------------------------
@@ -282,12 +273,12 @@ def generate_hall_textures(tex_dir: Path):
     im_wall_n.save(p_wall_n, quality=88)
 
     # -------------------------------------------------------------------------
-    # E. REAL MING HEXI CAIHUA (和玺彩画) PAINTED BEAM FRIEZE (shadowed under eaves!)
+    # E. REAL MING HEXI CAIHUA (和玺彩画) PAINTED BEAM FRIEZE (readable under warm eave bounce!)
     # -------------------------------------------------------------------------
     im_ch = Image.open(src_caihua).convert("RGB").resize((1024, 256), Image.Resampling.LANCZOS)
-    ch_arr = np.asarray(im_ch, dtype=np.float32) * 0.72  # calibrated for shadowed under-eave depth
+    ch_arr = np.asarray(im_ch, dtype=np.float32) * 0.90
     p_caihua = tex_dir / "hall_hexi_caihua.jpg"
-    Image.fromarray(np.uint8(np.clip(ch_arr, 0, 255)), mode="RGB").save(p_caihua, quality=92)
+    Image.fromarray(np.uint8(np.clip(ch_arr, 0, 255))).save(p_caihua, quality=92)
 
     # -------------------------------------------------------------------------
     # F. HONED IMPERIAL SANCTUARY FLOOR TILES ("金砖墁地")
@@ -503,17 +494,41 @@ def add_cylinder(bm, cx, cy, z0, z1, r_bot, r_top, segs=14):
 #     Curve-Hugging Cedar Rafters 檐椽 + Curved Hip Ridges + Guardian Beasts +
 #     Sculpted Coiled Ceramic Dragon-Fish Chiwen 鸱吻!)
 # ---------------------------------------------------------------------------
+def add_ridge_beast(bm, uv_layer, p, yaw, scale=1.0, is_lead=False):
+    """Sculpted upright 3D Ming hip-ridge guardian beast (仙人骑凤 / 脊兽) with distinct tiered silhouette (24 tris)."""
+    h_base = 0.085 * scale
+    w_base = 0.105 * scale
+    add_box(bm, p.x, p.y, p.z + h_base * 0.5, w_base, w_base * 1.35, h_base, rot_euler=(0, 0, yaw))
+    if is_lead:
+        # Immortal riding phoenix (仙人骑凤) — taller iconic lead figurine at hip tip
+        body_h = 0.34 * scale
+        add_box(bm, p.x, p.y, p.z + h_base + body_h * 0.48, 0.095 * scale, 0.18 * scale, body_h, rot_euler=(0, 0, yaw))
+        head_h = 0.14 * scale
+        ox = math.cos(yaw) * 0.03 * scale
+        oy = math.sin(yaw) * 0.03 * scale
+        add_box(bm, p.x + ox, p.y + oy, p.z + h_base + body_h + head_h * 0.38, 0.08 * scale, 0.11 * scale, head_h, rot_euler=(0, 0, yaw))
+    else:
+        # Crouching horned ridge beast (龙/凤/狮子/天马/海马/狻猊) with upright head crest
+        body_h = 0.22 * scale
+        add_box(bm, p.x, p.y, p.z + h_base + body_h * 0.45, 0.092 * scale, 0.145 * scale, body_h, rot_euler=(0, 0, yaw))
+        crest_h = 0.11 * scale
+        ox = math.cos(yaw) * 0.025 * scale
+        oy = math.sin(yaw) * 0.025 * scale
+        add_box(bm, p.x + ox, p.y + oy, p.z + h_base + body_h + crest_h * 0.36, 0.072 * scale, 0.088 * scale, crest_h, rot_euler=(0, 0, yaw))
+
+
 def build_ming_hip_roof_bmesh(
-    bm_tiles, bm_trim, bm_soffit,
+    bm_tiles, bm_trim, bm_soffit, bm_rafters,
     y_center, x_top_half, y_top_half, x_eave_half, y_eave_half,
     z_eave, z_top, upkick=0.52, corner_flare=0.26, ridge_sag=0.14,
     tile_uv_scale=0.52, add_main_ridge=True, is_xieshan=False,
-    front_ribs=46, side_ribs=14, front_rafters=36, side_rafters=12,
-    beast_count=6,
+    front_ribs=42, side_ribs=10, front_rafters=38, side_rafters=12,
+    beast_count=7,
 ):
     uv_t = bm_tiles.loops.layers.uv.verify()
     uv_tr = bm_trim.loops.layers.uv.verify()
     uv_s = bm_soffit.loops.layers.uv.verify()
+    uv_r = bm_rafters.loops.layers.uv.verify()
 
     s_steps = 7
     u_steps_x = 16
@@ -594,9 +609,9 @@ def build_ming_hip_roof_bmesh(
             except ValueError:
                 pass
 
-    # B. Sculpted Smooth 4-Point Rounded 3D Cylindrical Barrel-Tile Ribs (筒瓦) + Round Drip-Tile Ends (瓦当)
-    rib_r = 0.074
-    rib_h = 0.125
+    # B. Sculpted Smooth 3-Point Arched 3D Cylindrical Barrel-Tile Ribs (筒瓦) + Drip-Tile Ends (瓦当)
+    rib_r = 0.076
+    rib_h = 0.132
     front_rib_segs = 5 if is_xieshan else 4
     for ri in range(front_ribs):
         u = -0.96 + 1.92 * (ri / max(1, front_ribs - 1))
@@ -606,13 +621,12 @@ def build_ming_hip_roof_bmesh(
             p = roof_pt("front", u, s, 0.0)
             ring = [
                 bm_tiles.verts.new((p.x - rib_r, p.y, p.z + 0.004)),
-                bm_tiles.verts.new((p.x - rib_r * 0.48, p.y, p.z + rib_h)),
-                bm_tiles.verts.new((p.x + rib_r * 0.48, p.y, p.z + rib_h)),
+                bm_tiles.verts.new((p.x, p.y, p.z + rib_h)),
                 bm_tiles.verts.new((p.x + rib_r, p.y, p.z + 0.004)),
             ]
             if prev_ring is not None:
                 u_t = (ri / max(1, front_ribs - 1)) * (x_eave_half * 2.0) * tile_uv_scale
-                for j in range(3):
+                for j in range(2):
                     try:
                         f = bm_tiles.faces.new([prev_ring[j], ring[j], ring[j + 1], prev_ring[j + 1]])
                         for lp in f.loops:
@@ -627,7 +641,7 @@ def build_ming_hip_roof_bmesh(
             @ Matrix.Rotation(math.pi * 0.5, 4, "X")
         )
         ret = bmesh.ops.create_cone(
-            bm_trim, cap_ends=True, cap_tris=False, segments=6,
+            bm_trim, cap_ends=True, cap_tris=False, segments=5,
             radius1=0.078, radius2=0.078, depth=0.11, matrix=m_wd
         )
         for v in ret["verts"]:
@@ -641,17 +655,16 @@ def build_ming_hip_roof_bmesh(
         for ri in range(side_ribs):
             u = -0.90 + 1.80 * (ri / max(1, side_ribs - 1))
             prev_ring = None
-            for k in range(5):
-                s = k / 4.0
+            for k in range(4):
+                s = k / 3.0
                 p = roof_pt(side, u, s, 0.0)
                 ring = [
                     bm_tiles.verts.new((p.x, p.y - rib_r, p.z + 0.004)),
-                    bm_tiles.verts.new((p.x, p.y - rib_r * 0.48, p.z + rib_h)),
-                    bm_tiles.verts.new((p.x, p.y + rib_r * 0.48, p.z + rib_h)),
+                    bm_tiles.verts.new((p.x, p.y, p.z + rib_h)),
                     bm_tiles.verts.new((p.x, p.y + rib_r, p.z + 0.004)),
                 ]
                 if prev_ring is not None:
-                    for j in range(3):
+                    for j in range(2):
                         try:
                             f = bm_tiles.faces.new([prev_ring[j], ring[j], ring[j + 1], prev_ring[j + 1]])
                             for lp in f.loops:
@@ -665,7 +678,7 @@ def build_ming_hip_roof_bmesh(
                 @ Matrix.Rotation(math.pi * 0.5, 4, "Y")
             )
             ret = bmesh.ops.create_cone(
-                bm_trim, cap_ends=True, cap_tris=False, segments=6,
+                bm_trim, cap_ends=True, cap_tris=False, segments=5,
                 radius1=0.072, radius2=0.072, depth=0.10, matrix=m_wd
             )
             for v in ret["verts"]:
@@ -673,61 +686,99 @@ def build_ming_hip_roof_bmesh(
                     for lp in f.loops:
                         lp[uv_tr].uv = (0.5, 0.5)
 
-    # C. Snug Flush-Mounted Dark-Cedar Eave Rafters (檐椽) hugged directly onto solid soffit underside (ZERO sky gaps!)
-    r_w, r_h = 0.046, 0.056
-    for i in range(front_rafters):
-        u = -0.90 + 1.80 * (i / max(1, front_rafters - 1))
-        prev_r = None
-        for k in range(4):
-            s = 0.44 + 0.49 * (k / 3.0)
-            # Top of rafter embeds 2cm INTO solid dark-cedar soffit -> 100% solid architectural underside, zero floating ribs!
-            p = roof_pt("front", u, s, thick + 0.014)
-            ring = [
-                bm_soffit.verts.new((p.x - r_w, p.y, p.z + r_h * 0.45)),
-                bm_soffit.verts.new((p.x - r_w, p.y, p.z - r_h * 0.55)),
-                bm_soffit.verts.new((p.x + r_w, p.y, p.z - r_h * 0.55)),
-                bm_soffit.verts.new((p.x + r_w, p.y, p.z + r_h * 0.45)),
-            ]
-            if prev_r is not None:
-                for j in range(4):
-                    jn = (j + 1) % 4
-                    try:
-                        f = bm_soffit.faces.new([prev_r[j], prev_r[jn], ring[jn], ring[j]])
-                        for lp in f.loops:
-                            lp[uv_s].uv = (u, s)
-                    except ValueError:
-                        pass
-            prev_r = ring
+    # C. Prominent Exposed Warm-Cedar Eave Rafters (檐椽 + 飞椽) + Fanning Corner Wing Rafters (翼角椽)
+    #    + Transverse Eave Purlins (桁檩) — COMPLETELY ELIMINATES bare flat soffit triangles!
+    def add_rafter_beam(p0, p1, half_w=0.056, h_drop=0.105):
+        vdir = p1 - p0
+        vlen = vdir.length
+        if vlen < 1e-4:
+            return
+        vdir /= vlen
+        right = vdir.cross(Vector((0.0, 0.0, 1.0)))
+        if right.length < 1e-4:
+            right = Vector((1.0, 0.0, 0.0))
+        else:
+            right.normalize()
+        up = right.cross(vdir).normalized()
+        pts0 = [
+            p0 - right * half_w + up * 0.025,
+            p0 - right * half_w - up * h_drop,
+            p0 + right * half_w - up * h_drop,
+            p0 + right * half_w + up * 0.025,
+        ]
+        pts1 = [
+            p1 - right * half_w + up * 0.025,
+            p1 - right * half_w - up * h_drop,
+            p1 + right * half_w - up * h_drop,
+            p1 + right * half_w + up * 0.025,
+        ]
+        v0 = [bm_rafters.verts.new(pt) for pt in pts0]
+        v1 = [bm_rafters.verts.new(pt) for pt in pts1]
+        for j in range(4):
+            jn = (j + 1) % 4
+            try:
+                f = bm_rafters.faces.new([v0[j], v0[jn], v1[jn], v1[j]])
+                for lp in f.loops:
+                    lp[uv_r].uv = (j * 0.25, 0.5)
+            except ValueError:
+                pass
+        # End cap at eave tip so exposed square rafter tips catch warm morning bounce!
+        try:
+            fe = bm_rafters.faces.new([v1[0], v1[3], v1[2], v1[1]])
+            for lp in fe.loops:
+                lp[uv_r].uv = (0.5, 0.5)
+        except ValueError:
+            pass
 
+    # Front radiating rafters spanning deep under-eave soffit all the way out to eave lip (s = 0.24..0.98)
+    for i in range(front_rafters):
+        u = -0.94 + 1.88 * (i / max(1, front_rafters - 1))
+        p_a = roof_pt("front", u, 0.24, thick + 0.01)
+        p_b = roof_pt("front", u, 0.64, thick + 0.01)
+        p_c = roof_pt("front", u, 0.98, thick + 0.01)
+        add_rafter_beam(p_a, p_b, half_w=0.056, h_drop=0.105)
+        add_rafter_beam(p_b, p_c, half_w=0.052, h_drop=0.105)
+
+    # Side exposed rafters
     for side in ("left", "right"):
         for i in range(side_rafters):
-            u = -0.84 + 1.68 * (i / max(1, side_rafters - 1))
-            prev_r = None
-            for k in range(3):
-                s = 0.46 + 0.45 * (k / 2.0)
-                p = roof_pt(side, u, s, thick + 0.014)
-                ring = [
-                    bm_soffit.verts.new((p.x, p.y - r_w, p.z + r_h * 0.45)),
-                    bm_soffit.verts.new((p.x, p.y - r_w, p.z - r_h * 0.55)),
-                    bm_soffit.verts.new((p.x, p.y + r_w, p.z - r_h * 0.55)),
-                    bm_soffit.verts.new((p.x, p.y + r_w, p.z + r_h * 0.45)),
-                ]
-                if prev_r is not None:
-                    for j in range(4):
-                        jn = (j + 1) % 4
-                        try:
-                            f = bm_soffit.faces.new([prev_r[j], prev_r[jn], ring[jn], ring[j]])
-                            for lp in f.loops:
-                                lp[uv_s].uv = (u, s)
-                        except ValueError:
-                            pass
-                prev_r = ring
+            u = -0.88 + 1.76 * (i / max(1, side_rafters - 1))
+            p_a = roof_pt(side, u, 0.30, thick + 0.01)
+            p_b = roof_pt(side, u, 0.96, thick + 0.01)
+            add_rafter_beam(p_a, p_b, half_w=0.054, h_drop=0.10)
+
+    # Fanning diagonal corner wing rafters (扇形翼角椽) + main corner diagonal beam (老角梁/仔角梁)
+    # filling BOTH front left & right flared upturned corner triangles!
+    for sx in (-1.0, 1.0):
+        origin_c = roof_pt("front", sx * 0.80, 0.34, thick + 0.015)
+        # Heavy diagonal corner beam (角梁) reaching the tip
+        corner_tip = roof_pt("front", sx * 1.0, 0.99, thick + 0.025)
+        add_rafter_beam(origin_c, corner_tip, half_w=0.095, h_drop=0.15)
+        # 5 fanning wing rafters on front corner flare + 4 on side corner flare
+        for fi in range(5):
+            uf = sx * (0.86 + 0.13 * (fi / 4.0))
+            pt_tip = roof_pt("front", uf, 0.98, thick + 0.01)
+            add_rafter_beam(origin_c, pt_tip, half_w=0.048, h_drop=0.098)
+        side_name = "left" if sx < 0 else "right"
+        for fi in range(4):
+            us = -0.96 + 0.24 * (fi / 3.0) if sx > 0 else 0.96 - 0.24 * (fi / 3.0)
+            pt_tip = roof_pt(side_name, us, 0.98, thick + 0.01)
+            add_rafter_beam(origin_c, pt_tip, half_w=0.048, h_drop=0.098)
+
+    # Transverse stepped eave purlins (挑檐桁 & 正心桁) crossing under front rafters for crisp architectural grid!
+    for s_purlin in (0.48, 0.78):
+        for k in range(10):
+            u0 = -0.96 + 1.92 * (k / 10.0)
+            u1 = -0.96 + 1.92 * ((k + 1) / 10.0)
+            p0 = roof_pt("front", u0, s_purlin, thick + 0.065)
+            p1 = roof_pt("front", u1, s_purlin, thick + 0.065)
+            add_rafter_beam(p0, p1, half_w=0.075, h_drop=0.115)
 
     # Solid dark-cedar underside shadow ceiling sealing the entire roof interior cavity (prevents any sky leak under eaves!)
     c_bot_z = z_eave + 0.02
     add_box(bm_soffit, 0.0, y_center, c_bot_z, x_eave_half * 1.68, y_eave_half * 1.66, 0.16, uv_box=0.3)
 
-    # D. Sculpted Curved Diagonal Hip Ridges (垂脊/戗脊) + Guardian Roof Beasts (走兽)
+    # D. Sculpted Curved Diagonal Hip Ridges (垂脊/戗脊) + 7 Sculpted Guardian Beasts on ALL 4 Hip Ridges!
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
             side_ref = "front" if sy < 0 else "back"
@@ -753,26 +804,18 @@ def build_ming_hip_roof_bmesh(
                         except ValueError:
                             pass
                 prev_h = ring
-            # Sculpted curled corner tip finial (翘角套兽)
+            # Sculpted upturned dragon-head corner tip finial (翘角套兽)
             tip = roof_pt(side_ref, u_corner, 1.0, -0.14)
-            m_tip = Matrix.Translation(tip + Vector((sx * 0.08, sy * 0.08, 0.14))) @ Matrix.Diagonal((0.18, 0.18, 0.28, 1.0))
-            bmesh.ops.create_icosphere(bm_trim, subdivisions=1, radius=0.5, matrix=m_tip)
+            yaw_corner = math.atan2(sy, sx)
+            add_box(bm_trim, tip.x + sx * 0.10, tip.y + sy * 0.10, tip.z + 0.16, 0.16, 0.28, 0.24, rot_euler=(0, 0, yaw_corner))
 
-            # Front corners: row of sculpted miniature Ming guardian ridge beasts (仙人走兽) in crisp silhouette!
-            if sy < 0:
-                for bi in range(beast_count):
-                    bs = 0.56 + (bi / max(1, beast_count - 1)) * 0.40
-                    bp = roof_pt(side_ref, u_corner, bs, -0.18)
-                    is_lead = (bi == beast_count - 1)
-                    rad = 0.082 if is_lead else 0.062
-                    sc_z = 2.15 if is_lead else (1.55 + 0.15 * (bi % 2))
-                    ret = bmesh.ops.create_icosphere(bm_trim, subdivisions=1, radius=rad)
-                    bmesh.ops.scale(bm_trim, verts=ret["verts"], vec=(0.72, 0.78, sc_z))
-                    bmesh.ops.translate(bm_trim, verts=ret["verts"], vec=(bp.x, bp.y, bp.z + rad * sc_z * 0.55))
-                    for v in ret["verts"]:
-                        for f in v.link_faces:
-                            for lp in f.loops:
-                                lp[uv_tr].uv = (0.5, 0.5)
+            # 7 Prominent Sculpted Upright Ming Guardian Ridge Beasts (仙人骑凤 + 6 脊兽) on ALL 4 corner ridges!
+            for bi in range(beast_count):
+                bs = 0.44 + (bi / max(1, beast_count - 1)) * 0.51
+                bp = roof_pt(side_ref, u_corner, bs, -0.19)
+                is_lead = (bi == beast_count - 1)
+                b_scale = 1.18 if is_lead else (0.82 + 0.18 * (bi / max(1, beast_count - 2)))
+                add_ridge_beast(bm_trim, uv_tr, bp, yaw_corner, scale=b_scale, is_lead=is_lead)
 
     # E. Curved Catenary Main Ridge (正脊) + Twin Sculpted Ceramic Dragon-Fish Chiwen (鸱吻)!
     if add_main_ridge:
@@ -846,20 +889,27 @@ def build_ming_hip_roof_bmesh(
 # ---------------------------------------------------------------------------
 # 4. DENSE POLYCHROME MING DOUGONG BRACKETS + CARVED FRETWORK SPANDRELS
 # ---------------------------------------------------------------------------
-def add_dougong_cluster(bm_jade, bm_crimson, bm_cedar, bm_gold, x, y, z, face_sign_y=-1.0):
-    """True 3-tier shadowed polychrome Ming Dougong bracket cluster (坐斗 + 华拱 + 红色泥道拱 + 斜昂 + 散斗)."""
-    # Tier 0: Dark cedar capital block (坐斗)
-    add_box(bm_cedar, x, y, z, 0.25, 0.28, 0.13)
-    # Tier 1: Deep jade-teal bracket arm (华拱)
-    add_box(bm_jade, x, y + face_sign_y * 0.18, z + 0.13, 0.48, 0.48, 0.11)
-    # Tier 2: Muted imperial crimson cross-arm + cantilevered downward Ang beak (二跳斜昂)
-    add_box(bm_crimson, x, y + face_sign_y * 0.36, z + 0.26, 0.62, 0.68, 0.11)
-    add_box(bm_cedar, x, y + face_sign_y * 0.60, z + 0.23, 0.13, 0.38, 0.09, rot_euler=(face_sign_y * -0.26, 0, 0))
-    # Tier 3: Top jade-teal bracket cradling eave purlin (三跳撩檐枋)
-    add_box(bm_jade, x, y + face_sign_y * 0.50, z + 0.39, 0.74, 0.84, 0.11)
-    # Subtle antique-gold Sandou bearing block caps (recessed, never garish!)
-    for sx in (-0.24, 0.0, 0.24):
-        add_box(bm_gold, x + sx, y + face_sign_y * 0.56, z + 0.32, 0.09, 0.11, 0.06)
+def add_dougong_cluster(bm_jade, bm_crimson, bm_cedar, bm_gold, x, y, z, face_sign_y=-1.0, rot_z=0.0):
+    """Bold 4-tier cantilevered polychrome Ming Dougong bracket cluster (坐斗 + 华拱 + 红色泥道拱 + 二跳斜昂 + 撩檐拱 + 散斗)."""
+    c = Vector((x, y, z))
+    rz = Matrix.Rotation(rot_z, 3, "Z")
+
+    def place(bm, lx, ly, lz, sx, sy, sz, pitch=0.0):
+        p = c + rz @ Vector((lx, ly * face_sign_y, lz))
+        add_box(bm, p.x, p.y, p.z, sx, sy, sz, rot_euler=(face_sign_y * pitch, 0.0, rot_z))
+
+    # Tier 0: Capital block (坐斗)
+    place(bm_cedar,   0.0, 0.00, 0.00, 0.28, 0.30, 0.15)
+    # Tier 1: Jade-teal first projection arm (一跳华拱)
+    place(bm_jade,    0.0, 0.22, 0.14, 0.56, 0.52, 0.12)
+    # Tier 2: Imperial crimson transverse arm + cantilevered downward Ang beak (二跳斜昂)
+    place(bm_crimson, 0.0, 0.44, 0.27, 0.74, 0.72, 0.12)
+    place(bm_cedar,   0.0, 0.76, 0.24, 0.14, 0.48, 0.10, pitch=-0.28)
+    # Tier 3: Wide jade-teal upper eave corbel cradle (三跳撩檐枋)
+    place(bm_jade,    0.0, 0.64, 0.40, 0.88, 0.92, 0.12)
+    # Antique-gold Sandou bearing blocks + crimson collar accents so brackets read crisply under eaves!
+    for sx in (-0.28, 0.0, 0.28):
+        place(bm_gold, sx, 0.68, 0.33, 0.095, 0.12, 0.065)
 
 
 def add_ming_fretwork_spandrel(bm_cedar, bm_bronze, y_pos, top_z, span_w=5.12, drop_h=0.58):
@@ -905,8 +955,8 @@ def build_zixiao_hall():
         base_tex=tex["wall_base"], nor_tex=tex["wall_nor"], nor_strength=1.15
     )
     mat_pillar = make_pbr("MAT_Hall_CinnabarPillar", srgb_to_lin("#581D15"), metallic=0.02, roughness=0.70)
-    mat_stone_base = make_pbr("MAT_Hall_HanbaiyuBase", srgb_to_lin("#9F988C"), metallic=0.0, roughness=0.90)
-    mat_stone_sill = make_pbr("MAT_Hall_GraniteSill", srgb_to_lin("#9A9387"), metallic=0.0, roughness=0.90)
+    mat_stone_base = make_pbr("MAT_Hall_HanbaiyuBase", srgb_to_lin("#7C8287"), metallic=0.0, roughness=0.90)
+    mat_stone_sill = make_pbr("MAT_Hall_GraniteSill", srgb_to_lin("#747A80"), metallic=0.0, roughness=0.90)
     mat_lattice = make_pbr(
         "MAT_Hall_Lattice", (1.0, 1.0, 1.0, 1.0),
         metallic=0.02, roughness=0.78,
@@ -914,7 +964,7 @@ def build_zixiao_hall():
     )
     mat_lattice_lit = make_pbr(
         "MAT_Hall_LatticeLit", (1.0, 1.0, 1.0, 1.0),
-        metallic=0.02, roughness=0.76,
+        metallic=0.02, roughness=0.78,
         base_tex=tex["lattice_lit"], nor_tex=tex["lattice_nor"], nor_strength=1.15
     )
     mat_caihua = make_pbr(
@@ -927,17 +977,18 @@ def build_zixiao_hall():
         metallic=0.14, roughness=0.42,
         base_tex=tex["plaques_atlas"]
     )
-    mat_gold = make_pbr("MAT_Hall_AntiqueGold", srgb_to_lin("#9A783C"), metallic=0.82, roughness=0.38)
+    mat_gold = make_pbr("MAT_Hall_AntiqueGold", srgb_to_lin("#A68442"), metallic=0.80, roughness=0.40)
     mat_tile = make_pbr(
         "MAT_Hall_PeacockGlazeTile", (1.0, 1.0, 1.0, 1.0),
-        metallic=0.06, roughness=0.34,
-        base_tex=tex["tile_base"], nor_tex=tex["tile_nor"], nor_strength=0.95,
+        metallic=0.04, roughness=0.44,
+        base_tex=tex["tile_base"], nor_tex=tex["tile_nor"], nor_strength=0.55,
         double_sided=True
     )
-    mat_ridge_glaze = make_pbr("MAT_Hall_RidgeGoldGlaze", srgb_to_lin("#1D4E55"), metallic=0.10, roughness=0.34, double_sided=True)
-    mat_cedar = make_pbr("MAT_Hall_DarkCedar", srgb_to_lin("#1B0F09"), metallic=0.0, roughness=0.92, double_sided=True)
-    mat_dougong_teal = make_pbr("MAT_Hall_DougongPolychrome", srgb_to_lin("#153C41"), metallic=0.04, roughness=0.72)
-    mat_dougong_red = make_pbr("MAT_Hall_DougongCrimson", srgb_to_lin("#461812"), metallic=0.03, roughness=0.74)
+    mat_ridge_glaze = make_pbr("MAT_Hall_RidgeGoldGlaze", srgb_to_lin("#1D4E55"), metallic=0.06, roughness=0.44, double_sided=True)
+    mat_cedar = make_pbr("MAT_Hall_DarkCedar", srgb_to_lin("#2E1B12"), metallic=0.0, roughness=0.88, double_sided=True)
+    mat_rafters = make_pbr("MAT_Hall_EaveRafters", srgb_to_lin("#6A3D28"), metallic=0.0, roughness=0.82, double_sided=True)
+    mat_dougong_teal = make_pbr("MAT_Hall_DougongPolychrome", srgb_to_lin("#246068"), metallic=0.04, roughness=0.68)
+    mat_dougong_red = make_pbr("MAT_Hall_DougongCrimson", srgb_to_lin("#6B241A"), metallic=0.03, roughness=0.70)
     mat_floor = make_pbr(
         "MAT_Hall_InteriorFloor", (1.0, 1.0, 1.0, 1.0),
         metallic=0.04, roughness=0.78,
@@ -1092,49 +1143,51 @@ def build_zixiao_hall():
     ], "Hall_Plaques")
 
     # =========================================================================
-    # MESH 6: Hall_Roof_Lower (Stately Concave Peacock-Turquoise Skirt Roof + 3D Ribs/Wadang/Rafters/Beasts!)
+    # MESH 6: Hall_Roof_Lower (Stately Concave Peacock-Turquoise Skirt Roof + 3D Ribs/Wadang/Radiating Rafters/28 Beasts!)
     # =========================================================================
-    bm_rl_t, bm_rl_tr, bm_rl_s = bmesh.new(), bmesh.new(), bmesh.new()
+    bm_rl_t, bm_rl_tr, bm_rl_s, bm_rl_r = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     build_ming_hip_roof_bmesh(
-        bm_rl_t, bm_rl_tr, bm_rl_s,
+        bm_rl_t, bm_rl_tr, bm_rl_s, bm_rl_r,
         y_center=HALL_Y_MID,
         x_top_half=8.00, y_top_half=3.28,
         x_eave_half=11.82, y_eave_half=5.62,
         z_eave=6.08, z_top=7.64,
         upkick=0.48, corner_flare=0.26, ridge_sag=0.06,
         tile_uv_scale=0.50, add_main_ridge=False, is_xieshan=False,
-        front_ribs=46, side_ribs=14, front_rafters=34, side_rafters=10,
-        beast_count=5,
+        front_ribs=42, side_ribs=10, front_rafters=36, side_rafters=10,
+        beast_count=7,
     )
     join_meshes([
         make_obj("RL_Tiles", bm_rl_t, mat_tile, smooth=True),
         make_obj("RL_Trim", bm_rl_tr, mat_ridge_glaze, smooth=True),
         make_obj("RL_Soffit", bm_rl_s, mat_cedar, smooth=False),
+        make_obj("RL_Rafters", bm_rl_r, mat_rafters, smooth=False),
     ], "Hall_Roof_Lower")
 
     # =========================================================================
-    # MESH 7: Hall_Roof_Upper (Monumental Xieshan Roof + 3D Ribs/Wadang/Rafters + Sculpted Dragon Chiwen!)
+    # MESH 7: Hall_Roof_Upper (Monumental Xieshan Roof + 3D Ribs/Wadang/Radiating Rafters + 28 Beasts + Sculpted Dragon Chiwen!)
     # =========================================================================
-    bm_ru_t, bm_ru_tr, bm_ru_s = bmesh.new(), bmesh.new(), bmesh.new()
+    bm_ru_t, bm_ru_tr, bm_ru_s, bm_ru_r = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     build_ming_hip_roof_bmesh(
-        bm_ru_t, bm_ru_tr, bm_ru_s,
+        bm_ru_t, bm_ru_tr, bm_ru_s, bm_ru_r,
         y_center=HALL_Y_MID,
         x_top_half=6.30, y_top_half=0.16,
         x_eave_half=10.85, y_eave_half=5.12,
         z_eave=9.76, z_top=13.48,
         upkick=0.56, corner_flare=0.28, ridge_sag=0.18,
         tile_uv_scale=0.48, add_main_ridge=True, is_xieshan=True,
-        front_ribs=44, side_ribs=13, front_rafters=32, side_rafters=10,
+        front_ribs=40, side_ribs=10, front_rafters=34, side_rafters=10,
         beast_count=7,
     )
     join_meshes([
         make_obj("RU_Tiles", bm_ru_t, mat_tile, smooth=True),
         make_obj("RU_Trim", bm_ru_tr, mat_ridge_glaze, smooth=True),
         make_obj("RU_Soffit", bm_ru_s, mat_cedar, smooth=False),
+        make_obj("RU_Rafters", bm_ru_r, mat_rafters, smooth=False),
     ], "Hall_Roof_Upper")
 
     # =========================================================================
-    # MESH 8: Hall_Dougong_Timber (Dense 3-Tier Polychrome Dougong + Coffered Ceiling + Sanctuary Altars!)
+    # MESH 8: Hall_Dougong_Timber (Dense 4-Tier Polychrome Dougong + 45° Corner 角科 + Coffered Ceiling + Sanctuary Altars!)
     # =========================================================================
     bm_dg_jade = bmesh.new()
     bm_dg_red = bmesh.new()
@@ -1143,23 +1196,33 @@ def build_zixiao_hall():
     bm_brz_t = bmesh.new()
     bm_dg_ch = bmesh.new()
 
-    # Lower front & rear eave architraves + Caihua shadow beam + 19 front & 11 rear 3-tier polychrome Dougong!
-    add_box(bm_cd, 0.0, -0.22, 5.66, 20.5, 0.44, 0.36)
-    add_box(bm_dg_jade, 0.0, -0.68, 6.08, 21.8, 0.24, 0.16)  # lower eave purlin (撩檐枋)
+    # Lower front & rear eave architraves + Caihua shadow beam + 21 front + 2 diagonal corner 角科 + 6 side + 7 rear polychrome Dougong!
+    add_box(bm_cd, 0.0, -0.22, 5.66, 20.6, 0.44, 0.36)
+    add_box(bm_dg_jade, 0.0, -0.82, 6.08, 22.4, 0.28, 0.18)  # lower eave purlin (撩檐枋)
     add_box(bm_cd, 0.0, HALL_D + 0.10, 5.66, 20.5, 0.44, 0.36)
-    for dx in np.linspace(-9.5, 9.5, 19):
-        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), -0.30, 5.74, face_sign_y=-1.0)
-    for dx in np.linspace(-9.2, 9.2, 11):
-        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), HALL_D + 0.14, 5.74, face_sign_y=1.0)
+    for dx in np.linspace(-9.75, 9.75, 21):
+        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), -0.32, 5.70, face_sign_y=-1.0)
+    # Diagonal 45° corner 角科斗拱 projecting into the flared lower roof corners!
+    for sd in (-1.0, 1.0):
+        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, sd * 10.15, -0.34, 5.74, face_sign_y=-1.0, rot_z=sd * -0.785)
+        for dy_s in (0.65, 2.25, 4.15):
+            add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, sd * 10.12, dy_s, 5.72, face_sign_y=-1.0, rot_z=sd * -1.5708)
+    for dx in np.linspace(-8.8, 8.8, 7):
+        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), HALL_D + 0.14, 5.72, face_sign_y=1.0)
 
-    # Upper eave architraves + 17 front & 9 rear 3-tier polychrome Dougong!
-    add_box(bm_cd, 0.0, 0.80, 9.36, 16.2, 0.44, 0.34)
-    add_box(bm_dg_jade, 0.0, 0.28, 9.74, 17.6, 0.24, 0.16)  # upper eave purlin
+    # Upper eave architraves + 19 front + 2 diagonal corner 角科 + 4 side + 5 rear polychrome Dougong!
+    add_box(bm_cd, 0.0, 0.80, 9.36, 16.4, 0.44, 0.34)
+    add_box(bm_dg_jade, 0.0, 0.12, 9.74, 18.6, 0.28, 0.18)  # upper eave purlin
     add_box(bm_cd, 0.0, HALL_D - 0.80, 9.36, 16.2, 0.44, 0.34)
-    for dx in np.linspace(-7.4, 7.4, 17):
-        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), 0.72, 9.42, face_sign_y=-1.0)
-    for dx in np.linspace(-7.2, 7.2, 9):
-        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), HALL_D - 0.72, 9.42, face_sign_y=1.0)
+    for dx in np.linspace(-7.65, 7.65, 19):
+        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), 0.68, 9.38, face_sign_y=-1.0)
+    # Diagonal 45° upper corner 角科斗拱 filling the flared upper roof corners!
+    for sd in (-1.0, 1.0):
+        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, sd * 8.05, 0.66, 9.42, face_sign_y=-1.0, rot_z=sd * -0.785)
+        for dy_s in (1.75, 3.65):
+            add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, sd * 8.02, dy_s, 9.40, face_sign_y=-1.0, rot_z=sd * -1.5708)
+    for dx in np.linspace(-6.8, 6.8, 5):
+        add_dougong_cluster(bm_dg_jade, bm_dg_red, bm_cd, bm_gd, float(dx), HALL_D - 0.72, 9.40, face_sign_y=1.0)
 
     # Recessed Caihua side strip right below upper dougong on front
     add_uv_quad_box(bm_dg_ch, 0.0, 0.72, 9.32, 15.6, 0.08, 0.34, 0.0, 3.0, 0.04, 0.96)

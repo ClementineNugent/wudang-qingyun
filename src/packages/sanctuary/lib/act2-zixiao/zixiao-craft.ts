@@ -162,154 +162,137 @@ function createBlankMapSet(srgbColor: [number, number, number]): PbrThreeMapSet 
 }
 
 /* ============================================================================
-   1. CARVED MING IMPERIAL CLOUD-DRAGON RAMP (`云龙丹陛`) PBR MAPS
+   1. TRUE 3D SCULPTED HIGH-RELIEF MING CLOUD-DRAGON DANBI (`云龙丹陛`)
+      Real 3D vertex-displaced carved relief heightfield + cool bluestone PBR!
    ============================================================================ */
+function smoothBell(d: number, radius: number): number {
+  const t = Math.min(1.0, Math.abs(d) / Math.max(radius, 0.0001));
+  const s = 1.0 - t * t;
+  return s * s;
+}
+
+export function evalDanbiReliefHeight(u: number, v: number): number {
+  // Border molding frame (外框双线脚)
+  const bx = Math.min(u, 1.0 - u);
+  const by = Math.min(v, 1.0 - v);
+  const bDist = Math.min(bx * 2.0, by * 4.0);
+  if (bDist < 0.085) {
+    const ridge = smoothBell(bDist - 0.042, 0.042);
+    return 0.56 + 0.34 * ridge;
+  }
+  const innerFrame = smoothBell(bDist - 0.115, 0.022) * 0.42;
+
+  let h = 0.08 + innerFrame;
+
+  // Sea waves & sacred peak at bottom (海水江崖, v in [0.74, 0.96])
+  if (v > 0.74 && v < 0.96) {
+    const waveEnv = Math.min(1.0, (v - 0.74) / 0.06) * Math.min(1.0, (0.96 - v) / 0.04);
+    const waveX = (u * 5.0) % 1.0;
+    const waveY = ((v - 0.74) * 18.0) % 1.0;
+    const arch = Math.sqrt(Math.max(0.0, 1.0 - Math.pow((waveX - 0.5) * 2.0, 2)));
+    const crest = smoothBell(waveY - arch * 0.65, 0.34);
+    h = Math.max(h, 0.16 + crest * 0.44 * waveEnv);
+    // Central triangular sacred cliff peak (寿山石崖)
+    const peakW = 0.14 * Math.max(0.0, (v - 0.76) / 0.18);
+    if (Math.abs(u - 0.5) < peakW) {
+      const pf = 1.0 - Math.abs(u - 0.5) / Math.max(peakW, 0.001);
+      h = Math.max(h, 0.28 + 0.52 * pf * waveEnv);
+    }
+  }
+
+  // Sculpted S-Coiled Imperial Ming Cloud Dragon (高浮雕盘龙, v in [0.12, 0.84])
+  if (v > 0.12 && v < 0.84) {
+    const bodyT = (v - 0.22) / 0.56;
+    const bodyMask = bodyT >= 0.0 && bodyT <= 1.0 ? Math.sin(bodyT * Math.PI) ** 0.35 : 0.0;
+    const spineU = 0.5 + 0.19 * Math.sin(bodyT * Math.PI * 2.55 + 0.35);
+    const du = u - spineU;
+    const bodyW = 0.092 + 0.025 * Math.sin(bodyT * Math.PI);
+    const torso = smoothBell(du, bodyW) * bodyMask;
+    // Sculpted dragon scales & raised dorsal ridge (龙鳞背脊)
+    const scales = 0.86 + 0.14 * Math.sin(v * 145.0 + du * 42.0);
+    const dorsal = smoothBell(du, bodyW * 0.32) * bodyMask * 0.24;
+    h = Math.max(h, 0.12 + (torso * 0.72 * scales + dorsal));
+
+    // Dragon head medallion near upper center (龙头浮雕, u=0.5, v=0.22)
+    const dh = Math.hypot((u - 0.5) * 1.15, (v - 0.225) * 2.35);
+    const head = smoothBell(dh, 0.165);
+    const brow = smoothBell(Math.hypot((u - 0.5) * 1.4, (v - 0.205) * 3.0), 0.085);
+    h = Math.max(h, 0.14 + head * 0.78 + brow * 0.16);
+
+    // Sacred Flaming Pearl (火珠, u=0.5, v=0.125)
+    const dp = Math.hypot((u - 0.5) * 1.2, (v - 0.125) * 2.5);
+    const pearl = smoothBell(dp, 0.082);
+    const pearlHalo = smoothBell(Math.abs(dp - 0.11), 0.028) * 0.36;
+    h = Math.max(h, 0.14 + pearl * 0.86 + pearlHalo);
+
+    // 4 Outstretched Dragon Claws & Limbs
+    const limbs: readonly (readonly [number, number, number, number])[] = [
+      [0.34, 0.34, 0.11, 0.05],
+      [0.66, 0.44, 0.11, 0.05],
+      [0.34, 0.58, 0.11, 0.05],
+      [0.66, 0.67, 0.11, 0.05],
+    ];
+    for (const [lu, lv, rx, ry] of limbs) {
+      const ld = Math.hypot((u - lu) / rx, (v - lv) / ry);
+      h = Math.max(h, 0.14 + smoothBell(ld, 1.0) * 0.56);
+    }
+  }
+
+  // Dense Interlocking Ruyi Cloud Scrolls (高浮雕祥云卷草) flanking left & right
+  const clouds: readonly (readonly [number, number, number])[] = [
+    [0.24, 0.17, 0.095],
+    [0.76, 0.17, 0.095],
+    [0.22, 0.31, 0.105],
+    [0.78, 0.31, 0.105],
+    [0.24, 0.46, 0.1],
+    [0.76, 0.46, 0.1],
+    [0.22, 0.61, 0.105],
+    [0.78, 0.61, 0.105],
+    [0.25, 0.73, 0.095],
+    [0.75, 0.73, 0.095],
+  ];
+  for (const [cu, cv, cr] of clouds) {
+    const dc = Math.hypot((u - cu) * 1.05, (v - cv) * 2.15);
+    const puff = smoothBell(dc, cr * 1.45);
+    const swirl = 0.72 + 0.28 * Math.sin(Math.atan2((v - cv) * 2.0, u - cu) * 3.0 + dc * 28.0);
+    h = Math.max(h, 0.14 + puff * 0.54 * swirl);
+  }
+
+  // Subtle chiseled limestone grain
+  const grain =
+    vnoise(u * 22.0, v * 44.0, 22, 44) * 0.6 + vnoise(u * 64.0, v * 128.0, 64, 128) * 0.4;
+  return Math.min(1.0, Math.max(0.0, h * 0.88 + grain * 0.12));
+}
+
+export function buildSculpted3DDanbiGeometry(
+  width: number,
+  length: number,
+  reliefDepth = 0.072,
+): THREE.BufferGeometry {
+  const segX = 64;
+  const segZ = 128;
+  const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const u = uv.getX(i);
+    // Flip v so v=0 is TOP of ramp (-Z) and v=1 is BOTTOM (+Z, facing camera!)
+    const v = 1.0 - uv.getY(i);
+    const h = evalDanbiReliefHeight(u, v);
+    pos.setY(i, h * reliefDepth);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   if (typeof document === 'undefined') {
-    return createBlankMapSet([188, 182, 172]);
+    return createBlankMapSet([142, 148, 152]);
   }
   const W = 512;
   const H = 1024;
-  const relCv = document.createElement('canvas');
-  relCv.width = W;
-  relCv.height = H;
-  const rCtx = relCv.getContext('2d');
-  if (!rCtx) return createBlankMapSet([188, 182, 172]);
-
-  // Deep recessed carved bed
-  rCtx.fillStyle = '#242424';
-  rCtx.fillRect(0, 0, W, H);
-
-  // Sculpted double Ming marble border molding (外框线脚)
-  rCtx.strokeStyle = '#dcdcdc';
-  rCtx.lineWidth = 28;
-  rCtx.strokeRect(18, 18, W - 36, H - 36);
-  rCtx.strokeStyle = '#606060';
-  rCtx.lineWidth = 6;
-  rCtx.strokeRect(36, 36, W - 72, H - 72);
-  rCtx.strokeStyle = '#c4c4c4';
-  rCtx.lineWidth = 10;
-  rCtx.strokeRect(48, 48, W - 96, H - 96);
-
-  // Corner Ming key-fret scrolls (四角回纹)
-  rCtx.strokeStyle = '#d2d2d2';
-  rCtx.lineWidth = 6;
-  const cornerSpecs: readonly (readonly [number, number, number, number])[] = [
-    [66, 66, 1, 1],
-    [W - 66, 66, -1, 1],
-    [66, H - 66, 1, -1],
-    [W - 66, H - 66, -1, -1],
-  ];
-  for (const [cx, cy, sx, sy] of cornerSpecs) {
-    rCtx.beginPath();
-    rCtx.moveTo(cx, cy + sy * 48);
-    rCtx.lineTo(cx, cy);
-    rCtx.lineTo(cx + sx * 48, cy);
-    rCtx.lineTo(cx + sx * 48, cy + sy * 24);
-    rCtx.lineTo(cx + sx * 24, cy + sy * 24);
-    rCtx.stroke();
-  }
-
-  // Sculpted Imperial Sea-Waves & Sacred Peaks (海水江崖) at bottom & top
-  rCtx.lineCap = 'round';
-  for (let row = 0; row < 4; row++) {
-    const by = H - 84 - row * 30;
-    const ty = 84 + row * 30;
-    rCtx.strokeStyle = row % 2 === 0 ? '#d8d8d8' : '#b2b2b2';
-    rCtx.lineWidth = 10;
-    for (let k = 0; k < 5; k++) {
-      const ax = 96 + k * 80;
-      rCtx.beginPath();
-      rCtx.arc(ax, by, 36, Math.PI, 0, false);
-      rCtx.stroke();
-      rCtx.beginPath();
-      rCtx.arc(ax, ty, 36, 0, Math.PI, false);
-      rCtx.stroke();
-    }
-  }
-  // Central rocky cliff peak rising from sea waves at bottom
-  rCtx.fillStyle = '#cfcfcf';
-  rCtx.beginPath();
-  rCtx.moveTo(W * 0.5, H - 220);
-  rCtx.lineTo(W * 0.5 - 56, H - 96);
-  rCtx.lineTo(W * 0.5 + 56, H - 96);
-  rCtx.closePath();
-  rCtx.fill();
-
-  // Dense interlocking Ming ruyi cloud scrolls (祥云卷草)
-  const drawCloudScroll = (cx: number, cy: number, sc: number, flip: number): void => {
-    rCtx.save();
-    rCtx.translate(cx, cy);
-    rCtx.scale(flip * sc, sc);
-    rCtx.strokeStyle = '#bcbcbc';
-    rCtx.lineWidth = 14;
-    rCtx.beginPath();
-    rCtx.moveTo(-66, 26);
-    rCtx.bezierCurveTo(-36, -26, 20, -34, 44, -8);
-    rCtx.bezierCurveTo(64, 16, 32, 38, 8, 22);
-    rCtx.bezierCurveTo(-8, 12, 8, -8, 24, 0);
-    rCtx.stroke();
-    rCtx.strokeStyle = '#e4e4e4';
-    rCtx.lineWidth = 6;
-    rCtx.beginPath();
-    rCtx.arc(26, 4, 20, 0, Math.PI * 1.5);
-    rCtx.stroke();
-    rCtx.restore();
-  };
-
-  for (let i = 0; i < 5; i++) {
-    const cy = 200 + i * 155;
-    drawCloudScroll(138, cy, 0.94, 1);
-    drawCloudScroll(W - 138, cy, 0.94, -1);
-  }
-
-  // Monumental High-Relief S-Coiled Imperial Ming Cloud Dragon (盘龙浮雕) + Flaming Pearl (火珠)!
-  rCtx.strokeStyle = '#e8e8e8';
-  rCtx.lineWidth = 34;
-  rCtx.beginPath();
-  rCtx.moveTo(W * 0.5 - 12, H - 255);
-  rCtx.bezierCurveTo(W * 0.22, H - 340, W * 0.78, H - 440, W * 0.5, H * 0.52);
-  rCtx.bezierCurveTo(W * 0.22, H * 0.42, W * 0.78, H * 0.3, W * 0.5, 250);
-  rCtx.stroke();
-  // Raised dragon dorsal spine ridge
-  rCtx.strokeStyle = '#ffffff';
-  rCtx.lineWidth = 12;
-  rCtx.beginPath();
-  rCtx.moveTo(W * 0.5 - 12, H - 255);
-  rCtx.bezierCurveTo(W * 0.22, H - 340, W * 0.78, H - 440, W * 0.5, H * 0.52);
-  rCtx.bezierCurveTo(W * 0.22, H * 0.42, W * 0.78, H * 0.3, W * 0.5, 250);
-  rCtx.stroke();
-
-  // Dragon head medallion & outstretched clawed limbs
-  rCtx.fillStyle = '#ececec';
-  rCtx.beginPath();
-  rCtx.ellipse(W * 0.5, 245, 58, 42, 0, 0, Math.PI * 2);
-  rCtx.fill();
-  rCtx.strokeStyle = '#dadada';
-  rCtx.lineWidth = 14;
-  for (const [lx, ly, sx] of [
-    [W * 0.34, 345, -1],
-    [W * 0.66, 460, 1],
-    [W * 0.34, 620, -1],
-    [W * 0.66, 725, 1],
-  ] as const) {
-    rCtx.beginPath();
-    rCtx.moveTo(W * 0.5 + sx * 24, ly);
-    rCtx.quadraticCurveTo(lx, ly - 18, lx + sx * 42, ly + 22);
-    rCtx.stroke();
-  }
-  // Sacred Flaming Pearl (火珠) crowning above dragon head
-  rCtx.fillStyle = '#f8f8f8';
-  rCtx.beginPath();
-  rCtx.arc(W * 0.5, 168, 28, 0, Math.PI * 2);
-  rCtx.fill();
-  rCtx.strokeStyle = '#d4d4d4';
-  rCtx.lineWidth = 7;
-  rCtx.beginPath();
-  rCtx.arc(W * 0.5, 168, 42, 0, Math.PI * 2);
-  rCtx.stroke();
-
-  const relData = rCtx.getImageData(0, 0, W, H).data;
   const hBuf = new Float32Array(W * H);
   const diffCv = document.createElement('canvas');
   const rghCv = document.createElement('canvas');
@@ -317,32 +300,32 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   diffCv.height = rghCv.height = H;
   const dCtx = diffCv.getContext('2d');
   const gCtx = rghCv.getContext('2d');
-  if (!dCtx || !gCtx) return createBlankMapSet([188, 182, 172]);
+  if (!dCtx || !gCtx) return createBlankMapSet([142, 148, 152]);
 
   const dImg = dCtx.createImageData(W, H);
   const gImg = gCtx.createImageData(W, H);
 
   for (let y = 0; y < H; y++) {
-    const v = y / H;
+    const v = y / (H - 1);
     for (let x = 0; x < W; x++) {
-      const u = x / W;
+      const u = x / (W - 1);
       const idx = (y * W + x) * 4;
-      const carve = (relData[idx] ?? 0) / 255.0;
-      const grain = vnoise(u * 18, v * 36, 18, 36) * 0.55 + vnoise(u * 54, v * 108, 54, 108) * 0.45;
-      const h = carve * 0.82 + grain * 0.18;
-      hBuf[y * W + x] = h;
+      const h = evalDanbiReliefHeight(u, v);
+      const micro = vnoise(u * 32, v * 64, 32, 64) * 0.55 + vnoise(u * 96, v * 192, 96, 192) * 0.45;
+      hBuf[y * W + x] = h * 0.86 + micro * 0.14;
 
-      // Pale weathered sunlit Hanbaiyu marble crests + crisp shadowed carved crevices!
-      const ao = 0.46 + 0.54 * carve;
-      const tone = (0.88 + (grain - 0.5) * 0.16) * ao;
-      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(224 * tone)));
-      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(217 * tone)));
-      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(204 * tone)));
+      // Cool weathered grey Wudang bluestone with deep dark carved crevice AO (ZERO flat beige sticker!)
+      const ao = 0.4 + 0.6 * Math.pow(h, 0.82);
+      const weather = 0.88 + (micro - 0.5) * 0.2;
+      const tone = ao * weather;
+      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(166 * tone)));
+      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(172 * tone)));
+      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(176 * tone)));
       dImg.data[idx + 3] = 255;
 
       const rv = Math.min(
         255,
-        Math.max(198, Math.round((0.94 - carve * 0.12 + (0.5 - grain) * 0.06) * 255)),
+        Math.max(185, Math.round((0.94 - h * 0.14 + (0.5 - micro) * 0.08) * 255)),
       );
       gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
       gImg.data[idx + 3] = 255;
@@ -350,7 +333,7 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   }
   dCtx.putImageData(dImg, 0, 0);
   gCtx.putImageData(gImg, 0, 0);
-  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 6.4, false, false);
+  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 8.5, false, false);
 
   return {
     map: toTex(diffCv, true, maxAniso, false),
@@ -868,9 +851,14 @@ export function buildMingBronzeCenser({
     uniforms: incenseUniforms,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vW;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -878,6 +866,8 @@ export function buildMingBronzeCenser({
       uniform float uBoost;
       uniform float uOpacity;
       varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vW;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p) {
         vec2 i = floor(p), f = fract(p);
@@ -892,47 +882,50 @@ export function buildMingBronzeCenser({
       }
       void main() {
         if (vUv.y <= 0.002 || vUv.y >= 0.998 || vUv.x <= 0.002 || vUv.x >= 0.998) discard;
+        // View-angle grazing attenuation: GUARANTEES zero vertical edge-on quad seam from any camera angle!
+        vec3 V = normalize(cameraPosition - vW);
+        float faceFade = smoothstep(0.24, 0.68, abs(dot(normalize(vN), V)));
+        if (faceFade < 0.01) discard;
+
         float y = clamp(vUv.y, 0.0001, 1.0);
-        // Organic silky backlit curling incense tendrils drifting gently right & upward (delicate wisps, never thick white cotton!)
-        float drift = y * y * 0.22 + y * 0.09;
-        float s1 = sin(y * 9.2 - uTime * 1.05 + 0.5) * (0.032 + 0.13 * y) + drift;
-        float s2 = cos(y * 7.1 - uTime * 0.84 + 2.1) * (0.028 + 0.15 * y) + drift * 0.78 - 0.05;
-        float s3 = sin(y * 12.6 - uTime * 1.28 + 3.4) * (0.018 + 0.10 * y) + drift * 1.12 + 0.04;
-        float w1 = mix(0.014, 0.072, y);
-        float w2 = mix(0.018, 0.092, y);
-        float w3 = mix(0.012, 0.062, y);
-        float n1 = fbm(vec2(vUv.x * 5.6 + s1 * 2.8, y * 6.4 - uTime * 0.46));
-        float n2 = fbm(vec2(vUv.x * 10.2 - s2 * 2.4, y * 10.4 - uTime * 0.68));
-        float d1 = (vUv.x - 0.45 - s1) / max(w1, 0.006);
-        float d2 = (vUv.x - 0.49 - s2) / max(w2, 0.006);
-        float d3 = (vUv.x - 0.41 - s3) / max(w3, 0.006);
+        // Delicate sinuous curling sandalwood incense tendrils drifting gently right & upward (matches act2_target_a/b!)
+        float drift = y * y * 0.16 + y * 0.08;
+        float s1 = sin(y * 10.4 - uTime * 1.02 + 0.4) * (0.025 + 0.12 * y) + drift;
+        float s2 = cos(y * 7.8 - uTime * 0.82 + 2.3) * (0.022 + 0.14 * y) + drift * 0.72 - 0.04;
+        float s3 = sin(y * 13.8 - uTime * 1.24 + 3.9) * (0.016 + 0.09 * y) + drift * 1.08 + 0.03;
+        float w1 = mix(0.012, 0.068, y);
+        float w2 = mix(0.016, 0.088, y);
+        float w3 = mix(0.011, 0.058, y);
+        float n1 = fbm(vec2(vUv.x * 5.8 + s1 * 3.1, y * 6.8 - uTime * 0.44));
+        float n2 = fbm(vec2(vUv.x * 11.2 - s2 * 2.6, y * 11.0 - uTime * 0.64));
+        float d1 = (vUv.x - 0.48 - s1) / max(w1, 0.006);
+        float d2 = (vUv.x - 0.51 - s2) / max(w2, 0.006);
+        float d3 = (vUv.x - 0.45 - s3) / max(w3, 0.006);
         float f1 = exp(-(d1 * d1));
-        float f2 = exp(-(d2 * d2)) * 0.72;
-        float f3 = exp(-(d3 * d3)) * 0.54;
-        float wispMask = smoothstep(0.24, 0.84, n1 * 0.62 + n2 * 0.38);
-        float filaments = (f1 + f2 + f3) * wispMask;
-        float dPlume = (vUv.x - 0.46 - drift * 0.90) / mix(0.042, 0.16, y);
-        float plume = exp(-(dPlume * dPlume)) * smoothstep(0.32, 0.88, n1) * 0.18;
-        float core = filaments + plume;
-        float edgeX = smoothstep(0.02, 0.18, vUv.x) * smoothstep(0.02, 0.18, 1.0 - vUv.x);
-        float vertFade = smoothstep(0.04, 0.22, y) * (1.0 - smoothstep(0.46, 0.98, y));
-        float alpha = core * edgeX * vertFade * (0.34 + 0.32 * uBoost) * uOpacity;
+        float f2 = exp(-(d2 * d2)) * 0.68;
+        float f3 = exp(-(d3 * d3)) * 0.48;
+        float wispMask = smoothstep(0.28, 0.86, n1 * 0.60 + n2 * 0.40);
+        float core = (f1 + f2 + f3) * wispMask;
+        float edgeX = smoothstep(0.0, 0.28, vUv.x) * smoothstep(0.0, 0.28, 1.0 - vUv.x);
+        float vertFade = smoothstep(0.05, 0.22, y) * (1.0 - smoothstep(0.44, 0.96, y));
+        float alpha = core * edgeX * vertFade * faceFade * (0.30 + 0.28 * uBoost) * uOpacity;
         if (!(alpha >= 0.006)) discard;
         float rimLit = smoothstep(0.24, 0.84, n2);
-        vec3 col = mix(vec3(0.82, 0.85, 0.88), vec3(1.0, 0.96, 0.88), 0.44 + 0.40 * rimLit + 0.16 * uBoost);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+        vec3 col = mix(vec3(0.84, 0.86, 0.89), vec3(1.0, 0.96, 0.90), 0.45 + 0.38 * rimLit + 0.16 * uBoost);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   }) as CenserIncenseShaderMat;
 
-  const wispA = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 3.85), incenseMat);
-  wispA.position.set(0.16, 3.75, 0);
+  // Dual softly angled smoke planes (NEVER edge-on 80 deg!) so curling smoke reads volumetrically with ZERO vertical line seam!
+  const wispA = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 3.65), incenseMat);
+  wispA.position.set(0.12, 3.62, 0.02);
   wispA.renderOrder = 5;
-  const wispB = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 3.85), incenseMat);
-  wispB.position.set(0.16, 3.75, 0);
-  wispB.rotation.y = Math.PI * 0.44;
+  const wispB = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 3.45), incenseMat);
+  wispB.position.set(0.06, 3.74, -0.08);
+  wispB.rotation.y = 0.34;
   wispB.renderOrder = 5;
   group.add(wispA, wispB);
 
@@ -1050,13 +1043,23 @@ export function buildMingCloisterWings({
   const { stoneMat, bronzeMat, glazedTileMat, glazedEaveMats, makeMingCurvedEaveGeo } = materials;
   const eaveMats: THREE.Material[] = [...glazedEaveMats];
 
-  // Warm weathered limestone enclosure wall matching act2_target_a courtyard flanking walls!
+  // Cool weathered grey Wudang bluestone ashlar courtyard walls & pool curbs (matching act2_target_a!)
+  const wallDiff = materials.stoneDiff.clone();
+  wallDiff.repeat.set(9, 1.6);
+  wallDiff.needsUpdate = true;
+  const wallNor = materials.stoneNor.clone();
+  wallNor.repeat.set(9, 1.6);
+  wallNor.needsUpdate = true;
+  const wallRough = materials.stoneRough.clone();
+  wallRough.repeat.set(9, 1.6);
+  wallRough.needsUpdate = true;
+
   const courtyardWallMat = new THREE.MeshStandardMaterial({
-    map: materials.stoneDiff,
-    normalMap: materials.stoneNor,
-    normalScale: new THREE.Vector2(1.15, 1.15),
-    roughnessMap: materials.stoneRough,
-    color: 0xc2b9aa,
+    map: wallDiff,
+    normalMap: wallNor,
+    normalScale: new THREE.Vector2(1.45, 1.45),
+    roughnessMap: wallRough,
+    color: 0x949ba0,
     roughness: 0.9,
     metalness: 0.0,
     envMapIntensity: 0.16,
@@ -1064,9 +1067,9 @@ export function buildMingCloisterWings({
   const poolCurbMat = new THREE.MeshStandardMaterial({
     map: materials.stoneDiff,
     normalMap: materials.stoneNor,
-    normalScale: new THREE.Vector2(1.1, 1.1),
+    normalScale: new THREE.Vector2(1.35, 1.35),
     roughnessMap: materials.stoneRough,
-    color: 0xcbc3b5,
+    color: 0x9ea5aa,
     roughness: 0.88,
     metalness: 0.0,
     envMapIntensity: 0.16,
@@ -1080,9 +1083,10 @@ export function buildMingCloisterWings({
     retain.position.set(sd * 11.45, TERRACE2_Y - 0.32, wingMidZ);
     plazaGroup.add(sideDeck, retain);
 
-    // Clean pale weathered Hanbaiyu stone pool curb (ZERO garish orange-gold curbGold strip!)
+    // Clean weathered grey bluestone pool curb (ZERO garish orange-gold curbGold strip!)
     const curb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, wingLen + 0.25), poolCurbMat);
     curb.position.set(sd * 7.22, TERRACE2_Y + 0.05, wingMidZ);
+    curb.castShadow = true;
     curb.receiveShadow = true;
     plazaGroup.add(curb);
 
@@ -1098,28 +1102,32 @@ export function buildMingCloisterWings({
       plazaGroup.add(lan);
     }
 
-    // Traditional weathered limestone courtyard enclosure wall topped with peacock-blue glazed coping eaves (matching act2_target_a left & right walls!)
+    // Continuous receding weathered bluestone courtyard enclosure wall extending cleanly off-frame (z = -58.5..-96.5, ZERO stubs!)
     const clX = sd * 12.65;
-    const clLen = 20.5;
-    const clMidZ = -79.2;
+    const clLen = 38.0;
+    const clMidZ = -77.5;
     const wallH = 2.65;
-    const wallPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, clLen + 0.4), poolCurbMat);
+    const wallPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.56, clLen + 0.4), poolCurbMat);
     wallPlinth.position.set(clX, TERRACE2_Y + 0.28, clMidZ);
+    wallPlinth.castShadow = true;
     wallPlinth.receiveShadow = true;
-    const encWall = new THREE.Mesh(new THREE.BoxGeometry(0.44, wallH, clLen), courtyardWallMat);
+    const encWall = new THREE.Mesh(new THREE.BoxGeometry(0.46, wallH, clLen), courtyardWallMat);
     encWall.position.set(clX, TERRACE2_Y + wallH * 0.5 + 0.2, clMidZ);
     encWall.castShadow = true;
     encWall.receiveShadow = true;
-    const wallCap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, clLen + 0.2), poolCurbMat);
+    const wallCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.15, clLen + 0.2), poolCurbMat);
     wallCap.position.set(clX, TERRACE2_Y + wallH + 0.22, clMidZ);
+    wallCap.castShadow = true;
+    wallCap.receiveShadow = true;
     plazaGroup.add(wallPlinth, encWall, wallCap);
 
     // Subtle carved dado panels along lower enclosure wall inner face
     const dadoPanel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, clLen - 0.6), carvedBalMat);
     dadoPanel.position.set(clX - sd * 0.24, TERRACE2_Y + 0.62, clMidZ);
+    dadoPanel.receiveShadow = true;
     plazaGroup.add(dadoPanel);
 
-    // Peacock-turquoise glazed Ming coping eaves crowning the courtyard enclosure walls
+    // Peacock-turquoise glazed Ming coping eaves crowning the continuous courtyard walls
     const eaveIn = new THREE.Mesh(
       makeMingCurvedEaveGeo(clLen + 0.8, 0.78, 0.36, 0.05, 0.075, -sd),
       eaveMats.length > 0 ? eaveMats : glazedTileMat,
