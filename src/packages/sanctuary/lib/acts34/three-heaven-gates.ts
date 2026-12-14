@@ -95,9 +95,9 @@ export function buildThreeHeavenGates({
     act3CrimsonWallMat,
     act3PeacockTileMat,
     act3WarmSoffitMat,
-    act3CenserBronzeMat,
     act3AntiqueBronzeMat,
     act3IronMat,
+    act3DoorBronzeMat,
     act3DoorWoodMat,
     act3WarmLanternCoreMat,
     act3CaihuaMat,
@@ -250,17 +250,17 @@ export function buildThreeHeavenGates({
 
   // Solid dressed bluestone courtyard floor wings flanking the narrowed upper stairs (z = -173.15 -> -184.4, seals floor corners 100%!)
   for (const sd of [-1, 1] as const) {
-    const flankFloor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 11.6), act3DarkAshlarMat);
-    flankFloor.position.set(sd * 4.4, LAND_Y - 0.72, -178.7);
+    const flankFloor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 11.6), act3DarkAshlarMat);
+    flankFloor.position.set(sd * 4.2, LAND_Y - 0.72, -178.7);
     stairStepParts.push(flankFloor);
   }
 
-  // Upper 14 narrowed steps: z = -173.15 -> -184.0, y = 11.25 -> 14.40, width 4.56m (0.44m clear gap inside open doors!)
+  // Upper 14 narrowed steps: z = -173.15 -> -184.0, y = 11.25 -> 14.40, width 4.24m (0.44m clear gap inside Ertianmen open doors!)
   const UP_STEPS = 14;
   const upRun = (LAND_Z1 - STAIR3_Z1) / UP_STEPS;
   const upRise = (TERRACE4_Y - LAND_Y) / UP_STEPS;
-  const upBaseGeo = new THREE.BoxGeometry(4.56, upRise + 0.56, upRun + 0.06);
-  const upNoseGeo = new THREE.BoxGeometry(4.6, 0.068, 0.1);
+  const upBaseGeo = new THREE.BoxGeometry(4.24, upRise + 0.56, upRun + 0.06);
+  const upNoseGeo = new THREE.BoxGeometry(4.28, 0.068, 0.1);
   for (let i = 0; i < UP_STEPS; i++) {
     const yTop = LAND_Y + (i + 1) * upRise;
     const zMid = LAND_Z1 - (i + 0.5) * upRun;
@@ -295,7 +295,8 @@ export function buildThreeHeavenGates({
   shotAReflectionSeal.visible = true;
   root.add(shotAReflectionSeal);
 
-  // Shot B Luminous Backlit Sunlit Cumulus Sky Backplate behind Santianmen's central arch ("穿云登天" — kills dull grey fog & ghost pillars!)
+  // Shot B Radiant Sunlit Billowing Cumulus Cloud Portal directly behind Santianmen's arch ("穿云登天"!)
+  // Sized tightly to Santianmen's arch aperture (y = 15.45..18.25 -> arch opening 16.0..17.52 maps to vUv.y in [0.20, 0.74]!)
   const shotBSkyCloudMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -322,34 +323,67 @@ export function buildThreeHeavenGates({
         );
       }
       float scFbm(vec2 p) {
-        float v = 0.54 * scNoise(p);
-        p = p * 2.1 + vec2(3.7, 1.9);
+        float v = 0.52 * scNoise(p);
+        p = p * 2.12 + vec2(3.7, 1.9);
         v += 0.28 * scNoise(p);
-        p = p * 2.15 + vec2(6.2, 4.3);
-        v += 0.18 * scNoise(p);
+        p = p * 2.16 + vec2(6.2, 4.3);
+        v += 0.14 * scNoise(p);
+        p = p * 2.08 + vec2(1.4, 8.1);
+        v += 0.06 * scNoise(p);
         return v;
       }
       void main() {
         vec2 uv = vUv;
-        float drift = uTime * 0.025;
-        float c1 = scFbm(vec2(uv.x * 3.8 - drift, uv.y * 3.2 + 0.4));
-        float c2 = scFbm(vec2(uv.x * 7.6 + drift * 0.6, uv.y * 6.0 + 1.9));
-        // Dramatic billowing sunlit golden-white cumulus clouds rising into crisp morning azure sky ("穿云登天"!)
-        float billow = c1 * 0.65 + c2 * 0.35;
-        float cloudShape = smoothstep(0.42, 0.72, billow + (0.44 - uv.y) * 0.68);
-        vec3 skyTop = vec3(0.28, 0.48, 0.76);
-        vec3 skyHorizon = vec3(0.70, 0.80, 0.88);
-        vec3 skyCol = mix(skyHorizon, skyTop, smoothstep(0.32, 0.88, uv.y));
-        vec3 cloudBelly = vec3(0.52, 0.56, 0.64);
-        vec3 cloudSunRim = vec3(1.18, 1.08, 0.88);
-        float sunLit = smoothstep(0.26, 0.82, uv.y * 0.48 + (1.0 - uv.x) * 0.46 + c2 * 0.44);
-        vec3 cloudCol = mix(cloudBelly, cloudSunRim, sunLit);
-        vec3 col = mix(skyCol, cloudCol, cloudShape);
-        // Subtle warm backlit solar glow kissing upper-left cloud rims
-        float rad = exp(-dot(uv - vec2(0.34, 0.52), uv - vec2(0.34, 0.52)) * 5.5);
-        col += vec3(0.24, 0.16, 0.06) * rad * (0.35 + 0.65 * cloudShape);
-        float edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(0.0, 0.08, 1.0 - uv.x)
-                   * smoothstep(0.0, 0.08, uv.y) * smoothstep(0.0, 0.08, 1.0 - uv.y);
+        float drift = uTime * 0.02;
+        float nL = scFbm(vec2(uv.x * 4.4 - drift, uv.y * 4.2 + 0.5));
+        float nM = scFbm(vec2(uv.x * 9.6 + drift * 0.6, uv.y * 8.4 + 2.1));
+        float nS = scFbm(vec2(uv.x * 18.0 - drift * 0.35, uv.y * 15.0 + 4.3));
+
+        // Crisp sculptural cumulus cloud towers rising into radiant morning cerulean sky inside Santianmen's arch ("穿云登天"!)
+        // Visible arch spans uv.x in [0.10, 0.90], uv.y in [0.20, 0.74] — keep upper 32% sky clearly open above cumulus crowns!
+        float d1 = length((uv - vec2(0.48, 0.28)) * vec2(2.45, 3.85));
+        float d2 = length((uv - vec2(0.28, 0.31)) * vec2(2.85, 4.30));
+        float d3 = length((uv - vec2(0.70, 0.25)) * vec2(2.70, 4.00));
+        float d4 = length((uv - vec2(0.55, 0.40)) * vec2(3.60, 4.90));
+        float domes = max(max(1.0 - d1, 1.0 - d2 * 0.95), max(1.0 - d3 * 0.94, 1.0 - d4 * 1.04));
+        float billowField = domes + (nL - 0.50) * 0.62 + (nM - 0.50) * 0.34 + (nS - 0.50) * 0.14;
+        float cloudAlpha = smoothstep(0.14, 0.40, billowField);
+        float sillMist = 1.0 - smoothstep(0.16, 0.25, uv.y + (nL - 0.5) * 0.05);
+        float totalCloud = clamp(max(cloudAlpha, sillMist * 0.78), 0.0, 1.0);
+
+        // Radiant sunlit morning azure-cerulean sky peeking crisply above the billowing cumulus crests!
+        vec3 skyZenith = vec3(0.18, 0.40, 0.72);
+        vec3 skyMid = vec3(0.44, 0.65, 0.85);
+        vec3 skyWarm = vec3(0.84, 0.84, 0.80);
+        vec3 skyCol = mix(skyWarm, skyMid, smoothstep(0.22, 0.48, uv.y));
+        skyCol = mix(skyCol, skyZenith, smoothstep(0.44, 0.74, uv.y));
+        float cirrus = smoothstep(0.54, 0.84, scFbm(vec2(uv.x * 6.0 + uv.y * 2.2 - drift, uv.y * 9.5)));
+        skyCol = mix(skyCol, vec3(0.96, 0.94, 0.88), cirrus * 0.36);
+
+        // HIGH-CONTRAST 3D VOLUMETRIC CUMULUS SHADING (cool slate-blue bellies -> bright silver-white -> sunlit golden rims!)
+        vec3 cloudBelly = vec3(0.22, 0.30, 0.44);
+        vec3 cloudMid = vec3(0.76, 0.78, 0.82);
+        vec3 cloudSunCrest = vec3(1.16, 1.04, 0.82);
+        float litTop = clamp(
+          smoothstep(0.16, 0.54, uv.y) * 0.56 +
+          (1.0 - smoothstep(0.18, 0.82, uv.x)) * 0.34 +
+          (nM * 0.62 + nS * 0.38) * 0.46 -
+          smoothstep(0.36, 0.82, billowField) * 0.42,
+          0.0,
+          1.0
+        );
+        float silverRim = smoothstep(0.10, 0.26, billowField) * (1.0 - smoothstep(0.28, 0.48, billowField))
+                        * (0.45 + 0.55 * (1.0 - uv.x));
+        vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.14, 0.54, litTop));
+        cloudCol = mix(cloudCol, cloudSunCrest, smoothstep(0.50, 0.88, litTop) * 0.86 + silverRim * 0.85);
+
+        vec3 col = mix(skyCol, cloudCol, totalCloud);
+        vec2 sunOff = (uv - vec2(0.22, 0.50)) * vec2(1.5, 2.0);
+        float sunHalo = exp(-dot(sunOff, sunOff) * 5.8);
+        col += vec3(0.24, 0.16, 0.05) * sunHalo;
+
+        float edge = smoothstep(0.0, 0.06, uv.x) * smoothstep(0.0, 0.06, 1.0 - uv.x)
+                   * smoothstep(0.0, 0.06, uv.y) * smoothstep(0.0, 0.06, 1.0 - uv.y);
         gl_FragColor = vec4(col, edge);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -357,12 +391,60 @@ export function buildThreeHeavenGates({
     `,
   });
   const shotBSkyCloudBackplate = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 4.6),
+    new THREE.PlaneGeometry(4.6, 2.9),
     shotBSkyCloudMat,
   );
-  shotBSkyCloudBackplate.position.set(0, TERRACE4_Y + 1.25, -185.6);
+  shotBSkyCloudBackplate.position.set(0, TERRACE4_Y + 0.88, -185.55);
   shotBSkyCloudBackplate.visible = false;
   root.add(shotBSkyCloudBackplate);
+
+  // Delicate low-threshold warm cumulus mist puffs hugging ONLY the bottom corners of Santianmen's arch (leaves sky & cumulus crests 100% crisp!)
+  const archCloudPuffMeshes: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial; baseX: number }> =
+    [];
+  for (const [px, py, pz, pw, ph, texIdx] of [
+    [-1.45, TERRACE4_Y + 0.22, -185.08, 2.4, 1.15, 0],
+    [1.4, TERRACE4_Y + 0.25, -185.22, 2.3, 1.1, 2],
+  ] as const) {
+    const tex = puffTexs[texIdx % puffTexs.length] ?? photoFallbackTex;
+    const pMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uMap: { value: tex },
+        uTime: { value: 0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec4 s = texture2D(uMap, vUv);
+          if (s.a < 0.02) discard;
+          float edge = smoothstep(0.0, 0.25, vUv.x) * smoothstep(0.0, 0.25, 1.0 - vUv.x)
+                     * smoothstep(0.0, 0.25, vUv.y) * smoothstep(0.0, 0.25, 1.0 - vUv.y);
+          float topLit = smoothstep(0.15, 0.85, vUv.y);
+          vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.90)) * mix(vec3(0.56, 0.62, 0.72), vec3(1.04, 0.96, 0.80), topLit);
+          float alpha = s.a * edge * 0.34;
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(col, alpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    registerPuffUniform(texIdx, pMat.uniforms.uMap as THREE.IUniform<THREE.Texture> | undefined);
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pMat);
+    pm.position.set(px, py, pz);
+    pm.renderOrder = 2;
+    pm.visible = false;
+    root.add(pm);
+    archCloudPuffMeshes.push({ mesh: pm, mat: pMat, baseX: px });
+  }
 
   // Carved Ming Stone Stairway Balustrades with Lotus-Bud Newel Posts (望柱石栏板)
   // Split cleanly BEFORE & AFTER Gate 2 so open crimson doors have ZERO balustrade intersection!
@@ -429,8 +511,8 @@ export function buildThreeHeavenGates({
       }
     }
 
-    // 2) Upper Narrowed Stair Balustrade (x = ±2.44, z = -173.15 -> -182.6, 0.44m CLEAR GAP inside open crimson doors!)
-    const ubx = sd * 2.44;
+    // 2) Upper Narrowed Stair Balustrade (x = ±2.26, z = -173.15 -> -182.6, 0.44m CLEAR GAP inside open oxblood doors!)
+    const ubx = sd * 2.26;
     pushBaluBox(0.42, 2.4, upLen, act3DarkAshlarMat, ubx, upYMid - 0.92, upZMid, upAng);
     pushBaluBox(0.36, 0.24, upLen, act3AshlarMat, ubx, upYMid + 0.12, upZMid, upAng);
     pushBaluBox(0.18, 0.54, upLen - 0.12, act3AshlarMat, ubx, upYMid + 0.5, upZMid, upAng);
@@ -448,14 +530,94 @@ export function buildThreeHeavenGates({
       }
     }
 
-    // 3) Horizontal Upper Terrace Stone Balustrade flanking Santianmen's upper approach (x = ±2.44 -> ±7.4)
-    const wingLen = 5.1;
-    const wingMidX = sd * (2.44 + wingLen * 0.5);
-    pushBaluBox(wingLen, 0.24, 0.34, act3AshlarMat, wingMidX, CHEEK_Y1 + 0.12, CHEEK_Z1);
-    pushBaluBox(wingLen, 0.54, 0.18, act3AshlarMat, wingMidX, CHEEK_Y1 + 0.48, CHEEK_Z1);
-    pushBaluBox(wingLen, 0.1, 0.28, act3VoussoirMat, wingMidX, CHEEK_Y1 + 0.8, CHEEK_Z1);
-    for (const wxOff of [1.65, 3.3, 4.95] as const) {
-      addLotusFinialPost(sd * (2.44 + wxOff), CHEEK_Y1, CHEEK_Z1, 0.94);
+    // 3) Multi-Tiered Weathered Mossy Granite Terraces & Carved Ming Stone Balustrades flanking the upper stairs!
+    //    (Replaces the boxy dark-gray bunker wall + flat horizontal red stripe with authentic stepped Wudang mountain terraces!)
+    const terraceTiers: ReadonlyArray<{
+      readonly zFront: number;
+      readonly zDepth: number;
+      readonly yDeck: number;
+      readonly yBase: number;
+      readonly spanW: number;
+      readonly postOffs: readonly number[];
+    }> = [
+      {
+        zFront: -176.1,
+        zDepth: 3.3,
+        yDeck: LAND_Y + 0.95, // 12.20m
+        yBase: TERRACE3_Y - 0.4,
+        spanW: 4.8,
+        postOffs: [1.55, 3.1, 4.65],
+      },
+      {
+        zFront: -179.35,
+        zDepth: 3.35,
+        yDeck: LAND_Y + 2.28, // 13.53m
+        yBase: LAND_Y + 0.4,
+        spanW: 5.2,
+        postOffs: [1.65, 3.3, 4.95],
+      },
+      {
+        zFront: CHEEK_Z1,
+        zDepth: 2.2,
+        yDeck: CHEEK_Y1 + 0.52, // 14.51m — high stepped sanctuary terrace right below Santianmen!
+        yBase: LAND_Y + 1.8,
+        spanW: 5.6,
+        postOffs: [1.75, 3.5, 5.25],
+      },
+    ];
+
+    for (const tier of terraceTiers) {
+      const tMidX = sd * (2.26 + tier.spanW * 0.5);
+      const tMidZ = tier.zFront - tier.zDepth * 0.5;
+      const tH = Math.max(0.8, tier.yDeck - tier.yBase);
+      // Solid stepped mossy granite terrace masonry body + projecting carved stone cornice slab
+      pushBaluBox(
+        tier.spanW + 0.1,
+        tH,
+        tier.zDepth,
+        act3AshlarMat,
+        tMidX,
+        tier.yBase + tH * 0.5,
+        tMidZ,
+      );
+      pushBaluBox(
+        tier.spanW + 0.18,
+        0.16,
+        tier.zDepth + 0.16,
+        act3VoussoirMat,
+        tMidX,
+        tier.yDeck - 0.06,
+        tMidZ,
+      );
+      // Carved stone balustrade parapet with recessed sculptural panels & lotus-bud newel posts along terrace edge!
+      pushBaluBox(tier.spanW, 0.22, 0.32, act3DarkAshlarMat, tMidX, tier.yDeck + 0.11, tier.zFront);
+      pushBaluBox(tier.spanW, 0.52, 0.18, act3AshlarMat, tMidX, tier.yDeck + 0.46, tier.zFront);
+      pushBaluBox(
+        tier.spanW + 0.08,
+        0.1,
+        0.28,
+        act3VoussoirMat,
+        tMidX,
+        tier.yDeck + 0.77,
+        tier.zFront,
+      );
+      for (let pi = 0; pi < tier.postOffs.length; pi++) {
+        const off = tier.postOffs[pi]!;
+        addLotusFinialPost(sd * (2.26 + off), tier.yDeck, tier.zFront, 0.9);
+        const prevOff = pi === 0 ? 0.0 : tier.postOffs[pi - 1]!;
+        const panMidX = sd * (2.26 + (prevOff + off) * 0.5);
+        const panW = Math.max(0.5, off - prevOff - 0.42);
+        pushBaluBox(panW, 0.3, 0.22, act3VoussoirMat, panMidX, tier.yDeck + 0.46, tier.zFront);
+        pushBaluBox(
+          panW * 0.76,
+          0.16,
+          0.24,
+          act3DarkAshlarMat,
+          panMidX,
+          tier.yDeck + 0.46,
+          tier.zFront,
+        );
+      }
     }
   }
   addMergedByMaterial(root, baluParts, { castShadow: true, receiveShadow: true });
@@ -577,6 +739,12 @@ export function buildThreeHeavenGates({
   }
 
   const xieshanRoofSlots: XieshanRoofSlot[] = [];
+  // Camera-Z-gated outer lowered terracotta & glazed-tile courtyard wing-walls on Ertianmen:
+  // hidden in Shot A (keeps Yitianmen's left canyon chasm wide open!), visible as soon as player approaches Ertianmen!
+  const ertianmenShotBWings = new THREE.Group();
+  ertianmenShotBWings.name = 'ErtianmenShotBCourtyardWings';
+  ertianmenShotBWings.visible = false;
+  root.add(ertianmenShotBWings);
 
   function buildHeavenGate(spec: HeavenGateSpec): THREE.Group {
     const {
@@ -1204,45 +1372,132 @@ export function buildThreeHeavenGates({
       }
       addXieshanRoof(6.6, 0.82, 0.76, parapetY + 0.62);
     } else if (style === 'cinnabar-tower') {
-      // === 二天门：朱墙青石城阁 (Foreground Shadowed Proscenium Arch with Smooth 23-Voussoir Curve!) ===
-      addRadialArchVoussoirs(innerHalfW, springY, archRise, depth, 23, 0.42, 0.2, 0.14, 0.0);
+      // === 二天门：青石券洞古关 + 低矮琉璃瓦朱砂翼墙 (True Frame-Within-Frame Shadowed Arch opening BOTH upper mountain corners!) ===
+      addRadialArchVoussoirs(innerHalfW, springY, archRise, depth, 23, 0.36, 0.2, 0.14, 0.0);
 
-      // Aged Muted Cinnabar Flank Wall Panels above Ashlar Dado
-      const dadoTopY = 2.18;
-      for (const sd of [-1, 1] as const) {
-        const panelX = sd * (innerHalfW + 0.48 + (pierW - 0.48) * 0.52);
-        const panelW = Math.max(0.84, pierW - 0.42);
-        const panelH = deckY - dadoTopY - 0.12;
-        for (const faceDir of [1, -1] as const) {
+      // Helper: Sculpted 3D Glossy Peacock-Turquoise Glazed Barrel-Tile Wall Coping Roof (pooled geometries for fast headless tests!)
+      const wingShadowParts: THREE.Mesh[] = [];
+      const wingDetailParts: THREE.Mesh[] = [];
+      const addGlazedWallCoping = (
+        xStart: number,
+        xEnd: number,
+        yBaseCoping: number,
+        zCenter: number,
+        halfDepth = 0.44,
+      ): void => {
+        const spanW = Math.abs(xEnd - xStart);
+        const midX = (xStart + xEnd) * 0.5;
+        const slopeRise = 0.26;
+        const slopeLen = Math.hypot(halfDepth, slopeRise);
+        const slopeAng = Math.atan2(slopeRise, halfDepth);
+        pushBox(
+          wingShadowParts,
+          spanW + 0.06,
+          0.09,
+          halfDepth * 1.48,
+          woodMat,
+          midX,
+          yBaseCoping - 0.03,
+          zCenter,
+        );
+        for (const fsd of [-1, 1] as const) {
           pushBox(
-            shadowParts,
-            panelW,
-            panelH,
-            0.07,
-            act3CrimsonWallMat,
-            panelX,
-            dadoTopY + panelH * 0.5,
-            faceDir * (halfD + 0.035),
-          );
-          pushBox(
-            detailParts,
-            panelW + 0.12,
-            0.12,
-            0.12,
-            act3VoussoirMat,
-            panelX,
-            dadoTopY - 0.04,
-            faceDir * (halfD + 0.05),
+            wingShadowParts,
+            spanW + 0.12,
+            0.065,
+            slopeLen + 0.06,
+            act3PeacockTileMat,
+            midX,
+            yBaseCoping + slopeRise * 0.5 + 0.02,
+            zCenter + fsd * halfDepth * 0.5,
+            { x: fsd * slopeAng },
           );
         }
-      }
+        pushBox(
+          wingShadowParts,
+          spanW + 0.14,
+          0.11,
+          0.14,
+          act3PeacockTileMat,
+          midX,
+          yBaseCoping + slopeRise + 0.06,
+          zCenter,
+        );
+        const ribGeo = new THREE.CylinderGeometry(0.036, 0.038, slopeLen + 0.04, 6);
+        const dripGeo = new THREE.CylinderGeometry(0.044, 0.044, 0.045, 6);
+        const ribCount = Math.max(6, Math.round(spanW / 0.22));
+        for (let ri = 0; ri < ribCount; ri++) {
+          const rx = Math.min(xStart, xEnd) + ((ri + 0.5) / ribCount) * spanW;
+          const rib = new THREE.Mesh(ribGeo, act3PeacockTileMat);
+          rib.position.set(rx, yBaseCoping + slopeRise * 0.52 + 0.055, zCenter + halfDepth * 0.5);
+          rib.rotation.x = Math.PI * 0.5 + slopeAng;
+          wingDetailParts.push(rib);
+          const drip = new THREE.Mesh(dripGeo, act3PeacockTileMat);
+          drip.position.set(rx, yBaseCoping + 0.04, zCenter + halfDepth + 0.015);
+          drip.rotation.x = Math.PI * 0.5;
+          wingDetailParts.push(drip);
+        }
+      };
 
-      // Full-Height Monumental Open Weathered Crimson-Umber Timber Gate Doors resting solidly on the flat landing (ZERO balustrade clipping!)
+      // Subtle weathered dusty-terracotta plaster insets on front arch piers + LOWERED Shot B outer Ming courtyard wing-walls!
+      for (const sd of [-1, 1] as const) {
+        // Vertical weathered dusty-terracotta pier accent strip strictly outside stone jamb quoins (x = ±3.12..±3.44, ZERO overlap!)
+        const pierAccentX = sd * (outerHalfW - 0.14);
+        pushBox(shadowParts, 0.32, 1.92, 0.06, act3CrimsonWallMat, pierAccentX, 2.52, halfD + 0.03);
+        pushBox(detailParts, 0.38, 0.1, 0.1, act3VoussoirMat, pierAccentX, 1.54, halfD + 0.04);
+
+        // Low outer weathered terracotta courtyard wing-wall (world-placed inside ertianmenShotBWings so Shot A stays open!)
+        const cwW = 4.2;
+        const cwStart = sd * (outerHalfW - 0.02);
+        const cwEnd = sd * (outerHalfW + cwW - 0.02);
+        const cwMidX = (cwStart + cwEnd) * 0.5;
+        pushBox(
+          wingShadowParts,
+          cwW,
+          1.95,
+          0.72,
+          act3DarkAshlarMat,
+          cwMidX,
+          yBase + 0.22,
+          zPos - 0.04,
+        );
+        pushBox(
+          wingDetailParts,
+          cwW + 0.08,
+          0.12,
+          0.8,
+          act3VoussoirMat,
+          cwMidX,
+          yBase + 1.24,
+          zPos - 0.04,
+        );
+        pushBox(
+          wingShadowParts,
+          cwW,
+          1.56,
+          0.56,
+          act3CrimsonWallMat,
+          cwMidX,
+          yBase + 2.08,
+          zPos - 0.04,
+        );
+        addGlazedWallCoping(cwStart, cwEnd, yBase + 2.9, zPos - 0.04, 0.44);
+      }
+      addMergedByMaterial(ertianmenShotBWings, wingShadowParts, {
+        castShadow: true,
+        receiveShadow: true,
+      });
+      addMergedByMaterial(ertianmenShotBWings, wingDetailParts, {
+        castShadow: false,
+        receiveShadow: true,
+      });
+
+      // Full-Height Monumental Open Sun-Faded Dark-Oxblood Timber Gate Doors resting solidly on flat landing (ZERO balustrade clipping!)
       const doorBotY = 0.12;
-      const doorTopY = springY + 0.35;
-      const doorH = doorTopY - doorBotY; // 4.08m full monumental palace gate leaf!
+      const doorTopY = springY + 0.3;
+      const doorH = doorTopY - doorBotY;
       const doorMidY = (doorBotY + doorTopY) * 0.5;
-      const doorW = 1.18;
+      const doorW = 1.12;
       const doorZMid = -0.02;
       const plankCount = 5;
       const plankW = doorW / plankCount;
@@ -1250,12 +1505,13 @@ export function buildThreeHeavenGates({
       for (const sd of [-1, 1] as const) {
         const doorX = sd * (innerHalfW - 0.04);
         const inward = -sd;
+        // Dark weathered timber backing core (ZERO stark blue-navy metal edge frame!)
         pushBox(
           detailParts,
           0.055,
           doorH,
           doorW,
-          act3IronMat,
+          act3WarmSoffitMat,
           doorX + sd * 0.015,
           doorMidY,
           doorZMid,
@@ -1266,84 +1522,84 @@ export function buildThreeHeavenGates({
             detailParts,
             0.075,
             doorH - 0.04,
-            plankW * 0.88,
+            plankW * 0.9,
             act3DoorWoodMat,
             doorX + inward * 0.02,
             doorMidY,
             pz,
           );
         }
-        // Heavy dark-iron vertical edge stiles
+        // Subtle oxidized antique-bronze vertical edge trims (warm matte dark bronze — NOT stark navy bars!)
         pushBox(
           detailParts,
-          0.095,
-          doorH + 0.04,
-          0.08,
-          act3IronMat,
-          doorX + inward * 0.028,
+          0.085,
+          doorH + 0.02,
+          0.048,
+          act3DoorBronzeMat,
+          doorX + inward * 0.024,
           doorMidY,
-          doorZMid + doorW * 0.5 - 0.02,
+          doorZMid + doorW * 0.5 - 0.018,
         );
         pushBox(
           detailParts,
-          0.095,
-          doorH + 0.04,
-          0.08,
-          act3IronMat,
-          doorX + inward * 0.028,
+          0.085,
+          doorH + 0.02,
+          0.048,
+          act3DoorBronzeMat,
+          doorX + inward * 0.024,
           doorMidY,
-          doorZMid - doorW * 0.5 + 0.02,
+          doorZMid - doorW * 0.5 + 0.018,
         );
-        // 3 heavy forged iron horizontal reinforcement strap hinges
-        for (const hy of [doorBotY + 0.32, doorMidY, doorTopY - 0.3] as const) {
+        // 3 slim matte oxidized antique-bronze horizontal strap hinges
+        for (const hy of [doorBotY + 0.3, doorMidY, doorTopY - 0.28] as const) {
           pushBox(
             detailParts,
-            0.048,
-            0.12,
-            doorW * 0.96,
-            act3IronMat,
-            doorX + inward * 0.06,
+            0.036,
+            0.085,
+            doorW * 0.95,
+            act3DoorBronzeMat,
+            doorX + inward * 0.055,
             hy,
             doorZMid,
           );
         }
-        // Dense rows of authentic dark oxidized bronze Ming palace gate studs (6 rows × 5 columns = 30 bosses per door leaf!)
+        // Dense rows of authentic MATTE DARK OXIDIZED BRONZE Ming palace gate studs (ZERO shiny yellow balls!)
         for (let r = 0; r < 6; r++) {
-          const by = doorBotY + 0.58 + (r / 5) * (doorH - 1.16);
+          const by = doorBotY + 0.52 + (r / 5) * (doorH - 1.04);
           for (let c = 0; c < 5; c++) {
             const bz = doorZMid - doorW * 0.38 + (c / 4) * (doorW * 0.76);
-            const boss = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), act3CenserBronzeMat);
-            boss.scale.set(0.62, 1.0, 1.0);
-            boss.position.set(doorX + inward * 0.068, by, bz);
+            const boss = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), act3DoorBronzeMat);
+            boss.scale.set(0.55, 1.0, 1.0);
+            boss.position.set(doorX + inward * 0.064, by, bz);
             detailParts.push(boss);
           }
         }
-        // Sculpted dark oxidized bronze lion-head escutcheon plate & ring knocker (铺首衔环)
+        // Matte oxidized antique-bronze lion-head escutcheon plate & hanging ring knocker (铺首衔环)
         const escutcheon = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.115, 0.125, 0.045, 10),
-          act3CenserBronzeMat,
+          new THREE.CylinderGeometry(0.108, 0.118, 0.04, 10),
+          act3DoorBronzeMat,
         );
         escutcheon.rotation.z = Math.PI * 0.5;
-        escutcheon.position.set(doorX + inward * 0.072, doorMidY + 0.16, doorZMid + 0.18);
+        escutcheon.position.set(doorX + inward * 0.068, doorMidY + 0.14, doorZMid + 0.18);
         detailParts.push(escutcheon);
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.092, 0.019, 6, 12),
-          act3CenserBronzeMat,
+          new THREE.TorusGeometry(0.088, 0.017, 6, 12),
+          act3DoorBronzeMat,
         );
         ring.rotation.y = Math.PI * 0.5;
-        ring.position.set(doorX + inward * 0.096, doorMidY + 0.06, doorZMid + 0.18);
+        ring.position.set(doorX + inward * 0.09, doorMidY + 0.04, doorZMid + 0.18);
         detailParts.push(ring);
       }
 
-      // Foreground Ornate Wrought-Iron Ming Palace Bracket Lanterns shifted inward (x=±3.36, y=3.92 -> world 15.07) so BOTH are 100% uncropped in Shot B!
+      // Foreground Ornate Wrought-Iron Ming Palace Bracket Lanterns mounted cleanly on arch piers (world: x=±3.04, y=14.12, z=-170.56!)
       for (const sd of [-1, 1] as const) {
-        addWallBracketLantern(sd * 3.36, 3.92, halfD + 0.06, 1.02);
+        addWallBracketLantern(sd * 3.04, 2.97, halfD + 0.06, 0.98);
       }
 
-      // 4B. Upper Ming Cinnabar Gatehouse Story over Ertianmen Portal (authentic 2-arch spacing: Ertianmen -> misty steps -> Santianmen!)
-      const towerW = 8.1;
-      const towerH = 0.8;
-      const towerD = 1.24;
+      // 4B. Upper Ming Cinnabar Gatehouse Story over Ertianmen Portal (sits cleanly ABOVE Shot B frame top 16.26m, visible behind Yitianmen in Shot A!)
+      const towerW = 6.2;
+      const towerH = 0.78;
+      const towerD = 1.16;
       const towerBaseY = deckY + 0.12;
       const towerTopY = towerBaseY + towerH;
       pushBox(
@@ -1357,10 +1613,10 @@ export function buildThreeHeavenGates({
         0,
       );
 
-      for (const cx of [-3.94, -1.42, 1.42, 3.94] as const) {
+      for (const cx of [-2.98, -1.14, 1.14, 2.98] as const) {
         pushBox(
           shadowParts,
-          0.17,
+          0.16,
           towerH + 0.04,
           towerD + 0.08,
           woodMat,
@@ -1369,41 +1625,27 @@ export function buildThreeHeavenGates({
           0,
         );
       }
-      for (const sd of [-1, 1] as const) {
-        pushBox(
-          shadowParts,
-          0.58,
-          0.44,
-          depth - 0.1,
-          act3AshlarMat,
-          sd * 4.34,
-          towerBaseY + 0.22,
-          0,
-        );
-        pushBox(detailParts, 0.66, 0.09, depth, act3VoussoirMat, sd * 4.34, towerBaseY + 0.48, 0);
-      }
-      // Dark recessed shadowed Ming timber lattice windows (NO glowing yellow windows!)
-      for (const wx of [-2.68, 2.68] as const) {
+      for (const wx of [-2.06, 2.06] as const) {
         for (const faceDir of [1, -1] as const) {
           addShadowedLatticeWindow(
             wx,
             towerBaseY + 0.36,
             faceDir * (towerD * 0.5 + 0.02),
-            1.42,
-            0.48,
+            1.26,
+            0.44,
             faceDir,
           );
         }
       }
-      pushBox(shadowParts, towerW + 0.28, 0.14, towerD + 0.14, woodMat, 0, towerTopY - 0.04, 0);
-      addDougongFrieze(towerW, towerTopY - 0.05, towerD * 0.5 + 0.06, 9, 0.78, true);
-      addTiltedPlaque(2.44, 0.66, towerBaseY + 0.34, halfD + 0.14, act3IronMat);
+      pushBox(shadowParts, towerW + 0.24, 0.14, towerD + 0.14, woodMat, 0, towerTopY - 0.04, 0);
+      addDougongFrieze(towerW, towerTopY - 0.05, towerD * 0.5 + 0.06, 9, 0.74, true);
+      addTiltedPlaque(2.24, 0.62, towerBaseY + 0.34, halfD + 0.14, act3IronMat);
 
-      // Sweeping Concave Ming Xieshan Roof crowning Ertianmen (h1 = 8.44!)
-      addXieshanRoof(9.9, 1.06, 0.85, towerTopY + 0.05);
+      // Sweeping Concave Ming Xieshan Roof crowning Ertianmen (maxLocalY ≈ 8.20, strictly > Yitianmen + 0.8!)
+      addXieshanRoof(7.8, 0.96, 0.88, towerTopY + 0.05);
     } else {
-      // === 三天门：明制重檐歇山御阙 (Cohesive Weathered Dark-Cinnabar Plastered Facade + Glazed-Tile Retaining Walls!) ===
-      // Unified full-width weathered dark-cinnabar plastered lower facade seamlessly hugging the arched stone portal!
+      // === 三天门：明制重檐歇山御阙 (Cohesive Weathered Terracotta Facade + High Courtyard Wing-Walls with 3D Barrel-Tile Coping!) ===
+      // Unified full-width weathered terracotta plastered lower facade seamlessly hugging the arched stone portal!
       const s3PlasterFacade = new THREE.Mesh(
         makeArchWallGeo(
           outerHalfW + 0.06,
@@ -1417,7 +1659,7 @@ export function buildThreeHeavenGates({
       );
       shadowParts.push(s3PlasterFacade);
 
-      // Prominent carved weathered bluestone radial voussoirs + keystone standing proudly in front of the unified cinnabar facade
+      // Prominent carved weathered bluestone radial voussoirs + keystone standing proudly in front of the unified terracotta facade
       addRadialArchVoussoirs(innerHalfW, springY, archRise, depth + 0.14, 15, 0.34, 2.8, 0.16, 0.0);
 
       for (const sd of [-1, 1] as const) {
@@ -1443,17 +1685,38 @@ export function buildThreeHeavenGates({
           0,
         );
 
-        // DEEP-GROUNDED (6.8m tall, buried deep below stair parapets — ZERO cyan void gap!) Ming cinnabar courtyard wing-walls capped with glossy peacock-turquoise tiles!
+        // Compact high-terrace Ming courtyard wing-wall resting cleanly BEHIND the stepped granite balustrades (ZERO giant grey bunker wall!)
         const wingW = 5.4;
         const wingX = sd * (outerHalfW + wingW * 0.5 - 0.05);
-        // Deep ashlar subterranean retaining foundation (local y = -2.2 -> +3.15 -> world 9.55 -> 14.90!)
-        pushBox(shadowParts, wingW + 0.2, 5.4, 0.72, act3DarkAshlarMat, wingX, 0.45, 0);
-        // Upper weathered dark-cinnabar plastered wing wall (local y = 3.15 -> 4.78)
-        pushBox(shadowParts, wingW, 1.66, 0.54, act3CrimsonWallMat, wingX, 3.96, 0);
-        pushBox(detailParts, wingW + 0.12, 0.12, 0.62, act3VoussoirMat, wingX, 3.16, 0);
-        pushBox(detailParts, wingW + 0.12, 0.1, 0.62, act3VoussoirMat, wingX, 4.8, 0);
-        // Glossy peacock-turquoise glazed barrel-tile parapet coping capping BOTH side courtyard walls!
-        pushBox(shadowParts, wingW + 0.18, 0.26, 0.78, act3PeacockTileMat, wingX, 4.98, 0);
+        // Subtle stone footing sitting flush behind Tier 3 balustrade (local y = 2.6 -> 3.45 -> world 14.35 -> 15.20!)
+        pushBox(shadowParts, wingW + 0.12, 0.9, 0.58, act3AshlarMat, wingX, 3.0, 0);
+        // Upper weathered terracotta plastered courtyard parapet wall (local y = 3.45 -> 4.76)
+        pushBox(shadowParts, wingW, 1.32, 0.5, act3CrimsonWallMat, wingX, 4.1, 0);
+        pushBox(detailParts, wingW + 0.1, 0.1, 0.58, act3VoussoirMat, wingX, 3.46, 0);
+        pushBox(detailParts, wingW + 0.1, 0.09, 0.58, woodMat, wingX, 4.78, 0);
+        // Sculpted 3D pitched glossy peacock-turquoise glazed barrel-tile wing-wall coping!
+        const cSlopeAng = Math.atan2(0.22, 0.38);
+        const cSlopeLen = Math.hypot(0.38, 0.22);
+        for (const fsd of [-1, 1] as const) {
+          pushBox(
+            shadowParts,
+            wingW + 0.18,
+            0.06,
+            cSlopeLen + 0.05,
+            act3PeacockTileMat,
+            wingX,
+            4.93,
+            fsd * 0.19,
+            { x: fsd * cSlopeAng },
+          );
+        }
+        pushBox(shadowParts, wingW + 0.2, 0.1, 0.14, act3PeacockTileMat, wingX, 5.08, 0);
+        for (let ri = 0; ri < 18; ri++) {
+          const rx = wingX - wingW * 0.48 + (ri / 17) * (wingW * 0.96);
+          pushCyl(detailParts, 0.035, 0.036, cSlopeLen, 6, act3PeacockTileMat, rx, 4.96, 0.2, {
+            x: Math.PI * 0.5 + cSlopeAng,
+          });
+        }
 
         // Twin Warm Glowing Palace Sconces flanking Santianmen's semicircular arch (world: x=±2.78, y=16.70, z=-183.10!)
         addWallBracketLantern(sd * 2.78, 4.95, halfD + 0.14, 0.84);
@@ -1556,12 +1819,12 @@ export function buildThreeHeavenGates({
       style: 'cinnabar-tower',
       zPos: -171.6,
       yBase: TERRACE3_Y + 1.95,
-      innerHalfW: 3.12,
-      outerHalfW: 4.65,
-      springY: 3.85,
-      archRise: 2.45,
-      deckY: 6.45,
-      depth: 1.48,
+      innerHalfW: 2.74,
+      outerHalfW: 3.44,
+      springY: 3.16,
+      archRise: 2.28,
+      deckY: 6.18,
+      depth: 1.24,
       title: '二 天 门',
       subTitle: '1400M · 破雾见松',
       plaqueRotX: 0.16,
@@ -1784,7 +2047,7 @@ export function buildThreeHeavenGates({
           vec3 toCam = cameraPosition - vW;
           float camDist = length(toCam);
           float nearFade = smoothstep(2.0, 7.6, camDist);
-          float faceFade = pow(abs(dot(normalize(vN), toCam / max(camDist, 0.001))), 0.52);
+          float faceFade = pow(max(abs(dot(normalize(vN), toCam / max(camDist, 0.001))), 0.0001), 0.52);
           float uvEdge = smoothstep(0.0, 0.20, vUv.x) * smoothstep(0.0, 0.20, 1.0 - vUv.x)
                        * smoothstep(0.0, 0.24, vUv.y) * smoothstep(0.0, 0.24, 1.0 - vUv.y);
 
@@ -1860,52 +2123,81 @@ export function buildThreeHeavenGates({
         float shafts = 0.26 + 0.48 * (s1 * s1) + 0.26 * s2;
         float stairT = clamp((uStairZ0 - vW.z) / max(uStairZ0 - uStairZ1, 0.001), 0.0, 1.0);
         float stairY = mix(uTerrace3Y, uTerrace4Y, stairT);
-        float stairClear = smoothstep(stairY - 0.35, stairY + 1.0, vW.y);
-        // Strictly fade out below Santianmen's plaque & eaves so 三天门 stays 100% razor-crisp!
-        float plaqueClear = 1.0 - smoothstep(14.8, 16.5, vW.y);
+        float stairClear = smoothstep(stairY - 0.25, stairY + 0.85, vW.y);
+        // Fade cleanly below Santianmen's arch crown & plaque so 三天门 stays razor-crisp while golden shafts ground onto stairs!
+        float plaqueClear = 1.0 - smoothstep(14.8, 16.4, vW.y);
         float nearFade = smoothstep(1.8, 5.4, length(cameraPosition - vW));
-        float alpha = envX * envY * shafts * stairClear * plaqueClear * nearFade * uIntensity * 0.115;
+        float alpha = envX * envY * shafts * stairClear * plaqueClear * nearFade * uIntensity * 0.14;
         if (alpha < 0.003) discard;
-        vec3 rayCol = mix(vec3(1.18, 0.94, 0.54), vec3(1.24, 1.08, 0.78), smoothstep(0.25, 0.9, vUv.y));
-        gl_FragColor = vec4(rayCol, clamp(alpha, 0.0, 0.16));
+        vec3 rayCol = mix(vec3(1.24, 0.98, 0.54), vec3(1.32, 1.14, 0.82), smoothstep(0.25, 0.9, vUv.y));
+        gl_FragColor = vec4(rayCol, clamp(alpha, 0.0, 0.20));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
 
-  // Clean diagonal morning sunbeams slanting from upper-left strictly across the lower/mid shadowed bluestone steps!
+  // Diagonal morning sunbeams slanting from glowing upper-left terrace mist directly onto the sunlit stair treads!
   const gateRayMeshes: THREE.Mesh[] = [];
   for (const [gx, gy, gz, w, h, rotZ] of [
-    [-2.25, TERRACE3_Y + 4.9, -174.4, 2.5, 7.6, -0.58],
-    [-1.65, TERRACE3_Y + 5.2, -176.6, 2.7, 7.8, -0.56],
-    [-1.15, TERRACE3_Y + 5.5, -178.8, 2.8, 7.6, -0.54],
+    [-0.95, TERRACE3_Y + 4.9, -175.2, 2.3, 6.8, -0.58],
+    [-1.45, TERRACE3_Y + 5.2, -177.2, 2.6, 7.2, -0.57],
+    [-2.05, TERRACE3_Y + 5.6, -179.4, 2.8, 7.4, -0.56],
+    [-2.65, TERRACE3_Y + 6.0, -181.4, 3.0, 6.8, -0.55],
   ] as const) {
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(w, h), gateRayMat);
     ray.position.set(gx, gy, gz);
-    ray.rotation.set(0.12, 0.08, rotZ);
+    ray.rotation.set(0.1, 0.06, rotZ);
     ray.renderOrder = 4;
     ray.visible = false;
     root.add(ray);
     gateRayMeshes.push(ray);
   }
 
-  // Strictly outside forbidden gate Z-envelopes: [-164.7,-163.3], [-173.1,-170.9], [-181.2,-178.8] AND clear of -183.8!
-  // Removed stiff grey horizontal balustrade mist bars; keep only soft warm sunlit mist on the far left of Santianmen's approach!
+  // Strictly outside forbidden gate Z-envelopes: [-164.7,-163.3], [-173.1,-170.9], [-181.2,-178.8] AND clear of -184.2!
+  // Warm sunlit golden morning mist veiling the stepped stone terraces organically!
   const gateMistCurtains: GateMistCurtain[] = [];
   const gateVeilSpecs: readonly GateVeilSpec[] = [
     {
+      cz: -176.8,
+      cy: TERRACE3_Y + 5.1,
+      cw: 7.2,
+      ch: 3.4,
+      texIdx: 0,
+      baseX: -4.2,
+      side: -1,
+      spread: 4.8,
+      lift: 0.7,
+      density: 0.24,
+      warm: 0.9,
+      ceilingY: TERRACE3_Y + 7.2,
+    },
+    {
       cz: -181.8,
-      cy: TERRACE3_Y + 5.9,
-      cw: 7.4,
-      ch: 3.2,
+      cy: TERRACE3_Y + 6.0,
+      cw: 8.2,
+      ch: 3.6,
       texIdx: 2,
-      baseX: -3.2,
+      baseX: -4.4,
       side: -1,
       spread: 5.4,
       lift: 0.9,
-      density: 0.16,
-      warm: 0.84,
+      density: 0.26,
+      warm: 0.92,
+      ceilingY: TERRACE3_Y + 7.8,
+    },
+    {
+      cz: -182.2,
+      cy: TERRACE3_Y + 5.7,
+      cw: 7.4,
+      ch: 3.2,
+      texIdx: 1,
+      baseX: 4.4,
+      side: 1,
+      spread: 5.2,
+      lift: 0.8,
+      density: 0.18,
+      warm: 0.76,
       ceilingY: TERRACE3_Y + 7.4,
     },
     // Sunlit valley flank clouds strictly outside |x| > 4.2m
@@ -2062,6 +2354,8 @@ export function buildThreeHeavenGates({
   function setFarHidden(): void {
     for (const cur of gateMistCurtains) cur.mesh.visible = false;
     for (const ray of gateRayMeshes) ray.visible = false;
+    for (const ap of archCloudPuffMeshes) ap.mesh.visible = false;
+    ertianmenShotBWings.visible = false;
   }
 
   function update(
@@ -2092,8 +2386,15 @@ export function buildThreeHeavenGates({
     const showRays = rayIntensity > 0.004 && camZ < -148.0 && camZ > -194.0;
     for (const ray of gateRayMeshes) ray.visible = showRays;
     shotAReflectionSeal.visible = camZ > -158.0;
-    shotBSkyCloudBackplate.visible = camZ <= -158.0 && camZ > -178.5;
+    ertianmenShotBWings.visible = camZ <= -157.5 && camZ > -182.0;
+    const showShotBCloudPortal = camZ <= -158.0 && camZ > -178.5;
+    shotBSkyCloudBackplate.visible = showShotBCloudPortal;
     shotBSkyCloudMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
+    for (const ap of archCloudPuffMeshes) {
+      ap.mesh.visible = showShotBCloudPortal;
+      ap.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
+      ap.mesh.position.x = ap.baseX + Math.sin(t * 0.24 + ap.baseX) * 0.22 * driftScale;
+    }
 
     for (const cur of gateMistCurtains) {
       cur.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
