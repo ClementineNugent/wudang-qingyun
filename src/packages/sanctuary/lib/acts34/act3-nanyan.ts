@@ -735,8 +735,8 @@ export function buildAct3Nanyan({
       skewX: 0.9,
     },
     {
-      cx: -10.2,
-      cz: -189.3,
+      cx: -12.8,
+      cz: -185.2,
       rx: 2.15,
       rz: 2.25,
       yTop: TERRACE3_Y + 6.75,
@@ -749,8 +749,8 @@ export function buildAct3Nanyan({
       skewX: -0.75,
     },
     {
-      cx: 10.2,
-      cz: -189.5,
+      cx: 12.8,
+      cz: -185.2,
       rx: 2.15,
       rz: 2.25,
       yTop: TERRACE3_Y + 6.95,
@@ -776,13 +776,15 @@ export function buildAct3Nanyan({
   shotBOuterPineR.rotation.y = -2.35;
   shotBOuterPineR.scale.setScalar(1.25);
 
-  // Inner flanking gnarled Wudang cliff pines tucked cleanly behind Santianmen's glazed eaves (no exposed bare stick!)
+  // Inner flanking gnarled Wudang cliff pines tucked strictly outside Santianmen's arch sightline & Terrace 4's circular rim
   const shotBPineLeftAnchor = new THREE.Group();
-  shotBPineLeftAnchor.position.set(-9.8, TERRACE3_Y + 6.4, -189.2);
+  shotBPineLeftAnchor.name = 'ShotBInnerPineLeft';
+  shotBPineLeftAnchor.position.set(-12.2, TERRACE3_Y + 6.4, -185.1);
   shotBPineLeftAnchor.rotation.y = 2.05;
   shotBPineLeftAnchor.scale.setScalar(1.04);
   const shotBPineRightAnchor = new THREE.Group();
-  shotBPineRightAnchor.position.set(9.8, TERRACE3_Y + 6.6, -189.4);
+  shotBPineRightAnchor.name = 'ShotBInnerPineRight';
+  shotBPineRightAnchor.position.set(12.2, TERRACE3_Y + 6.6, -185.2);
   shotBPineRightAnchor.rotation.y = -0.52;
   shotBPineRightAnchor.scale.setScalar(1.06);
   shotBBackdropGroup.add(
@@ -1838,8 +1840,10 @@ export function buildAct3Nanyan({
     }
   }
 
-  // Far atmospheric misty Wudang karst mountain ridges (replaces repetitive blue sawtooth peaks behind Yitianmen + preserves dayue_taihe_cloudsea.webp contract!)
+  // Far atmospheric misty Wudang karst mountain ridges strictly outside Terrace 4's Sky-Mirror pool & balustrade
+  // (replaces repetitive blue sawtooth peaks behind Yitianmen + preserves dayue_taihe_cloudsea.webp contract!)
   const vistaSpecs: ReadonlyArray<{
+    readonly name: string;
     readonly url: string;
     readonly pos: readonly [number, number, number];
     readonly rotY: number;
@@ -1848,6 +1852,7 @@ export function buildAct3Nanyan({
     readonly op: number;
   }> = [
     {
+      name: 'Act3VistaLeftCanyon',
       url: '/real_v7/official/dayue_taihe_cloudsea.webp',
       pos: [-34.5, TERRACE3_Y + 6.4, -152.0],
       rotY: 0.62,
@@ -1856,24 +1861,30 @@ export function buildAct3Nanyan({
       op: 0.82,
     },
     {
+      name: 'Act3VistaFarLeft',
       url: '/real_v7/photos_extra/liuzr_wd_12.webp',
-      pos: [-16.0, TERRACE3_Y + 8.8, -196.0],
+      pos: [-34.0, TERRACE3_Y + 14.5, -246.0],
       rotY: 0.16,
-      w: 52.0,
-      h: 26.0,
+      w: 92.0,
+      h: 46.0,
       op: 0.72,
     },
     {
+      name: 'Act3VistaFarRight',
       url: '/real_v7/official/dayue_taihe_cloudsea.webp',
-      pos: [22.0, TERRACE3_Y + 8.2, -195.0],
+      pos: [40.0, TERRACE3_Y + 13.8, -245.0],
       rotY: -0.22,
-      w: 52.0,
-      h: 26.0,
+      w: 92.0,
+      h: 46.0,
       op: 0.7,
     },
   ];
 
-  const vistaEntries: Array<{ readonly mat: THREE.ShaderMaterial; readonly baseOp: number }> = [];
+  const vistaEntries: Array<{
+    readonly mesh: THREE.Mesh;
+    readonly mat: THREE.ShaderMaterial;
+    readonly baseOp: number;
+  }> = [];
   for (const vp of vistaSpecs) {
     const vMat = makePanoramicPhotoMat(photoFallbackTex, {
       flipX: false,
@@ -1888,12 +1899,13 @@ export function buildAct3Nanyan({
       skyKeyMinY: 0.52,
     });
     act3DeferredPhotoBindings.push({ url: vp.url, mat: vMat });
-    vistaEntries.push({ mat: vMat, baseOp: vp.op });
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vp.w, vp.h), vMat);
+    vMesh.name = vp.name;
     vMesh.position.set(vp.pos[0], vp.pos[1], vp.pos[2]);
     vMesh.rotation.y = vp.rotY;
     vMesh.renderOrder = -4;
     act3BackdropGroup.add(vMesh);
+    vistaEntries.push({ mesh: vMesh, mat: vMat, baseOp: vp.op });
   }
 
   // Luminous sunlit morning valley mist ribbons drifting softly through the left canyon chasm & flanking Yitianmen
@@ -2060,10 +2072,11 @@ export function buildAct3Nanyan({
     const camX = camPos ? camPos.x : 0;
     museumGlassGroup.visible = camZ < -116.0 && camZ > -165.0 && camX < 3.2;
 
-    // Smooth Act 3 canyon cliff & Shot B pine backdrop transitions past Santianmen (camZ > -186.5) — ZERO single-frame popping!
-    const act3VistaFade = THREE.MathUtils.smoothstep(camZ, -186.5, -182.0);
-    act3BackdropGroup.visible = camZ < -78.0 && camZ > -186.5;
+    // Fade Act 3 distant canyon vistas cleanly BEFORE Santianmen (camZ -173.5 -> -179.5) so they never overlap Terrace 4's Sky-Mirror or balustrade!
+    const act3VistaFade = THREE.MathUtils.smoothstep(camZ, -179.5, -173.5);
+    act3BackdropGroup.visible = camZ < -78.0 && camZ > -179.5;
     for (const ve of vistaEntries) {
+      ve.mesh.visible = act3VistaFade > 0.005;
       ve.mat.uniforms.uOpacity!.value = ve.baseOp * act3VistaFade;
     }
     const shotAFade = camZ < -78.0 ? THREE.MathUtils.smoothstep(camZ, -163.5, -159.0) : 0.0;
@@ -2071,11 +2084,11 @@ export function buildAct3Nanyan({
       sc.mesh.visible = shotAFade > 0.005;
       sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotAFade;
     }
-    // Keep Shot B sunlit karst cliffs & lush 3D pines visible past Santianmen (-184.2) until camZ <= -186.5, fading cutouts smoothly!
+    // Fade Shot B cliff cutouts before Santianmen and retire Shot B flanks cleanly once inside Santianmen's portal (-183.8)!
     const shotBIn = 1.0 - THREE.MathUtils.smoothstep(camZ, -161.5, -158.0);
-    const shotBOut = THREE.MathUtils.smoothstep(camZ, -186.5, -183.5);
+    const shotBOut = THREE.MathUtils.smoothstep(camZ, -182.5, -178.5);
     const shotBCutoutFade = shotBIn * shotBOut;
-    shotBBackdropGroup.visible = camZ <= -158.0 && camZ > -186.5;
+    shotBBackdropGroup.visible = camZ <= -158.0 && camZ > -183.8;
     for (const sc of shotBCutouts) {
       sc.mesh.visible = shotBCutoutFade > 0.005;
       sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotBCutoutFade;

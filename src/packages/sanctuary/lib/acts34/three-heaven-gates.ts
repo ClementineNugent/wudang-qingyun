@@ -2239,11 +2239,13 @@ export function buildThreeHeavenGates({
 
   for (const vs of gateVeilSpecs) {
     const stairT = THREE.MathUtils.clamp((STAIR3_Z0 - vs.cz) / (STAIR3_Z0 - STAIR3_Z1), 0, 1);
-    const stairFloorY = vs.flank
-      ? -999.0
-      : vs.cz < STAIR3_Z1
-        ? TERRACE4_Y - 0.6
-        : TERRACE3_Y + stairT * (TERRACE4_Y - TERRACE3_Y);
+    // Keep every mist veil behind Santianmen (vs.cz < STAIR3_Z1) softly feathered above Terrace 4's Sky-Mirror surface (ZERO hard waterline cut!)
+    const stairFloorY =
+      vs.cz < STAIR3_Z1
+        ? TERRACE4_Y + 0.4
+        : vs.flank
+          ? -999.0
+          : TERRACE3_Y + stairT * (TERRACE4_Y - TERRACE3_Y);
     const tex = puffTexs[vs.texIdx % puffTexs.length] ?? photoFallbackTex;
     const mMat = makePartingMistMat(tex, stairFloorY, {
       baseDensity: vs.density,

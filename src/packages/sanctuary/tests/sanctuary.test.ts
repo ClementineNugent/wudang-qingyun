@@ -1396,4 +1396,117 @@ describe('sanctuary deep module', () => {
     });
     expect(foundMotesWithDpr).toBe(true);
   });
+
+  it('keeps Act 3 far vistas, Shot B inner pines & Santianmen mist veils strictly clear of Terrace 4 Sky-Mirror and fades them before ALT 1500M', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(
+      () => new THREE.Texture() as ReturnType<THREE.TextureLoader['load']>,
+    );
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+      onPlayFoley: vi.fn(),
+    });
+
+    acts34.group.updateMatrixWorld(true);
+    const act3Backdrop = acts34.group.getObjectByName('Act3KarstCanyonBackdrops') as THREE.Group;
+    const shotBBackdrop = acts34.group.getObjectByName('ShotBWudangCliffAndPines') as THREE.Group;
+    const farLeft = acts34.group.getObjectByName('Act3VistaFarLeft') as THREE.Mesh;
+    const farRight = acts34.group.getObjectByName('Act3VistaFarRight') as THREE.Mesh;
+    const pineL = acts34.group.getObjectByName('ShotBInnerPineLeft') as THREE.Group;
+    const pineR = acts34.group.getObjectByName('ShotBInnerPineRight') as THREE.Group;
+
+    expect(act3Backdrop).toBeInstanceOf(THREE.Group);
+    expect(shotBBackdrop).toBeInstanceOf(THREE.Group);
+    expect(farLeft).toBeInstanceOf(THREE.Mesh);
+    expect(farRight).toBeInstanceOf(THREE.Mesh);
+    expect(pineL).toBeInstanceOf(THREE.Group);
+    expect(pineR).toBeInstanceOf(THREE.Group);
+
+    // 1. Far Act 3 vista planes must sit strictly behind Terrace 4's northern balustrade (z < -228.2)
+    const poolFarZ = acts34.SUMMIT_CENTER_Z - acts34.RIM_RADIUS;
+    const boxLeft = new THREE.Box3().setFromObject(farLeft);
+    const boxRight = new THREE.Box3().setFromObject(farRight);
+    expect(boxLeft.max.z).toBeLessThan(poolFarZ);
+    expect(boxRight.max.z).toBeLessThan(poolFarZ);
+
+    // 2. Shot B inner flanking 3D pines must sit strictly outside Terrace 4's 22m circular rim
+    expect(Math.hypot(pineL.position.x, pineL.position.z - acts34.SUMMIT_CENTER_Z)).toBeGreaterThan(
+      acts34.RIM_RADIUS,
+    );
+    expect(Math.hypot(pineR.position.x, pineR.position.z - acts34.SUMMIT_CENTER_Z)).toBeGreaterThan(
+      acts34.RIM_RADIUS,
+    );
+
+    // 3. Every gate mist curtain behind Santianmen (z < -184.0) must feather cleanly above TERRACE4_Y (16.0)
+    const gatesGroup = acts34.group.getObjectByName('ThreeHeavenGatesGroup') as THREE.Group;
+    expect(gatesGroup).toBeInstanceOf(THREE.Group);
+    let postGateCurtains = 0;
+    for (const child of gatesGroup.children) {
+      if (
+        child instanceof THREE.Mesh &&
+        child.renderOrder === 3 &&
+        child.material instanceof THREE.ShaderMaterial &&
+        'uFloorY' in child.material.uniforms &&
+        child.position.z < -184.0
+      ) {
+        postGateCurtains += 1;
+        expect(Number(child.material.uniforms.uFloorY!.value)).toBeGreaterThanOrEqual(16.35);
+      }
+    }
+    expect(postGateCurtains).toBeGreaterThanOrEqual(4);
+
+    // 4. At Shot B (Ertianmen camZ = -173.0), Act 3 vistas & Shot B pines stay active
+    acts34.update(1.0, 0.016, new THREE.Vector3(0, 15.38, -173.0), {
+      nanyanMix: 0.7,
+      mistGateMix: 0.9,
+      summitMix: 0.0,
+      currentP: 0.768,
+    });
+    expect(act3Backdrop.visible).toBe(true);
+    expect(shotBBackdrop.visible).toBe(true);
+    expect(farLeft.visible).toBe(true);
+    expect(farRight.visible).toBe(true);
+    expect(
+      Number((farLeft.material as THREE.ShaderMaterial).uniforms.uOpacity!.value),
+    ).toBeGreaterThan(0.6);
+
+    // 5. At Santianmen ALT 1500M (camZ = -180.8), Act 3 far vistas are completely faded out & hidden
+    acts34.update(2.0, 0.016, new THREE.Vector3(0, 17.65, -180.8), {
+      nanyanMix: 0.4,
+      mistGateMix: 0.78,
+      summitMix: 0.02,
+      currentP: 0.792,
+      dawn: computeSummitDawnState(0.792),
+    });
+    expect(act3Backdrop.visible).toBe(false);
+    expect(farLeft.visible).toBe(false);
+    expect(farRight.visible).toBe(false);
+    expect(Number((farLeft.material as THREE.ShaderMaterial).uniforms.uOpacity!.value)).toBe(0);
+
+    // 6. Stepping through Santianmen portal (camZ = -184.2) hides Shot B flanks cleanly
+    acts34.update(3.0, 0.016, new THREE.Vector3(0, 17.85, -184.2), {
+      nanyanMix: 0.2,
+      mistGateMix: 0.5,
+      summitMix: 0.05,
+      currentP: 0.805,
+      dawn: computeSummitDawnState(0.805),
+    });
+    expect(shotBBackdrop.visible).toBe(false);
+  });
 });

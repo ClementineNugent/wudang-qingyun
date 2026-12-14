@@ -1710,7 +1710,8 @@ export function buildAct4Jinding({
     const baseBodyLit = dawn ? dawn.hallBodyMix : summitMix;
 
     // Honor native Cool Star-Abyss (p=0.855, 清冷星渊 · 屋脊初金) -> Molten Golden Sunrise Climax (p=0.918..0.958)!
-    const camVis = THREE.MathUtils.smoothstep(-camZ, 180.0, 186.5);
+    // Ramp Act 4 distant summit peaks & valley cloud-sea gently through Santianmen (-177.5 -> -185.5) once Act 3 vistas hand off!
+    const camVis = THREE.MathUtils.smoothstep(-camZ, 177.5, 185.5);
     const sunriseSurge = THREE.MathUtils.smoothstep(currentP, 0.918, 0.958);
     const rimWarm = Math.max(baseRimWarm, sunriseSurge);
     const bodyLit = Math.max(baseBodyLit, sunriseSurge);

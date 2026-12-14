@@ -429,6 +429,7 @@ export function attachTianzhuGoldenHall3D({
         maxAlpha: 0.78,
         texIdx: 0,
         tier: 'lower',
+        waterFadeH: 1.15,
       },
       {
         bx: 5.4,
@@ -443,6 +444,7 @@ export function attachTianzhuGoldenHall3D({
         maxAlpha: 0.78,
         texIdx: 1,
         tier: 'lower',
+        waterFadeH: 1.15,
       },
       {
         bx: 0.0,
@@ -753,10 +755,12 @@ export function attachTianzhuGoldenHall3D({
                ? ((1.0 - uBodyLight) * 0.42 * (1.0 - uHallInspect))
                : ((0.055 + 0.038 * lowPedestalBand) * (1.0 - uHallInspect));
              float bodyVeilBoost = (1.0 - dawnReveal) * (roleMarble ? (0.46 + 0.12 * lowPedestalBand) : (roleRock ? 0.50 : (0.40 + 0.10 * lowPedestalBand))) * (1.0 - uHallInspect);
-             float entryMist = uEntryShroud * (0.72 + 0.08 * mistWisp) * (1.0 - uHallInspect);
+             float entryMist = uEntryShroud * (0.80 + 0.08 * mistWisp) * (1.0 - uHallInspect);
              float farVeil = smoothstep(40.0, 74.0, hallDist) * (1.0 - uHallInspect * 0.96);
-             float totalMist = clamp(max(max(aerialHaze, entryMist), max(farVeil * (0.58 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.80);
+             float mistCap = mix(0.80, 0.90, uEntryShroud * (1.0 - uHallInspect));
+             float totalMist = clamp(max(max(aerialHaze, entryMist), max(farVeil * (0.58 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, mistCap);
              vec3 coolMistTone = mix(uHallMistCol * 0.80, vec3(0.095, 0.145, 0.255), 0.38);
+             coolMistTone = mix(coolMistTone, uHallMistCol * 0.94, uEntryShroud * 0.72 * (1.0 - uHallInspect));
              vec3 dawnMistTone = mix(coolMistTone, vec3(0.78, 0.56, 0.36), 0.42 * uBodyLight);
              gl_FragColor.rgb = mix(gl_FragColor.rgb, dawnMistTone * (0.95 + 0.06 * mistWisp), totalMist);
            }
