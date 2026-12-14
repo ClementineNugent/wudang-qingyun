@@ -269,7 +269,7 @@ export function decideWheelScrollAction({
 
   if (
     nowMs - wheelExitGuardMs > INSPECT_WHEEL_EXIT_COOLDOWN_MS &&
-    Math.abs(deltaY) > INSPECT_WHEEL_EXIT_MIN_DELTA
+    Math.abs(normalizeWheelDeltaY(deltaY, deltaMode)) > INSPECT_WHEEL_EXIT_MIN_DELTA
   ) {
     return { kind: 'inspect-close' };
   }
