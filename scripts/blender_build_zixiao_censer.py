@@ -163,11 +163,11 @@ def generate_censer_textures(tex_dir: Path):
         s_arr = np.asarray(im_sd, dtype=np.float32)
         s_grain = _tileable_fbm(512, 512, seed=101)
         s_yy = np.linspace(0.0, 1.0, 512, dtype=np.float32)[:, None]
-        # Damp moss-darkened base gradient + weathered grey Wudang bluestone mineral grain
-        damp = 0.72 + 0.28 * np.clip(s_yy / 0.35, 0.0, 1.0)
-        s_arr[:, :, 0] = s_arr[:, :, 0] * 0.56 * damp * (0.88 + 0.24 * s_grain)
-        s_arr[:, :, 1] = s_arr[:, :, 1] * 0.59 * damp * (0.88 + 0.24 * s_grain)
-        s_arr[:, :, 2] = s_arr[:, :, 2] * 0.58 * damp * (0.88 + 0.24 * s_grain)
+        # Warm weathered grey Wudang bluestone matching terrace stairs & balustrades (ZERO dark charcoal!)
+        damp = 0.84 + 0.16 * np.clip(s_yy / 0.30, 0.0, 1.0)
+        s_arr[:, :, 0] = s_arr[:, :, 0] * 0.78 * damp * (0.90 + 0.20 * s_grain)
+        s_arr[:, :, 1] = s_arr[:, :, 1] * 0.78 * damp * (0.90 + 0.20 * s_grain)
+        s_arr[:, :, 2] = s_arr[:, :, 2] * 0.74 * damp * (0.90 + 0.20 * s_grain)
         Image.fromarray(np.uint8(np.clip(s_arr, 0, 255)), mode="RGB").save(p_stone_b, quality=92)
         im_sn.save(p_stone_n, quality=92)
     else:
@@ -448,10 +448,9 @@ def build_plinth(mat_stone, mat_stone_trim):
 
     objs.append(create_mesh_obj("Plinth_Stone", bm, mat_stone, smooth=False))
 
-    # Darker damp-weathered square foundation step + beveled upper capstone rim
+    # Clean beveled octagonal lower foot & upper capstone rim (ZERO protruding dark square base plate!)
     bm_b = bmesh.new()
-    bmesh.ops.create_cube(bm_b, size=1.0, matrix=Matrix.Translation((0.0, 0.0, 0.032)) @ Matrix.Diagonal((1.74, 1.74, 0.064, 1.0)))
-    add_lathe_bmesh(bm_b, [(0.88, 0.04), (0.88, 0.095), (0.82, 0.115), (0.82, 0.04)], segs=8)
+    add_lathe_bmesh(bm_b, [(0.01, 0.0), (0.89, 0.0), (0.89, 0.085), (0.83, 0.115), (0.83, 0.0)], segs=8)
     add_lathe_bmesh(bm_b, [(0.74, 0.475), (0.85, 0.475), (0.85, 0.532), (0.74, 0.548), (0.01, 0.548)], segs=8)
     bmesh.ops.rotate(bm_b, verts=bm_b.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 8.0, 3, "Z"))
     objs.append(create_mesh_obj("Plinth_StoneTrim", bm_b, mat_stone_trim, smooth=False))

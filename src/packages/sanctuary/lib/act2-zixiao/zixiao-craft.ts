@@ -172,17 +172,17 @@ function smoothBell(d: number, radius: number): number {
 }
 
 export function evalDanbiReliefHeight(u: number, v: number): number {
-  // Deep chiseled Ming imperial border frame (外框双线脚) with sharp carved trench separating inner dragon panel
+  // Subtle beveled carved stone curb frame flush with relief (NEVER brighter/higher than dragon relief -> ZERO glaring white rectangle border!)
   const bx = Math.min(u, 1.0 - u);
   const by = Math.min(v, 1.0 - v);
   const bDist = Math.min(bx * 2.0, by * 4.0);
-  if (bDist < 0.082) {
-    const ridge = smoothBell(bDist - 0.04, 0.036);
-    return 0.58 + 0.36 * ridge;
+  if (bDist < 0.078) {
+    const ridge = smoothBell(bDist - 0.038, 0.034);
+    return 0.34 + 0.2 * ridge;
   }
-  const innerFrame = smoothBell(bDist - 0.112, 0.018) * 0.52;
+  const innerFrame = smoothBell(bDist - 0.106, 0.016) * 0.24;
 
-  let h = 0.04 + innerFrame;
+  let h = 0.08 + innerFrame;
 
   // Crisp deeply carved sea waves & sacred cliff peak at bottom (海水江崖, v in [0.74, 0.96])
   if (v > 0.74 && v < 0.96) {
@@ -356,11 +356,11 @@ export function buildSculpted3DDanbiGeometry(
     const v = 1.0 - uv.getY(i);
     const h = evalDanbiReliefHeight(u, v);
     pos.setY(i, h * reliefDepth);
-    // Crisp sunlit limestone ridge crests vs deeply shadowed carved stone beds (ZERO flat blur!)
-    const cavity = 0.22 + 0.84 * Math.pow(h, 1.08);
-    cols[i * 3] = Math.min(1.0, cavity * 0.98);
-    cols[i * 3 + 1] = Math.min(1.0, cavity * 0.97);
-    cols[i * 3 + 2] = Math.min(1.0, cavity * 0.92);
+    // Balanced warm-grey chiseled limestone cavity shading (avoid double AO squaring -> ZERO dark purple-indigo slab!)
+    const cavity = 0.72 + 0.28 * h;
+    cols[i * 3] = Math.min(1.0, cavity * 1.0);
+    cols[i * 3 + 1] = Math.min(1.0, cavity * 0.99);
+    cols[i * 3 + 2] = Math.min(1.0, cavity * 0.93);
   }
   pos.needsUpdate = true;
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
@@ -395,18 +395,18 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
       const micro = vnoise(u * 32, v * 64, 32, 64) * 0.55 + vnoise(u * 96, v * 192, 96, 192) * 0.45;
       hBuf[y * W + x] = h * 0.86 + micro * 0.14;
 
-      // High-contrast chiseled weathered Wudang bluestone (deep charcoal carved recesses vs bright sunlit dragon & cloud crests!)
-      const ao = 0.18 + 0.86 * Math.pow(h, 1.08);
-      const weather = 0.88 + (micro - 0.5) * 0.24;
+      // Unified weathered warm-grey Wudang bluestone matching flanking steps seamlessly (ZERO purple-indigo bed & ZERO glaring white rim!)
+      const ao = 0.46 + 0.54 * h;
+      const weather = 0.9 + (micro - 0.5) * 0.2;
       const tone = ao * weather;
-      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(196 * tone)));
-      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(194 * tone)));
-      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(184 * tone)));
+      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(206 * tone)));
+      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(202 * tone)));
+      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(190 * tone)));
       dImg.data[idx + 3] = 255;
 
       const rv = Math.min(
         255,
-        Math.max(172, Math.round((0.95 - h * 0.2 + (0.5 - micro) * 0.08) * 255)),
+        Math.max(198, Math.round((0.96 - h * 0.12 + (0.5 - micro) * 0.06) * 255)),
       );
       gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
       gImg.data[idx + 3] = 255;
@@ -414,7 +414,7 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   }
   dCtx.putImageData(dImg, 0, 0);
   gCtx.putImageData(gImg, 0, 0);
-  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 13.8, false, false);
+  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 12.2, false, false);
 
   return {
     map: toTex(diffCv, true, maxAniso, false),
@@ -969,31 +969,31 @@ export function buildMingBronzeCenser({
         if (faceFade < 0.01) discard;
 
         float y = clamp(vUv.y, 0.0001, 1.0);
-        // Delicate sinuous curling sandalwood incense tendrils drifting gently right & upward (matches act2_target_a/b!)
-        float drift = y * y * 0.16 + y * 0.08;
-        float s1 = sin(y * 10.4 - uTime * 1.02 + 0.4) * (0.025 + 0.12 * y) + drift;
-        float s2 = cos(y * 7.8 - uTime * 0.82 + 2.3) * (0.022 + 0.14 * y) + drift * 0.72 - 0.04;
-        float s3 = sin(y * 13.8 - uTime * 1.24 + 3.9) * (0.016 + 0.09 * y) + drift * 1.08 + 0.03;
-        float w1 = mix(0.012, 0.068, y);
-        float w2 = mix(0.016, 0.088, y);
-        float w3 = mix(0.011, 0.058, y);
-        float n1 = fbm(vec2(vUv.x * 5.8 + s1 * 3.1, y * 6.8 - uTime * 0.44));
-        float n2 = fbm(vec2(vUv.x * 11.2 - s2 * 2.6, y * 11.0 - uTime * 0.64));
-        float d1 = (vUv.x - 0.48 - s1) / max(w1, 0.006);
-        float d2 = (vUv.x - 0.51 - s2) / max(w2, 0.006);
-        float d3 = (vUv.x - 0.45 - s3) / max(w3, 0.006);
+        // Whisper-thin delicate translucent curling sandalwood incense silk drifting softly rightward (NEVER obscuring 都清外雲 plaque!)
+        float drift = y * y * 0.22 + y * 0.16;
+        float s1 = sin(y * 10.8 - uTime * 1.02 + 0.4) * (0.018 + 0.08 * y) + drift;
+        float s2 = cos(y * 8.2 - uTime * 0.82 + 2.3) * (0.015 + 0.09 * y) + drift * 0.78 - 0.03;
+        float s3 = sin(y * 14.2 - uTime * 1.24 + 3.9) * (0.012 + 0.06 * y) + drift * 1.05 + 0.02;
+        float w1 = mix(0.008, 0.038, y);
+        float w2 = mix(0.010, 0.048, y);
+        float w3 = mix(0.008, 0.034, y);
+        float n1 = fbm(vec2(vUv.x * 6.2 + s1 * 3.1, y * 7.2 - uTime * 0.44));
+        float n2 = fbm(vec2(vUv.x * 11.8 - s2 * 2.6, y * 11.4 - uTime * 0.64));
+        float d1 = (vUv.x - 0.49 - s1) / max(w1, 0.005);
+        float d2 = (vUv.x - 0.52 - s2) / max(w2, 0.005);
+        float d3 = (vUv.x - 0.47 - s3) / max(w3, 0.005);
         float f1 = exp(-(d1 * d1));
-        float f2 = exp(-(d2 * d2)) * 0.68;
-        float f3 = exp(-(d3 * d3)) * 0.48;
-        float wispMask = smoothstep(0.28, 0.86, n1 * 0.60 + n2 * 0.40);
+        float f2 = exp(-(d2 * d2)) * 0.64;
+        float f3 = exp(-(d3 * d3)) * 0.42;
+        float wispMask = smoothstep(0.32, 0.88, n1 * 0.60 + n2 * 0.40);
         float core = (f1 + f2 + f3) * wispMask;
-        float edgeX = smoothstep(0.0, 0.28, vUv.x) * smoothstep(0.0, 0.28, 1.0 - vUv.x);
-        float vertFade = smoothstep(0.05, 0.18, y) * (1.0 - smoothstep(0.46, 0.96, y));
-        float alpha = core * edgeX * vertFade * faceFade * (0.34 + 0.28 * uBoost) * uOpacity;
-        if (!(alpha >= 0.006)) discard;
+        float edgeX = smoothstep(0.0, 0.26, vUv.x) * smoothstep(0.0, 0.26, 1.0 - vUv.x);
+        float vertFade = smoothstep(0.06, 0.18, y) * (1.0 - smoothstep(0.36, 0.78, y));
+        float alpha = core * edgeX * vertFade * faceFade * (0.13 + 0.18 * uBoost) * uOpacity;
+        if (!(alpha >= 0.004)) discard;
         float rimLit = smoothstep(0.24, 0.84, n2);
-        vec3 col = mix(vec3(0.84, 0.86, 0.89), vec3(1.0, 0.96, 0.90), 0.45 + 0.38 * rimLit + 0.16 * uBoost);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.56));
+        vec3 col = mix(vec3(0.80, 0.85, 0.90), vec3(0.98, 0.95, 0.89), 0.40 + 0.38 * rimLit + 0.16 * uBoost);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.24));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
