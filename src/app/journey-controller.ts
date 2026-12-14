@@ -641,6 +641,9 @@ export function createJourneyController({
           '--epilogue-hud-alpha',
           phase.hudAlpha.toFixed(3),
         );
+        if (phase.enteredFull) {
+          document.body.classList.add('in-epilogue');
+        }
         document.body.classList.toggle('epilogue-fading', phase.fading);
       }
 
@@ -658,7 +661,6 @@ export function createJourneyController({
         }
         state.runtime.inEpilogue = true;
         state.runtime.epiloguePaused = phase.epiloguePaused;
-        document.body.classList.add('in-epilogue');
         if (altRulerEl) altRulerEl.style.opacity = '0';
         if (stageCaption) stageCaption.style.opacity = '0';
         if (floatLabelsEl) floatLabelsEl.style.opacity = '0';
@@ -739,7 +741,9 @@ export function createJourneyController({
       state.runtime.inEpilogue ||
       state.runtime.epiloguePaused ||
       scrollY > getTrackMaxScroll() ||
-      (typeof document !== 'undefined' && document.body.classList.contains('in-epilogue'))
+      (typeof document !== 'undefined' &&
+        (document.body.classList.contains('in-epilogue') ||
+          document.body.classList.contains('epilogue-fading')))
     ) {
       clearEpilogueOverlayState();
       syncLayerInert();
@@ -1248,7 +1252,7 @@ export function createJourneyController({
           return;
         }
         const targetEl = e.target instanceof Element ? e.target : null;
-        if (targetEl?.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) {
+        if (targetEl?.closest('#epilogueSection, #shichenModal, #epiLightbox')) {
           return;
         }
         if (isModalOpen()) return;
@@ -1309,11 +1313,7 @@ export function createJourneyController({
         mirrorWater.ancientMirror?.markUserInteracted?.();
         if (e.touches.length !== 1) return;
         const targetEl = e.target instanceof Element ? e.target : null;
-        if (
-          targetEl?.closest(
-            '.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox, #shichenHoldBtn',
-          )
-        ) {
+        if (targetEl?.closest('#epilogueSection, #shichenModal, #epiLightbox, #shichenHoldBtn')) {
           return;
         }
         cancelEntryGlide();

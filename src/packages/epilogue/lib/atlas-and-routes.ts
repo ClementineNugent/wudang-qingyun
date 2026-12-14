@@ -846,7 +846,6 @@ export function createAtlasAndRoutesController({
       stageMoved = 0;
       stageVel = 0;
       stageLastTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      wcatStageEl.classList.add('is-drag');
     });
 
     if (typeof window !== 'undefined') {
@@ -858,6 +857,9 @@ export function createAtlasAndRoutesController({
           if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId || !atlasItems.length) return;
           const dx = e.clientX - stageStartX;
           stageMoved = Math.max(stageMoved, Math.abs(dx));
+          if (stageMoved >= 6) {
+            wcatStageEl.classList.add('is-drag');
+          }
           const prevTarget = catTarget;
           catTarget = Math.max(
             0,
@@ -872,18 +874,15 @@ export function createAtlasAndRoutesController({
         { passive: true },
       );
 
-      const endStageDrag = (ev: Event): void => {
-        const e = ev as PointerEvent;
-        if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId) return;
+      const finishStageDrag = (cancelled = false): void => {
+        if (!stageDrag) return;
         stageDrag = false;
         stagePointerId = null;
         wcatStageEl.classList.remove('is-drag');
         if (stageMoved >= 8) {
           const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
           const releaseVel =
-            e.type === 'pointercancel' || nowTs - stageLastTs > 110
-              ? 0
-              : Math.max(-14, Math.min(14, stageVel));
+            cancelled || nowTs - stageLastTs > 110 ? 0 : Math.max(-14, Math.min(14, stageVel));
           let projected = catTarget + releaseVel * 0.14;
           const startIdx = Math.round(stageStartTarget);
           if (
@@ -900,8 +899,15 @@ export function createAtlasAndRoutesController({
           scheduleGalleryRender();
         }
       };
+
+      const endStageDrag = (ev: Event): void => {
+        const e = ev as PointerEvent;
+        if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId) return;
+        finishStageDrag(e.type === 'pointercancel');
+      };
       listen(window, 'pointerup', endStageDrag, { passive: true });
       listen(window, 'pointercancel', endStageDrag, { passive: true });
+      listen(window, 'blur', () => finishStageDrag(true));
     }
 
     listen(wcatStageEl, 'click', (e) => {
@@ -1021,6 +1027,16 @@ export function createAtlasAndRoutesController({
     };
     listen(wcatRulerEl, 'pointerup', endRuler);
     listen(wcatRulerEl, 'pointercancel', endRuler);
+    if (typeof window !== 'undefined') {
+      listen(window, 'blur', () => {
+        if (!rulerDrag) return;
+        rulerDrag = false;
+        rulerPointerId = null;
+        wcatRulerEl.classList.remove('is-drag');
+        catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
+        scheduleGalleryRender();
+      });
+    }
     listen(wcatRulerEl, 'keydown', (ev) => {
       const e = ev as KeyboardEvent;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {

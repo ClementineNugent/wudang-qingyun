@@ -45,7 +45,7 @@ export function activateNoWebGLEpilogueFallback({
   store.state.runtime.glPaused = true;
 
   if (typeof document !== 'undefined') {
-    document.body.classList.remove('locked');
+    document.body.classList.remove('locked', 'bagua-on');
     document.body.classList.add('in-epilogue');
   }
 
