@@ -116,18 +116,18 @@ export function createPortalMaterials({
   redPillarMat,
   eaveSoffitMat,
 }: PortalMaterialsOptions): PortalMaterials {
-  // Chiseled weathered Wudang bluestone window sill (reuse shared async stoneDiff/stoneNor directly — NEVER .clone() before onLoad!)
+  // Heavily weathered chiseled Wudang bluestone window sill with deep mossy contact grounding (ZERO flat pale-gray CG slab!)
   const jadeStoneMat = new THREE.MeshStandardMaterial({
     map: stoneDiff,
     normalMap: stoneNor,
-    normalScale: new THREE.Vector2(2.2, 2.2),
+    normalScale: new THREE.Vector2(3.1, 3.1),
     roughnessMap: stoneRough,
-    color: 0xc2c6c4,
-    emissive: new THREE.Color(0x282b2c),
-    emissiveIntensity: 0.28,
-    roughness: 0.88,
+    color: 0x868c8a,
+    emissive: new THREE.Color(0x161918),
+    emissiveIntensity: 0.16,
+    roughness: 0.92,
     metalness: 0.0,
-    envMapIntensity: 0.22,
+    envMapIntensity: 0.16,
   });
 
   // Warm sunlit roasted walnut-mahogany carved timber joinery for jambs & lintel beam
@@ -138,12 +138,12 @@ export function createPortalMaterials({
     normalMap: woodNor,
     normalScale: new THREE.Vector2(0.84, 0.84),
     roughnessMap: woodRough,
-    color: 0x905e42,
-    emissive: new THREE.Color(0x211109),
-    emissiveIntensity: 0.24,
-    roughness: 0.72,
+    color: 0xa86c4a,
+    emissive: new THREE.Color(0x361c0f),
+    emissiveIntensity: 0.42,
+    roughness: 0.6,
     metalness: 0.0,
-    envMapIntensity: 0.18,
+    envMapIntensity: 0.34,
   });
 
   // Dark aged sandalwood interior reveal liner (沉木窗洞内壁)
@@ -152,49 +152,51 @@ export function createPortalMaterials({
     normalMap: woodNor,
     normalScale: new THREE.Vector2(0.65, 0.65),
     roughnessMap: woodRough,
-    color: 0x422618,
-    roughness: 0.82,
+    color: 0x563220,
+    emissive: new THREE.Color(0x1a0e08),
+    emissiveIntensity: 0.24,
+    roughness: 0.76,
     metalness: 0.0,
-    envMapIntensity: 0.12,
+    envMapIntensity: 0.22,
   });
 
-  // Warm sunlit roasted mahogany carved joinery for ornate lattice shutter leaves & lower waist panels!
+  // Warm sunlit satin-carved redwood/walnut joinery for ajar lattice doors & lower kick-panels (readable warm timber grain in both Shot A & Shot B — zero crushed black!)
   const shutterLacquerMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
-    normalScale: new THREE.Vector2(0.86, 0.86),
+    normalScale: new THREE.Vector2(1.35, 1.35),
     roughnessMap: woodRough,
-    color: 0x9a6446,
-    emissive: new THREE.Color(0x24120a),
-    emissiveIntensity: 0.24,
-    roughness: 0.72,
-    metalness: 0.0,
-    envMapIntensity: 0.18,
+    color: 0xa46642,
+    emissive: new THREE.Color(0x3a1c0e),
+    emissiveIntensity: 0.42,
+    roughness: 0.48,
+    metalness: 0.02,
+    envMapIntensity: 0.42,
   });
 
-  // Tarnished antique bronze diamond mullions with real metallic roughness contrast (eliminates bright flat yellow lines!)
+  // Burnished antique bronze-wood diamond mullions & kick-panel medallions (satin carved antique patina — NEVER flat bright-yellow wireframe!)
   const giltWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x6c542e,
-    emissive: new THREE.Color(0x060401),
-    emissiveIntensity: 0.02,
+    color: 0x987842,
+    emissive: new THREE.Color(0x1c1206),
+    emissiveIntensity: 0.1,
     roughness: 0.34,
-    metalness: 0.84,
-    envMapIntensity: 2.2,
+    metalness: 0.72,
+    envMapIntensity: 1.65,
   });
 
-  // Weathered dark slate-blue Ming ceramic drip cornice hugging the lintel (harmonizes naturally with roof tiles — ZERO bright cyan tips!)
+  // Dark glossy slate-teal Ming ceramic mini-awning tiles harmonizing cleanly with wall coping & gatehouse roofs (NEVER flat cyan strip!)
   const tileCanopyMat: THREE.Material = new THREE.MeshPhysicalMaterial({
     map: (emeraldTileMat as THREE.MeshPhysicalMaterial | null)?.map ?? null,
     normalMap: (emeraldTileMat as THREE.MeshPhysicalMaterial | null)?.normalMap ?? null,
-    normalScale: new THREE.Vector2(2.0, 2.0),
-    color: 0x426678,
-    emissive: new THREE.Color(0x051018),
-    emissiveIntensity: 0.12,
-    roughness: 0.34,
-    metalness: 0.06,
-    clearcoat: 0.56,
-    clearcoatRoughness: 0.24,
-    envMapIntensity: 0.64,
+    normalScale: new THREE.Vector2(2.8, 2.8),
+    color: 0x4a7f90,
+    emissive: new THREE.Color(0x06161c),
+    emissiveIntensity: 0.14,
+    roughness: 0.12,
+    metalness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 4.0,
   });
   const soffitMat: THREE.Material = eaveSoffitMat || revealWoodMat;
   const chamberInteriorMat = new THREE.MeshStandardMaterial({
@@ -471,23 +473,23 @@ function buildMingShutterLeaf(
         vec3 N = normalize(vN);
         float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
         float om = max(1.0 - ndv, 0.0001);
-        // Deep glossy dark antique glass calibrated directly to Target B win_glass L=68 (subtle sky/courtyard gloss over rich dark sanctuary depth!)
-        float fres = clamp(0.15 + 0.36 * (om * om), 0.15, 0.50);
+        // Rich smoked antique palace glass with unmistakable morning sky, cloud & courtyard greenery reflection (neither dead pitch-black nor frosted silver!)
+        float fres = clamp(0.24 + 0.40 * (om * om), 0.24, 0.64);
         vec3 R = reflect(-V, N);
         float skyH = clamp(R.y * 1.15 + vUv.y * 0.58, 0.0, 1.0);
         float cloudWisp = gNoise(vec2(vW.z * 0.72 + vUv.x * 2.0, vUv.y * 2.4)) * 0.62 + gNoise(vec2(vW.z * 1.8, vUv.y * 4.6)) * 0.38;
-        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.76) * 3.4;
+        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.74) * 3.0;
         float diagGlint = exp(-(dg * dg));
         float innerPost = 1.0 - smoothstep(0.0, 0.08, abs(fract(vUv.x * 2.0 + 0.25) - 0.5));
-        float innerWarm = smoothstep(0.18, 0.72, vUv.y) * (1.0 - innerPost * 0.65);
-        vec3 interiorCol = mix(vec3(0.014, 0.011, 0.008), vec3(0.040, 0.030, 0.018), innerWarm * 0.80);
-        vec3 gardenDark = vec3(0.028, 0.034, 0.032);
-        vec3 dawnSky = mix(vec3(0.26, 0.24, 0.20), vec3(0.22, 0.29, 0.36), smoothstep(0.14, 0.86, skyH));
-        dawnSky = mix(dawnSky, vec3(0.38, 0.35, 0.29), smoothstep(0.42, 0.80, cloudWisp) * 0.52);
-        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.16, 0.72, vUv.y + (cloudWisp - 0.5) * 0.22));
-        reflCol += vec3(0.14, 0.11, 0.07) * diagGlint * smoothstep(0.20, 0.85, vUv.y);
-        vec3 col = mix(interiorCol, reflCol, fres * (0.44 + 0.34 * smoothstep(0.18, 0.88, vUv.y)));
-        gl_FragColor = vec4(col, 0.90);
+        float innerWarm = smoothstep(0.16, 0.76, vUv.y) * (1.0 - innerPost * 0.55);
+        vec3 interiorCol = mix(vec3(0.032, 0.034, 0.028), vec3(0.095, 0.072, 0.044), innerWarm * 0.82);
+        vec3 gardenDark = vec3(0.055, 0.078, 0.058);
+        vec3 dawnSky = mix(vec3(0.36, 0.34, 0.28), vec3(0.30, 0.40, 0.50), smoothstep(0.14, 0.86, skyH));
+        dawnSky = mix(dawnSky, vec3(0.56, 0.52, 0.44), smoothstep(0.38, 0.78, cloudWisp) * 0.60);
+        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.14, 0.70, vUv.y + (cloudWisp - 0.5) * 0.24));
+        reflCol += vec3(0.30, 0.24, 0.16) * diagGlint * smoothstep(0.18, 0.86, vUv.y);
+        vec3 col = mix(interiorCol, reflCol, fres * (0.58 + 0.34 * smoothstep(0.16, 0.88, vUv.y)));
+        gl_FragColor = vec4(col, 0.86);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

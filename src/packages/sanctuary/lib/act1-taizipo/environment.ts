@@ -622,12 +622,14 @@ export function buildMountainEnvironment({
     baseColB = '0.23, 0.35, 0.46',
     fogMix = 0.18,
     opacity = 0.94,
+    act1Only = false,
   }: {
     readonly seed?: number;
     readonly baseColA?: string;
     readonly baseColB?: string;
     readonly fogMix?: number;
     readonly opacity?: number;
+    readonly act1Only?: boolean;
   }): MountainAtmosphereShaderMat {
     const uniforms = {
       uTime: { value: 0 },
@@ -695,8 +697,9 @@ export function buildMountainEnvironment({
           float waistMist = (1.0 - smoothstep(0.08, 0.56, vUv.y)) * (0.48 + 0.52 * mNoise);
           vec3 mistCol = mix(uFogColor * 0.94, vec3(0.89, 0.86, 0.80), 0.46 - 0.12 * uMorningMix);
           vec3 col = mix(rock, mistCol, clamp(waistMist * 0.86, 0.0, 0.92));
+          float actGate = ${act1Only ? '1.0 - smoothstep(0.01, 0.18, uMorningMix)' : '1.0'};
           col = mix(col, uFogColor, ${fogMix.toFixed(2)});
-          gl_FragColor = vec4(col, mask * edgeFade * ${opacity.toFixed(2)});
+          gl_FragColor = vec4(col, mask * edgeFade * actGate * ${opacity.toFixed(2)});
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -792,34 +795,35 @@ export function buildMountainEnvironment({
             float edgeTop = 1.0 - smoothstep(0.95, 1.0, vUv.y);
             float alpha = smp.a * edgeX * edgeTop * actFade * ${opacity.toFixed(2)};
             if (alpha < 0.02) discard;
-            // Physically calibrated linear-space aerial perspective (linear 0.44..0.58 = sRGB 175..198 -> mountains ALWAYS read naturally slightly darker than the bright sky behind them, NEVER bright white paper cutouts!)
+            // Preserve true crisp photographed Wudang stratified limestone fissures & pine-bristling serrated ridges (ZERO flat grey clamping or blurry sine-wave overwrites!)
             float shotAMtn = smoothstep(-13.2, -5.2, cameraPosition.z);
             float colLum = dot(smp.rgb, vec3(0.299, 0.587, 0.114));
             float isDistantPeak = ${edgeSoft <= 0.09 ? '1.0' : '0.0'};
+            // Preserve crisp photographed rock strata & dark pine contrast while unifying with warm morning atmosphere
+            vec3 crispPhoto = mix(vec3(colLum), smp.rgb, 0.88);
+            vec3 distantRock = crispPhoto * vec3(0.76, 0.82, 0.86);
             vec3 rockCol = mix(
-              mix(vec3(colLum), smp.rgb, 0.84) * vec3(0.92, 0.94, 0.90),
-              mix(vec3(colLum), smp.rgb, 0.46) * vec3(0.68, 0.80, 0.90),
+              mix(vec3(colLum), smp.rgb, 0.86) * vec3(0.92, 0.94, 0.90),
+              distantRock,
               isDistantPeak
             );
-            // Preserve crisp internal fractured limestone rock strata & cliff shadow crevices (NEVER flatten spires into smooth grey cones!)
-            rockCol = mix(rockCol, 0.05 + 0.88 * rockCol, isDistantPeak);
-            float leftSun = smoothstep(0.05, 0.65, 1.0 - vUv.x) * smoothstep(0.30, 0.85, vUv.y);
-            rockCol += vec3(0.10, 0.08, 0.05) * leftSun * ${warmLift.toFixed(2)} * (1.0 - uMorningMix * 0.4);
-            // Tight bottom valley mist (0.02..0.22) + softly tuck the tall upper spire down in Shot A (matching Target A's soft layered horizon while keeping Shot B's crisp jagged needle spire!)
+            float leftSun = smoothstep(0.08, 0.72, 1.0 - vUv.x) * smoothstep(0.24, 0.88, vUv.y);
+            rockCol += vec3(0.22, 0.17, 0.10) * leftSun * ${warmLift.toFixed(2)} * (1.0 - uMorningMix * 0.4);
+            // Delicate valley mist at base + light warm golden morning aerial perspective keeping rock fissures & serrated pine ridges sharp!
             float baseMist = isDistantPeak > 0.5
-              ? (1.0 - smoothstep(0.02, 0.22, vUv.y))
+              ? (1.0 - smoothstep(0.02, 0.24, vUv.y))
               : (1.0 - smoothstep(0.02, 0.28, vUv.y));
             float shotASpireFade = isDistantPeak > 0.5
-              ? (1.0 - shotAMtn * smoothstep(0.52, 0.72, vUv.y) * smoothstep(0.20, 0.34, vUv.x) * (1.0 - smoothstep(0.36, 0.50, vUv.x)))
+              ? (1.0 - shotAMtn * smoothstep(0.38, 0.68, vUv.y) * smoothstep(0.16, 0.34, vUv.x) * (1.0 - smoothstep(0.50, 0.68, vUv.x)))
               : 1.0;
             vec3 aerialTint = isDistantPeak > 0.5
-              ? mix(vec3(0.28, 0.36, 0.46), vec3(0.56, 0.60, 0.63), clamp(baseMist * 0.62 + shotAMtn * 0.46, 0.0, 1.0))
-              : vec3(0.46, 0.49, 0.50);
+              ? mix(vec3(0.52, 0.55, 0.58), vec3(0.76, 0.72, 0.65), clamp(leftSun * 0.55 + baseMist * 0.42 + shotAMtn * 0.24, 0.0, 1.0))
+              : vec3(0.52, 0.52, 0.50);
             float distFog = isDistantPeak > 0.5
-              ? mix(${fogMix.toFixed(2)}, 0.60, shotAMtn)
+              ? mix(0.22, 0.34, shotAMtn)
               : ${fogMix.toFixed(2)};
-            vec3 col = mix(rockCol, aerialTint, clamp(distFog + baseMist * (isDistantPeak > 0.5 ? 0.34 : 0.42), 0.0, 0.86));
-            float softAlpha = alpha * smoothstep(0.0, 0.24, smp.a) * mix(1.0, mix(0.96, 0.78, shotAMtn), isDistantPeak) * shotASpireFade;
+            vec3 col = mix(rockCol, aerialTint, clamp(distFog + baseMist * (isDistantPeak > 0.5 ? 0.32 : 0.40), 0.0, 0.78));
+            float softAlpha = alpha * smoothstep(0.0, 0.20, smp.a) * mix(1.0, mix(0.98, 0.90, shotAMtn), isDistantPeak) * shotASpireFade;
             gl_FragColor = vec4(col, softAlpha);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -866,7 +870,7 @@ export function buildMountainEnvironment({
                            * smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
             float alpha = smp.a * (1.0 - whiteEdge) * edgeFade * ${opacity.toFixed(2)};
             if (alpha < 0.02) discard;
-            vec3 col = smp.rgb * vec3(0.56, 0.68, 0.48);
+            vec3 col = smp.rgb * vec3(0.36, 0.48, 0.30);
             col = mix(col, uFogColor, ${fogMix.toFixed(2)});
             gl_FragColor = vec4(col, alpha);
             #include <tonemapping_fragment>
@@ -876,17 +880,17 @@ export function buildMountainEnvironment({
       }) as MountainAtmosphereShaderMat;
     };
 
-    // 1. Full-span multi-layered jagged Wudang karst range: razor-sharp pointed pinnacle behind gatehouse left corner + sweeping craggy blue-slate ridges filling the ENTIRE right valley gap!
+    // 1. Sharp photographed Wudang karst limestone pinnacle behind gatehouse + crisp serrated pine-bristling right-horizon ridges (rounded farKarstPlate blob removed cleanly!)
     const heroKarstMat = makeKarstPlateMat({
       tex: karstPeaksTex,
       flipX: false,
       fogMix: 0.22,
-      warmLift: 0.36,
+      warmLift: 0.44,
       opacity: 0.96,
       act1Only: true,
     });
-    const heroKarstPlate = new THREE.Mesh(new THREE.PlaneGeometry(148, 42), heroKarstMat);
-    heroKarstPlate.position.set(8.6, 17.8, -106.0);
+    const heroKarstPlate = new THREE.Mesh(new THREE.PlaneGeometry(132, 42), heroKarstMat);
+    heroKarstPlate.position.set(14.0, 20.2, -106.0);
     heroKarstPlate.renderOrder = -3;
     scene.add(heroKarstPlate);
     mountainMats.push(heroKarstMat);
@@ -948,6 +952,15 @@ export function buildMountainEnvironment({
     gateLeftPine.renderOrder = -1;
     scene.add(gateLeftPine);
     mountainMats.push(gateLeftPineMat);
+
+    // Deep shadowed emerald Wudang pine framing the right stair post gap (hides raw grey rock bleed-through cleanly in Shot B!)
+    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.05, 0.98);
+    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 5.6), gateRightPineMat);
+    gateRightPine.position.set(4.9, 2.45, -50.6);
+    gateRightPine.rotation.y = -0.22;
+    gateRightPine.renderOrder = -1;
+    scene.add(gateRightPine);
+    mountainMats.push(gateRightPineMat);
 
     // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (100% off-screen in Shot B, zero blurry mist smear along wall tiles!)
     const rightPalacePineMat = makePhotoCypressMat(cypressRightTex, 0.1, 0.96);
@@ -1206,8 +1219,8 @@ export function buildMountainEnvironment({
     number,
     number,
   ])[] = [
-    [-15.2, -0.4, -28.0, 74, 8.2, -0.22, Math.PI / 2 - 0.06, 0.075, 5.4, 0.4, 0.54],
-    [-22.5, 1.4, -38.0, 96, 12.0, -0.14, Math.PI / 2 - 0.05, 0.052, 6.2, 2.7, 0.58],
+    [-15.6, -1.2, -28.0, 74, 7.2, -0.22, Math.PI / 2 - 0.06, 0.075, 5.4, 0.4, 0.28],
+    [-23.2, 0.4, -38.0, 96, 10.8, -0.14, Math.PI / 2 - 0.05, 0.052, 6.2, 2.7, 0.32],
     [-14.5, 4.4, -84.0, 62, 10.5, -0.18, Math.PI / 2 - 0.05, 0.068, 4.8, 5.1, 0.72],
     [-19.5, TERRACE3_Y + 0.4, -142.0, 68, 12.0, -0.2, Math.PI / 2 - 0.04, 0.072, 5.2, 8.3, 0.72],
     [-28.5, TERRACE3_Y + 3.2, -146.0, 92, 16.0, -0.12, Math.PI / 2 - 0.04, 0.046, 6.0, 11.4, 0.66],
@@ -1391,8 +1404,8 @@ export function buildMountainEnvironment({
         p.y += mod(uTime * 0.09 + aPhase * 0.3, 1.4) - 0.7;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float dist = max(-mv.z, 1.0);
-        gl_PointSize = clamp((36.0 * uPixelRatio) / dist, 1.8, 4.4);
-        vAlpha = (0.34 + 0.28 * sin(uTime * 0.9 + aPhase * 2.0)) * (1.0 - smoothstep(34.0, 68.0, dist));
+        gl_PointSize = clamp((42.0 * uPixelRatio) / dist, 2.0, 5.2);
+        vAlpha = (0.44 + 0.32 * sin(uTime * 0.9 + aPhase * 2.0)) * (1.0 - smoothstep(34.0, 68.0, dist));
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1403,9 +1416,9 @@ export function buildMountainEnvironment({
         vec2 c = gl_PointCoord - 0.5;
         float r = length(c);
         if (r > 0.5) discard;
-        float soft = exp(-r * r * 14.0);
-        vec3 col = mix(vec3(1.16, 0.86, 0.36), vec3(1.04, 0.90, 0.64), uMorningMix);
-        gl_FragColor = vec4(col, soft * vAlpha * 0.52);
+        float soft = exp(-r * r * 12.0);
+        vec3 col = mix(vec3(1.24, 0.92, 0.42), vec3(1.06, 0.92, 0.66), uMorningMix);
+        gl_FragColor = vec4(col, soft * vAlpha * 0.72);
       }
     `,
   }) as TypedShaderMat<MistMoteUniforms>;

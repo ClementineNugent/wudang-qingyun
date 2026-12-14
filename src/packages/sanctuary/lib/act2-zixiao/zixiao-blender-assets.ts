@@ -744,40 +744,39 @@ export function attachZixiaoBlenderAssets({
                               mix(cHash2(i + vec2(0.0, 1.0)), cHash2(i + vec2(1.0, 1.0)), f.x), f.y);
                  }
                  float rockHeight(vec3 p) {
-                   // Angular fractured Wudang slate-quartzite crags (diagonal/vertical cleavage planes — ZERO horizontal beige striping!)
-                   float n1 = cNoise2(vec2(p.x * 1.15 + p.y * 0.72, p.y * 1.35 - p.z * 0.95));
-                   float n2 = cNoise2(vec2(p.x * 2.8 - p.z * 2.2, p.y * 3.1 + p.x * 1.4));
-                   float n3 = cNoise2(vec2(p.x * 6.5 + p.z * 5.4, p.y * 6.8));
+                   // Smooth stratified Wudang karst limestone bedding planes (broad sculptural rock shelves — ZERO crunchy brown/white speckle noise!)
+                   float n1 = cNoise2(vec2(p.x * 0.65 + p.z * 0.48, p.y * 1.15));
+                   float n2 = cNoise2(vec2(p.x * 1.45 - p.z * 1.15, p.y * 2.20));
+                   float n3 = cNoise2(vec2(p.x * 3.10 + p.z * 2.60, p.y * 3.60));
                    float ridge1 = 1.0 - abs(n1 * 2.0 - 1.0);
                    float ridge2 = 1.0 - abs(n2 * 2.0 - 1.0);
-                   return ridge1 * 0.52 + ridge2 * 0.32 + n3 * 0.16;
+                   return ridge1 * 0.56 + ridge2 * 0.34 + n3 * 0.10;
                  }`,
               )
               .replace(
                 '#include <color_fragment>',
                 `#include <color_fragment>
                  vec3 wN = normalize(vCliffNormal);
-                 // Sculptural wet slate-grey fractured crags with deep cool crevices, lush emerald moss shelves & golden top-left rim light!
+                 // Sculptural stratified mossy Wudang limestone crags with smooth warm-cool rock planes & lush emerald pine-moss ledges!
                  float rh0 = rockHeight(vCliffWorld);
-                 float rhX = rockHeight(vCliffWorld + vec3(0.11, 0.0, 0.0));
-                 float rhY = rockHeight(vCliffWorld + vec3(0.0, 0.11, 0.0));
-                 float rhZ = rockHeight(vCliffWorld + vec3(0.0, 0.0, 0.11));
-                 vec3 rGrad = vec3(rhX - rh0, rhY - rh0, rhZ - rh0) / 0.11;
-                 vec3 chiseledN = normalize(wN - rGrad * 0.56);
-                 float cMacro = cNoise2(vCliffWorld.xz * 0.28 + vCliffWorld.y * 0.26);
-                 float cFine = cNoise2(vec2(vCliffWorld.x * 5.8 + vCliffWorld.z * 4.6, vCliffWorld.y * 6.8));
+                 float rhX = rockHeight(vCliffWorld + vec3(0.16, 0.0, 0.0));
+                 float rhY = rockHeight(vCliffWorld + vec3(0.0, 0.16, 0.0));
+                 float rhZ = rockHeight(vCliffWorld + vec3(0.0, 0.0, 0.16));
+                 vec3 rGrad = vec3(rhX - rh0, rhY - rh0, rhZ - rh0) / 0.16;
+                 vec3 chiseledN = normalize(wN - rGrad * 0.38);
+                 float cMacro = cNoise2(vCliffWorld.xz * 0.22 + vCliffWorld.y * 0.24);
+                 float cFine = cNoise2(vec2(vCliffWorld.x * 2.4 + vCliffWorld.z * 2.0, vCliffWorld.y * 2.8));
                  float rockSun = clamp(dot(chiseledN, normalize(vec3(-0.78, 0.50, 0.44))), 0.0, 1.0);
-                 float crevice = smoothstep(0.18, 0.74, rh0);
-                 // Crisp sunlit warm-grey limestone karst crags (lifting out of muddy dark grey while preserving sculptural crevice contrast — never chalky white!)
-                 vec3 graniteBase = mix(vec3(0.042, 0.052, 0.062), vec3(0.28, 0.255, 0.215), crevice) * (0.68 + 0.50 * cMacro);
-                 graniteBase *= mix(0.38, 1.38, smoothstep(0.10, 0.84, rockSun));
-                 diffuseColor.rgb = mix(diffuseColor.rgb * 0.22, graniteBase, 0.90);
-                 // Crisp dark-emerald bonsai pine moss shelves on upward ledges + warm dawn rim light
+                 float crevice = smoothstep(0.20, 0.78, rh0);
+                 vec3 graniteBase = mix(vec3(0.056, 0.068, 0.072), vec3(0.24, 0.23, 0.20), crevice) * (0.76 + 0.36 * cMacro);
+                 graniteBase *= mix(0.46, 1.24, smoothstep(0.12, 0.86, rockSun));
+                 diffuseColor.rgb = mix(diffuseColor.rgb * 0.20, graniteBase, 0.92);
+                 // Lush mossy overhanging limestone ledges + warm morning rim light
                  float peakH = smoothstep(0.2, 8.8, vCliffWorld.y);
-                 float upLit = smoothstep(0.34, 0.78, chiseledN.y);
+                 float upLit = smoothstep(0.32, 0.74, chiseledN.y);
                  float sunRim = smoothstep(0.42, 0.90, rockSun);
-                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.048, 0.135, 0.052), upLit * 0.78 * smoothstep(0.22, 0.64, cFine));
-                 diffuseColor.rgb += vec3(0.14, 0.11, 0.065) * (upLit * 0.20 + sunRim * 0.50) * (0.45 + 0.55 * peakH);`,
+                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.046, 0.140, 0.056), upLit * 0.82 * smoothstep(0.18, 0.62, cFine));
+                 diffuseColor.rgb += vec3(0.13, 0.105, 0.062) * (upLit * 0.20 + sunRim * 0.44) * (0.45 + 0.55 * peakH);`,
               )
               .replace(
                 '#include <tonemapping_fragment>',

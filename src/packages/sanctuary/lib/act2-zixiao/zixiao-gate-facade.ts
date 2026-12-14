@@ -320,25 +320,22 @@ export function buildZixiaoMountainGateFacade({
     });
   }
 
-  // Recessed shadowed Ming 和玺彩画 frieze tucked cleanly behind our sculpted 3D Blender 23-cluster dougong brackets (ZERO bright flat cyan rectangle!)
-  const gateCaihuaMap = materials.caihuaTex.clone();
-  gateCaihuaMap.repeat.set(3, 1);
-  gateCaihuaMap.needsUpdate = true;
+  // Reuse shared async materials.caihuaTex directly (NEVER .clone() before onLoad!) + deeply shadowed authentic under-eave polychrome dougong (ZERO bright flat cyan stripe!)
   const gateCaihuaMat = new THREE.MeshStandardMaterial({
-    map: gateCaihuaMap,
-    color: 0x8ea0a2,
-    emissive: new THREE.Color(0x0d1c20),
-    emissiveIntensity: 0.22,
-    roughness: 0.68,
-    metalness: 0.08,
+    map: materials.caihuaTex,
+    color: 0x627a7e,
+    emissive: new THREE.Color(0x0b161a),
+    emissiveIntensity: 0.14,
+    roughness: 0.7,
+    metalness: 0.06,
     envMapIntensity: 0.22,
   });
   const gateDougongJadeMat = new THREE.MeshStandardMaterial({
-    color: 0x26484c,
-    emissive: new THREE.Color(0x0a181b),
-    emissiveIntensity: 0.18,
-    roughness: 0.66,
-    metalness: 0.08,
+    color: 0x26484e,
+    emissive: new THREE.Color(0x081418),
+    emissiveIntensity: 0.14,
+    roughness: 0.68,
+    metalness: 0.06,
     envMapIntensity: 0.22,
   });
   // Deep under-eave shadow band (NO bright upward PointLight washing out the overhanging roof shadow across the gatehouse crimson facade!)

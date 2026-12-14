@@ -526,9 +526,10 @@ export function createOpeningMaterials({
           float patMacro = pFbm(patinaUv * 0.36 + vec2(1.7, 2.3));
           float patMid = pFbm(patinaUv * 1.8 + vec2(5.2, 7.1));
           float rainStreak = pFbm(vec2(patinaUv.x * 5.6, patinaUv.y * 0.44 + 1.1));
-          // Preserve full true RGB detail from our seamless photographed Ming plaster & bluestone ashlar maps + organic macro limewash mottling (breaking up uniform fine bump!)
-          vec3 basePhoto = tx * mix(vec3(1.0), vec3(0.84 + 0.32 * lumaMacro), 0.58) * (0.90 + 0.20 * lumaUltra);
-          vec3 texTint = basePhoto * mix(1.0, 0.88 + 0.24 * patMacro, uIsWall > 0.5 ? 0.68 : 0.46);
+          // Preserve full true RGB detail from our seamless photographed Ming plaster & bluestone ashlar maps + macro aged-plaster weathering & subtle peeling patches (breaks uniform sandy stucco!)
+          vec3 basePhoto = tx * mix(vec3(1.0), vec3(0.80 + 0.38 * lumaMacro), 0.66) * (0.86 + 0.26 * lumaUltra);
+          float ageVar = mix(0.82, 1.14, patMacro * 0.65 + lumaUltra * 0.35);
+          vec3 texTint = basePhoto * mix(1.0, ageVar, uIsWall > 0.5 ? 0.84 : 0.52);
 
           // Bold chiseled Ming running-bond granite flagstones on horizontal walkways (larger weathered slabs with crisp recessed dark mortar joints!)
           float joint = 1.0;
@@ -571,10 +572,10 @@ export function createOpeningMaterials({
           float dripMask = uIsWall > 0.5 ? (1.0 - smoothstep(0.0, 2.15, eaveDist)) * smoothstep(0.26, 0.70, lumaMacro) : 0.0;
           float mossMask = uIsWall > 0.5 ? wetBand * smoothstep(0.32, 0.72, lumaUltra) : 0.0;
 
-          // Real Three.js 5-tap Razor-Crisp Sunlit Architectural PCF Shadow (0.72-texel penumbra over tight +-26m frustum -> crisp Ming cast shadow lines on right red wall & window hoods!)
+          // Real Three.js 9-tap Soft Distance-Attenuated Architectural PCF Shadow (natural soft penumbra on right red wall instead of razor-sharp CG shadow edge!)
           float dirShadow = 1.0;
           #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-            vec2 sTexel = vec2(0.72) / max(directionalLightShadows[ 0 ].shadowMapSize, vec2(1.0));
+            vec2 sTexel = vec2(3.85) / max(directionalLightShadows[ 0 ].shadowMapSize, vec2(1.0));
             vec4 sc0 = vDirectionalShadowCoord[ 0 ];
             float shSum = getShadow(
               directionalShadowMap[ 0 ],
@@ -583,14 +584,18 @@ export function createOpeningMaterials({
               directionalLightShadows[ 0 ].shadowBias,
               directionalLightShadows[ 0 ].shadowRadius,
               sc0
-            ) * 0.36;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x,  sTexel.y, 0.0, 0.0)) * 0.16;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x,  sTexel.y, 0.0, 0.0)) * 0.16;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x, -sTexel.y, 0.0, 0.0)) * 0.16;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x, -sTexel.y, 0.0, 0.0)) * 0.16;
+            ) * 0.20;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x,  sTexel.y, 0.0, 0.0)) * 0.11;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x,  sTexel.y, 0.0, 0.0)) * 0.11;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x, -sTexel.y, 0.0, 0.0)) * 0.11;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x, -sTexel.y, 0.0, 0.0)) * 0.11;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x * 1.65, 0.0, 0.0, 0.0)) * 0.09;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x * 1.65, 0.0, 0.0, 0.0)) * 0.09;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( 0.0,  sTexel.y * 1.65, 0.0, 0.0)) * 0.09;
+            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( 0.0, -sTexel.y * 1.65, 0.0, 0.0)) * 0.09;
             dirShadow = shSum;
           #endif
-          float shadowFactor = mix(an.y > 0.72 ? 0.14 : 0.15, 1.0, dirShadow);
+          float shadowFactor = mix(an.y > 0.72 ? 0.14 : 0.18, 1.0, dirShadow);
 
           // Authentic directional golden morning sunlight stripes slicing through the left balustrade balusters onto the granite walkway in Shot A (alternating warm golden bars & cool blue-grey shadows!), transitioning to dappled outer curb light in Shot B!
           float walkSunShaft = 0.0;
@@ -648,41 +653,40 @@ export function createOpeningMaterials({
 
           float stairDarken = mix(1.0, 0.96, onStair * (1.0 - uMorningMix));
           vec3 albedo = uBaseColor * texTint * joint * aoBase * aoTop * stairDarken * mix(1.0, 0.80, isZixiaoArch * (1.0 - uMorningMix));
-          // Authentic weathered Ming lime-plaster patina: vertical rain-runoff streaks below eaves/windows + eroded pale stucco underlay flecks near base plinth!
+          // Authentic weathered Ming terracotta-cinnabar lime-plaster patina: subtle DARKER umber/ochre damp mottling & fine rainwater streaks (ZERO pale white/pink camo blotches!)
           if (uIsWall > 0.5) {
             float redDom = clamp((tx.r - tx.b) * 3.0, 0.0, 1.0);
-            vec3 darkPatina = albedo * vec3(0.52, 0.50, 0.50);
-            albedo = mix(albedo, darkPatina, smoothstep(0.32, 0.74, rainStreak) * (0.24 + 0.52 * dripMask));
-            // Eroded chalky lime-underlay flaking patches near the lower damp plinth border (authentic aged temple plaster!)
-            float flakeZone = smoothstep(0.54, 0.74, relY) * (1.0 - smoothstep(0.95, 1.88, relY)) * redDom;
-            float flakeMask = smoothstep(0.62, 0.80, patMid * 0.65 + (1.0 - patMacro) * 0.35) * flakeZone;
-            // Crisp historic fine-pitted Ming lime plaster weathering (ZERO large blotchy cloud patches — pure micro stucco relief, subtle rainwater streaks & damp capillary base stain!)
-            albedo = mix(albedo, vec3(0.42, 0.36, 0.32), flakeMask * 0.36);
+            vec3 darkPatina = albedo * vec3(0.48, 0.44, 0.44);
+            albedo = mix(albedo, darkPatina, smoothstep(0.30, 0.74, rainStreak) * (0.28 + 0.54 * dripMask));
+            // Subtle aged dark-terracotta & warm umber limewash mottling (stays rich and dark even inside cast shadows!)
+            float ageZone = smoothstep(0.50, 0.85, relY) * (1.0 - smoothstep(2.40, 4.10, relY)) * redDom;
+            float agePatch = smoothstep(0.52, 0.80, patMid * 0.55 + (1.0 - patMacro) * 0.45) * ageZone;
+            albedo = mix(albedo, albedo * vec3(0.76, 0.70, 0.66), agePatch * 0.52);
             // Localized rainwater grime streaks directly below the 3 moon windows (z = -10.2, -23.5, -35.0)
             float mDrip = 0.0;
             float md0 = abs(vW.z - (-10.2));
             float md1 = abs(vW.z - (-23.5));
             float md2 = abs(vW.z - (-35.0));
             float mNear = min(md0, min(md1, md2));
-            if (mNear < 0.76 && relY < 1.92 && relY > 0.55) {
-              mDrip = (1.0 - smoothstep(0.24, 0.76, mNear)) * (1.0 - smoothstep(0.55, 1.92, relY)) * (0.48 + 0.52 * rainStreak);
+            if (mNear < 0.82 && relY < 2.05 && relY > 0.52) {
+              mDrip = (1.0 - smoothstep(0.22, 0.82, mNear)) * (1.0 - smoothstep(0.52, 2.05, relY)) * (0.50 + 0.50 * rainStreak);
             }
-            albedo = mix(albedo, darkPatina, mDrip * 0.56 * redDom);
-            // Rich damp mineral weathering along bottom border above the weathered ashlar plinth
-            float plinthCrease = (1.0 - smoothstep(0.56, 1.48, relY)) * smoothstep(0.46, 0.64, relY) * redDom;
-            albedo = mix(albedo, albedo * vec3(0.50, 0.46, 0.45), plinthCrease * (0.48 + 0.52 * rainStreak));
+            albedo = mix(albedo, darkPatina, mDrip * 0.62 * redDom);
+            // Rich damp mineral weathering climbing upward from the chiseled bluestone plinth
+            float plinthCrease = (1.0 - smoothstep(0.54, 1.65, relY)) * smoothstep(0.44, 0.64, relY) * redDom;
+            albedo = mix(albedo, albedo * vec3(0.44, 0.40, 0.40), plinthCrease * (0.52 + 0.48 * rainStreak));
           }
-          albedo = mix(albedo, albedo * vec3(0.46, 0.48, 0.52), dripMask * 0.78);
-          albedo = mix(albedo, albedo * vec3(0.44, 0.54, 0.40), mossMask * 0.52);
-          // Realistic dark wet-stone capillary waterline meniscus (~24cm above pool water) grounding stone curbs & plinths cleanly into the mirror pool!
-          float tideMark = (1.0 - smoothstep(0.0, 0.26, relY)) * poolWetMask * wallMask;
-          albedo = mix(albedo, albedo * vec3(0.18, 0.20, 0.22), max(wetBand * 0.42, tideMark * 0.84));
+          albedo = mix(albedo, albedo * vec3(0.42, 0.45, 0.48), dripMask * 0.82);
+          albedo = mix(albedo, albedo * vec3(0.40, 0.52, 0.36), mossMask * 0.58);
+          // Deep capillary wet-stone darkening right at the pool waterline (~30cm above mirror pool) grounding stone curbs & plinths cleanly!
+          float tideMark = (1.0 - smoothstep(0.0, 0.30, relY)) * poolWetMask * wallMask;
+          albedo = mix(albedo, albedo * vec3(0.14, 0.16, 0.18), max(wetBand * 0.48, tideMark * 0.88));
 
           vec3 skyCol = mix(vec3(0.66, 0.78, 0.95), vec3(0.95, 0.84, 0.68), uDawnMix * 0.70);
           skyCol = mix(skyCol, vec3(0.76, 0.68, 0.66), isZixiaoArch * (1.0 - uMorningMix) * 0.46);
-          // Balanced warm-neutral courtyard shadow fill (quantitatively lifts wall_shd from L=30 -> Target L=56 while keeping clean diagonal shadow contrast!)
-          vec3 wallShadowTint = mix(skyCol, vec3(0.56, 0.56, 0.62), uIsWall * (1.0 - uMorningMix) * 0.68);
-          vec3 shadowFill = wallShadowTint * (an.y > 0.72 ? mix(0.24, 0.34, onStair) : 0.52) * (1.0 - dirShadow);
+          // Balanced warm-neutral courtyard shadow fill (keeps lower wall shadow rich and readable at Target L=56..64 without crushing!)
+          vec3 wallShadowTint = mix(skyCol, vec3(0.64, 0.60, 0.62), uIsWall * (1.0 - uMorningMix) * 0.68);
+          vec3 shadowFill = wallShadowTint * (an.y > 0.72 ? mix(0.24, 0.34, onStair) : 0.62) * (1.0 - dirShadow);
           // Cool blue-slate sky shadow tone in alternating left walkway baluster shadows & Shot B cool shaded slate flagstones!
           float shotBWalkCool = (an.y > 0.72 && uMorningMix < 0.5 && onStair < 0.5 && vW.x < -3.65 && vW.z < 3.5 && vW.z > -50.5)
             ? (1.0 - smoothstep(-13.2, -5.0, cameraPosition.z)) : 0.0;
@@ -703,14 +707,17 @@ export function createOpeningMaterials({
             lightAcc += vec3(0.38, 0.36, 0.33) * (0.28 + 0.72 * topCatch);
           }
 
-          // Warm imperial vermilion lower indirect daylight + soft gentle amber sconce wall falloff on Zixiao Gatehouse piers (upper facade stays deeply shadowed under eaves!)
+          // Natural inverse-square warm-amber sconce wash on shaded Zixiao Gatehouse piers (soft textured wall falloff, ZERO flat circular orange blotches!)
           if (uIsWall > 0.5 && isZixiaoArch > 0.01) {
             vec3 dL1 = vW - vec3(-5.18, 7.45, -66.05);
             vec3 dL2 = vW - vec3( 5.18, 7.45, -66.05);
-            float gL = exp(-dot(dL1, dL1) * 0.24) + exp(-dot(dL2, dL2) * 0.24);
+            float d1 = dot(dL1, dL1);
+            float d2 = dot(dL2, dL2);
+            float gWide = exp(-d1 * 0.22) + exp(-d2 * 0.22);
+            float gCore = exp(-d1 * 0.92) + exp(-d2 * 0.92);
             float lowerPierLift = 1.0 - smoothstep(2.4, 5.2, relY);
-            lightAcc += vec3(0.11, 0.08, 0.08) * lowerPierLift * isZixiaoArch * (1.0 - uMorningMix);
-            lightAcc += vec3(1.62, 0.80, 0.22) * gL * 1.45 * isZixiaoArch;
+            lightAcc += vec3(0.07, 0.05, 0.05) * lowerPierLift * isZixiaoArch * (1.0 - uMorningMix);
+            lightAcc += (vec3(1.32, 0.84, 0.36) * gWide * 0.44 + vec3(1.56, 1.06, 0.52) * gCore * 0.46) * isZixiaoArch;
           }
 
           // Warm museum picture-lamp highlight + bold directional cast shadow & deep contact AO grounding every right-wall window & stone sill into the red masonry!
@@ -740,7 +747,7 @@ export function createOpeningMaterials({
               vec2 qCast = abs(vec2(lx - 0.16, ly + 0.14 + lift * 0.05)) - (hs + vec2(0.06, 0.04));
               float sdfCast = length(max(qCast, 0.0)) + min(max(qCast.x, qCast.y), 0.0);
               float blur = 0.10 + lift * 0.22;
-              float dark = mix(0.18, 0.68, lift);
+              float dark = mix(0.10, 0.52, lift);
               fShadow *= mix(dark, 1.0, smoothstep(-0.04, blur, sdfCast));
               // Rainwater drip streaks running downward beneath every window sill!
               float sillDrip = step(ly, -hs.y + 0.06) * (1.0 - smoothstep(hs.x * 0.85, hs.x * 1.18, abs(lx)))
@@ -753,14 +760,20 @@ export function createOpeningMaterials({
           if (uIsWall > 0.5) {
             float wallRedness = clamp((albedo.r - albedo.b) * 1.9, 0.0, 1.0);
             float wLum = dot(albedo, vec3(0.299, 0.587, 0.114));
-            // Exact target-calibrated sun-bleached dusty terracotta-ochre plaster (lifts G/R 0.42->0.56 and B/R 0.29->0.39 to match Target A/B historic limewash!)
-            albedo = mix(albedo, mix(vec3(wLum) * vec3(1.12, 1.04, 0.96), albedo * vec3(1.04, 1.24, 1.22), 0.44), wallRedness * 0.80);
-            // Rich shaded imperial crimson on Zixiao Gatehouse piers contrasting with glowing warm wall-lantern halos!
+            // Muted, sun-aged imperial terracotta-cinnabar lime plaster (desaturated from fiery orange-red to authentic dusty palace terracotta!)
+            float wallWarmMod = smoothstep(0.22, 0.78, patMacro * 0.58 + lumaUltra * 0.42);
+            vec3 crimsonWeathered = mix(
+              vec3(wLum) * vec3(1.00, 0.78, 0.72),
+              albedo * vec3(0.80, 0.74, 0.74),
+              0.52
+            );
+            albedo = mix(albedo, crimsonWeathered * mix(0.84, 1.12, wallWarmMod), wallRedness * 0.90);
+            // Cooler-shaded historic imperial crimson on Zixiao Gatehouse piers so warm sconces & archway pop with focal contrast!
             float gateDesat = isZixiaoArch * (1.0 - uMorningMix);
             if (gateDesat > 0.01) {
               float gLum = dot(albedo, vec3(0.299, 0.587, 0.114));
-              vec3 crimsonGate = mix(vec3(gLum) * vec3(1.04, 0.88, 0.88), albedo, 0.72) * vec3(0.92, 0.74, 0.76);
-              albedo = mix(albedo, crimsonGate, gateDesat * 0.86);
+              vec3 crimsonGate = mix(vec3(gLum) * vec3(0.96, 0.78, 0.80), albedo, 0.68) * vec3(0.76, 0.60, 0.64);
+              albedo = mix(albedo, crimsonGate, gateDesat * 0.90);
             }
           }
           vec3 col = albedo * lightAcc * fShadow + specBRDF;
@@ -801,12 +814,12 @@ export function createOpeningMaterials({
   }
 
   const redWallMat = makeArchitecturalMat({
-    baseColorHex: 0xd8c4bc,
+    baseColorHex: 0xd0beb6,
     texMap: plasterDiff,
     norMap: plasterNor,
     roughMap: plasterRough,
-    uvScale: 0.34,
-    bumpGain: 1.48,
+    uvScale: 0.22,
+    bumpGain: 0.13,
     isWall: 1.0,
     spotGain: 1.0,
   });
@@ -902,9 +915,19 @@ export function createOpeningMaterials({
            float tFres = tOm * tOm * tOm;
            float tSkyFace = smoothstep(0.05, 0.82, tN.y);
            float tCrest = smoothstep(0.18, 0.82, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)) * 3.4);
-           // Crisp porcelain sky-reflection ribbon along every sunlit barrel-tile crest + deeper ceramic troughs between ribs!
-           diffuseColor.rgb *= mix(0.66, 1.14, tCrest);
-           totalEmissiveRadiance += vec3(0.42, 0.62, 0.78) * ((0.16 + 0.84 * tFres) * tSkyFace * (0.35 + 0.65 * tCrest) * 0.42);`,
+           // Balanced glossy imperial peacock-teal Ming ceramic clearcoat (rich deep teal ceramic — neither dark navy-charcoal nor flat bright cyan!)
+           vec3 tSunL = normalize(vec3(-0.74, 0.44, 0.50));
+           vec3 tSkyL = normalize(vec3(0.14, 0.96, 0.24));
+           vec3 tHSun = normalize(tSunL + tV);
+           vec3 tHSky = normalize(tSkyL + tV);
+           float tSpecSun = pow(max(dot(tN, tHSun), 0.0001), 62.0);
+           float tSpecSky = pow(max(dot(tN, tHSky), 0.0001), 26.0);
+           float tGlazeRib = smoothstep(0.18, 0.84, tCrest);
+           vec3 peacockCeramic = mix(diffuseColor.rgb * vec3(0.70, 1.16, 1.14), vec3(0.08, 0.26, 0.29), 0.20);
+           diffuseColor.rgb = peacockCeramic * mix(0.56, 1.18, tGlazeRib);
+           vec3 porcelainGlint = vec3(0.70, 0.92, 0.96) * ((0.06 + 0.94 * tFres) * tSkyFace * (0.24 + 0.76 * tGlazeRib) * 0.66 + tSpecSky * 0.86 * (0.28 + 0.72 * tGlazeRib))
+                               + vec3(1.00, 0.98, 0.92) * tSpecSun * (0.24 + 0.76 * tGlazeRib) * 1.32;
+           totalEmissiveRadiance += min(porcelainGlint, vec3(1.95));`,
         );
     };
     mat.customProgramCacheKey = () => `wudang_porcelain_tile_v1_${keyTag}`;
@@ -914,16 +937,16 @@ export function createOpeningMaterials({
   const glazedTileMat = new THREE.MeshPhysicalMaterial({
     map: tileMaps.diff,
     normalMap: tileMaps.nor,
-    normalScale: new THREE.Vector2(2.65, 2.65),
+    normalScale: new THREE.Vector2(3.2, 3.2),
     roughnessMap: tileMaps.rough,
-    color: 0x8ad0e4,
-    emissive: new THREE.Color(0x09202e),
-    emissiveIntensity: 0.18,
-    roughness: 0.16,
-    metalness: 0.1,
+    color: 0x5eaeb8,
+    emissive: new THREE.Color(0x061b20),
+    emissiveIntensity: 0.11,
+    roughness: 0.11,
+    metalness: 0.12,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.11,
-    envMapIntensity: 3.4,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 4.3,
   });
   attachGlazedTileSheen(glazedTileMat, 'glazed');
 
@@ -958,32 +981,32 @@ export function createOpeningMaterials({
   const eaveSoffitMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
-    normalScale: new THREE.Vector2(1.4, 1.4),
+    normalScale: new THREE.Vector2(1.8, 1.8),
     roughnessMap: woodRough,
-    color: 0x6c4c3c,
-    emissive: new THREE.Color(0x140d09),
-    emissiveIntensity: 0.16,
-    roughness: 0.8,
+    color: 0x4c3022,
+    emissive: new THREE.Color(0x100906),
+    emissiveIntensity: 0.14,
+    roughness: 0.84,
     metalness: 0.0,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.22,
   });
-  attachWarmUnderEaveGI(eaveSoffitMat, 0.042);
+  attachWarmUnderEaveGI(eaveSoffitMat, 0.068);
   const glazedEaveMats = [glazedTileMat, eaveSoffitMat] as const;
 
   // Authentic Taizipo (Fuzhen Guan) glossy cerulean-slate glazed ceramic barrel tiles
   const emeraldTileMat = new THREE.MeshPhysicalMaterial({
     map: emeraldTileMaps.diff,
     normalMap: emeraldTileMaps.nor,
-    normalScale: new THREE.Vector2(2.65, 2.65),
+    normalScale: new THREE.Vector2(3.2, 3.2),
     roughnessMap: emeraldTileMaps.rough,
-    color: 0x8ad0e4,
-    emissive: new THREE.Color(0x09202e),
-    emissiveIntensity: 0.18,
-    roughness: 0.16,
-    metalness: 0.1,
+    color: 0x5eaeb8,
+    emissive: new THREE.Color(0x061b20),
+    emissiveIntensity: 0.11,
+    roughness: 0.11,
+    metalness: 0.12,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.11,
-    envMapIntensity: 3.4,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 4.3,
   });
   attachGlazedTileSheen(emeraldTileMat, 'emerald');
   const emeraldEaveMats = [emeraldTileMat, eaveSoffitMat] as const;
@@ -997,16 +1020,16 @@ export function createOpeningMaterials({
   const timberMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
-    normalScale: new THREE.Vector2(1.4, 1.4),
+    normalScale: new THREE.Vector2(1.85, 1.85),
     roughnessMap: woodRough,
-    color: 0x805c48,
-    emissive: new THREE.Color(0x180f0a),
-    emissiveIntensity: 0.18,
-    roughness: 0.78,
+    color: 0x986c52,
+    emissive: new THREE.Color(0x22140c),
+    emissiveIntensity: 0.24,
+    roughness: 0.72,
     metalness: 0.0,
-    envMapIntensity: 0.26,
+    envMapIntensity: 0.32,
   });
-  attachWarmUnderEaveGI(timberMat, 0.052);
+  attachWarmUnderEaveGI(timberMat, 0.135);
   const redPillarMat = new THREE.MeshPhysicalMaterial({
     map: woodDiff,
     normalMap: woodNor,
@@ -1039,7 +1062,7 @@ export function createOpeningMaterials({
   dirLight.shadow.camera.bottom = -26;
   dirLight.shadow.bias = -0.00038;
   dirLight.shadow.normalBias = 0.02;
-  dirLight.shadow.radius = 1.1;
+  dirLight.shadow.radius = 2.4;
   scene.add(dirLight);
   scene.add(dirLight.target);
 

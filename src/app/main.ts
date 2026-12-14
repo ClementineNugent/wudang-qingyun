@@ -89,15 +89,15 @@ import {
 import { createAppStore, type AppStore } from './store';
 
 const FOG_ACT1 = new THREE.Color(0xe5decb);
-const FOG_ACT2 = new THREE.Color(0xcadbe7);
-const FOG_ACT3 = new THREE.Color(0xa6bccd);
-const FOG_MIST_GATE = new THREE.Color(0xa2b6c8);
-const FOG_ACT4 = new THREE.Color(0xe4cca8);
+const FOG_ACT2 = new THREE.Color(0xd9dfd6);
+const FOG_ACT3 = new THREE.Color(0xd6d4ca);
+const FOG_MIST_GATE = new THREE.Color(0xe3d6be);
+const FOG_ACT4 = new THREE.Color(0xeccba0);
 
 const TINT_ACT1 = new THREE.Color(0x161f21);
-const TINT_ACT2 = new THREE.Color(0x6e8fa3);
-const TINT_ACT3 = new THREE.Color(0x4b6374);
-const TINT_ACT4 = new THREE.Color(0x988164);
+const TINT_ACT2 = new THREE.Color(0x202e28);
+const TINT_ACT3 = new THREE.Color(0x1c342e);
+const TINT_ACT4 = new THREE.Color(0x7c6852);
 
 const CUT_ZIXIAO_STATE: ZixiaoDioramaState = {
   inspecting: null,
@@ -1270,19 +1270,34 @@ function bootWudangApp(): void {
     const summitMix = dawn.dawnProgress;
     const nanyanMix = nanyanEnter * (1.0 - summitMix);
     const mistGateMix = dawn.coldMistMix;
-    const warmFogMix = dawn.ridgeGlintMix * 0.28 + dawn.hallBodyMix * 0.72;
-    const warmWaterMix = dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78;
-    const warmLightMix = dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62;
+    const summitReveal = THREE.MathUtils.smoothstep(route.atmoP, 0.79, 0.855);
+    const warmFogMix = Math.max(
+      dawn.ridgeGlintMix * 0.28 + dawn.hallBodyMix * 0.72,
+      summitReveal * 0.92,
+    );
+    const warmWaterMix = Math.max(
+      dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78,
+      summitReveal * 0.92,
+    );
+    const warmLightMix = Math.max(
+      dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62,
+      summitReveal * 0.94,
+    );
 
     curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
     curFog.lerp(FOG_ACT3, nanyanEnter);
     curFog.lerp(FOG_ACT4, warmFogMix);
-    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.78);
+    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68 * (1.0 - summitReveal));
 
-    let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0036, morningMix);
-    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0042, nanyanEnter);
-    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0024, warmFogMix);
-    const finalDensity = THREE.MathUtils.lerp(baseDensity, dawn.coldMistDensity, mistGateMix);
+    let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0028, morningMix);
+    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0032, nanyanEnter);
+    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0014, warmFogMix);
+    const gateMistDensity = Math.min(dawn.coldMistDensity, 0.0064);
+    const finalDensity = THREE.MathUtils.lerp(
+      baseDensity,
+      gateMistDensity,
+      mistGateMix * (1.0 - summitReveal),
+    );
 
     if (scene.background instanceof THREE.Color) scene.background.copy(curFog);
     if (scene.fog instanceof THREE.FogExp2) {
@@ -1305,34 +1320,34 @@ function bootWudangApp(): void {
 
     const animT = prefersReduced ? 0.0 : t;
     const sunX = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(-0.83, -0.44, morningMix),
-      -0.32,
+      THREE.MathUtils.lerp(-0.83, -0.62, morningMix),
+      -0.36,
       warmLightMix,
     );
     const sunY = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(0.26, 0.74, morningMix),
-      0.44,
+      THREE.MathUtils.lerp(0.26, 0.6, morningMix),
+      0.38,
       warmLightMix,
     );
     const sunZ = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(0.49, 0.28, morningMix),
-      -0.82,
+      THREE.MathUtils.lerp(0.49, 0.42, morningMix),
+      -0.76,
       warmLightMix,
     );
     materials.curSunDir.set(sunX, sunY, sunZ).normalize();
     materials.curSunColor.setRGB(
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.14, 1.04, morningMix), 1.2, warmLightMix),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.0, 0.98, morningMix), 0.94, warmLightMix),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.8, 0.88, morningMix), 0.64, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.14, 1.12, morningMix), 1.24, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.0, 1.02, morningMix), 0.96, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.8, 0.86, morningMix), 0.64, warmLightMix),
     );
     materials.dirLight.color.setRGB(
       1.0,
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.91, 0.94, morningMix), 0.85, warmLightMix),
-      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.82, morningMix), 0.62, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.91, 0.93, morningMix), 0.84, warmLightMix),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.8, morningMix), 0.58, warmLightMix),
     );
     materials.dirLight.intensity = THREE.MathUtils.lerp(
-      THREE.MathUtils.lerp(2.65, 2.35, morningMix),
-      prefersReduced ? 2.3 : 2.4,
+      THREE.MathUtils.lerp(2.65, 2.55, morningMix),
+      prefersReduced ? 2.45 : 2.65,
       warmLightMix,
     );
     materials.hemiLight.intensity = THREE.MathUtils.lerp(
@@ -1385,19 +1400,20 @@ function bootWudangApp(): void {
       journey.ensureEpilogueLoaded();
     }
 
+    const activeEnvSlot = dawn.envSlot === 'sunrise' || summitReveal > 0.35 ? 'sunrise' : dawn.envSlot;
     const envStep = ibl
-      ? ibl.syncEnvironmentForSlot(dawn.envSlot, dawn.envSlot === 'sunrise' ? 2.38 : 0.0, {
+      ? ibl.syncEnvironmentForSlot(activeEnvSlot, activeEnvSlot === 'sunrise' ? 2.38 : 0.0, {
           dt,
           reducedMotion: prefersReduced,
         })
       : { swapTo: null, swapMul: 1.0 };
     scene.environmentIntensity =
       THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(0.22, 0.62, morningMix),
-        prefersReduced ? 1.06 : 1.14,
+        THREE.MathUtils.lerp(0.22, 0.78, morningMix),
+        prefersReduced ? 1.15 : 1.28,
         warmLightMix,
       ) *
-      (1.0 - 0.26 * mistGateMix) *
+      (1.0 - 0.14 * mistGateMix * (1.0 - summitReveal)) *
       (1.0 - 0.78 * dawn.envSwapDip) *
       envStep.swapMul;
 
@@ -1431,9 +1447,10 @@ function bootWudangApp(): void {
     const skyU = materials.skyDomeMat.uniforms;
     skyU.uTime.value = animT;
     skyU.uMorningMix.value = morningMix;
-    skyU.uDawnMix.value = warmLightMix * (prefersReduced ? 0.55 : 1.0);
-    skyU.uRimWarm.value = dawn.cloudRimMix * (prefersReduced ? 0.45 : 1.0);
-    skyU.uColdMist.value = mistGateMix;
+    skyU.uDawnMix.value = Math.max(warmLightMix, summitReveal * 0.88) * (prefersReduced ? 0.55 : 1.0);
+    skyU.uRimWarm.value =
+      Math.max(dawn.cloudRimMix, summitReveal * 0.96) * (prefersReduced ? 0.45 : 1.0);
+    skyU.uColdMist.value = mistGateMix * (1.0 - summitReveal) * 0.25;
     skyU.uFogColor.value.copy(curFog);
 
     for (const cs of envSystem.cloudSheets) {

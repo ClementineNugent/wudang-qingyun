@@ -56,6 +56,9 @@ function parseArgs(argv) {
     } else if (k === '--shots' && v) {
       args.shots = JSON.parse(v);
       i += 1;
+    } else if (k === '--shots-file' && v) {
+      args.shots = JSON.parse(fs.readFileSync(path.resolve(v), 'utf8').replace(/^\uFEFF/, ''));
+      i += 1;
     }
   }
   return args;
@@ -114,18 +117,24 @@ async function main() {
     ];
     if (args.software) {
       launchArgs.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+    } else if (process.platform === 'win32') {
+      launchArgs.push('--use-gl=angle', '--use-angle=d3d11');
     }
 
-    browser = await chromium.launch({
+    const launchOpts = {
       headless: true,
       executablePath: fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined,
       args: launchArgs,
-    });
+    };
+    if (!args.software && process.platform === 'win32' && !launchOpts.executablePath) {
+      launchOpts.channel = 'chromium';
+    }
+    browser = await chromium.launch(launchOpts);
 
     const context = await browser.newContext({
       viewport: { width: args.width, height: args.height },
       deviceScaleFactor: args.dpr,
-      reducedMotion: 'reduce',
+      reducedMotion: 'no-preference',
       bypassCSP: true,
     });
 

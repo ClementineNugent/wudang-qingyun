@@ -82,10 +82,10 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
     uv_layer = bm.loops.layers.uv.new("UVMap")
     hw = width * 0.5
     hz = half_z
-    r_half = width * 0.33
-    seg_u = 24
-    seg_s = 12
-    thick = 0.18
+    r_half = width * 0.355
+    seg_u = 28
+    seg_s = 14
+    thick = 0.16
 
     def eval_y(s, ef):
         # Authentic Ming 反宇举折 concave slope + graceful central ridge sag + soaring upturned corner kick!
@@ -164,18 +164,18 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
     add_grid(eval_right, half_z*0.8, 1.5, False, 1, -thick)
     add_grid(eval_left, half_z*0.8, 1.5, True, 1, -thick)
 
-    # Curve-hugging EXPOSED sculpted Ming eave rafters (檐椽 & 翼角椽) following the exact concave upturned roof underside (-thick - 0.055), stopping cleanly at s=0.95 (100% VISIBLE beneath soffit, ZERO sticking past eaves!)
+    # Curve-hugging EXPOSED sculpted Ming eave rafters (檐椽 & 飞椽) on ALL 4 slopes (including camera-facing back & left undersides after rotY=PI!)
     if tile_ribs:
-        for eval_r, n_raf, is_side in ((eval_front, 34, False), (eval_right, 16, True)):
+        for eval_r, n_raf, is_side in ((eval_front, 34, False), (eval_back, 34, False), (eval_right, 18, True), (eval_left, 18, True)):
             for i in range(n_raf):
                 u = 0.04 + 0.92 * (i / max(1, n_raf - 1))
-                r_w = 0.036
-                r_h = 0.058
+                r_w = 0.042
+                r_h = 0.072
                 prev_ring = None
                 for k in range(5):
-                    s = 0.56 + 0.39 * (k / 4.0)
+                    s = 0.48 + 0.48 * (k / 4.0)
                     px, py, pz = eval_r(u, s)
-                    ry = py - thick - 0.042
+                    ry = py - thick - 0.052
                     if not is_side:
                         ring = [
                             bm.verts.new((px - r_w, pz, ry + r_h * 0.5)),
@@ -195,26 +195,26 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
                             jn = (j + 1) % 4
                             try:
                                 f = bm.faces.new((prev_ring[j], ring[j], ring[jn], prev_ring[jn]))
-                                f.material_index = 1
+                                f.material_index = 3
                             except ValueError:
                                 pass
                     prev_ring = ring
 
-    # Sculpted 3D cylindrical barrel-tile ribs (筒瓦) + round wadang eave drip caps along front & left slopes!
+    # Sculpted 3D cylindrical barrel-tile ribs (筒瓦) + round wadang eave drip caps along front & side slopes (fine dense Ming palace spacing!)
     if tile_ribs:
-        n_ribs = int(width * 3.4)
+        n_ribs = int(width * 4.6)
         for i in range(n_ribs):
             u = (i + 0.5) / n_ribs
-            rib_r = 0.068
+            rib_r = 0.048
             ring_prev = None
             for k in range(9):
                 s = k / 8.0
                 px, py, pz = eval_front(u, s)
                 ring = [
-                    bm.verts.new((px - rib_r, pz, py + 0.005)),
-                    bm.verts.new((px - rib_r*0.5, pz, py + rib_r*1.95)),
-                    bm.verts.new((px + rib_r*0.5, pz, py + rib_r*1.95)),
-                    bm.verts.new((px + rib_r, pz, py + 0.005)),
+                    bm.verts.new((px - rib_r, pz, py + 0.004)),
+                    bm.verts.new((px - rib_r*0.5, pz, py + rib_r*1.85)),
+                    bm.verts.new((px + rib_r*0.5, pz, py + rib_r*1.85)),
+                    bm.verts.new((px + rib_r, pz, py + 0.004)),
                 ]
                 if ring_prev is not None:
                     for j in range(3):
@@ -229,27 +229,27 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
                 ring_prev = ring
             # Round wadang cap at eave lip (s = 1.0)
             wx, wy, wz = eval_front(u, 1.0)
-            ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8, radius1=0.068, radius2=0.068, depth=0.10)
+            ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8, radius1=0.052, radius2=0.052, depth=0.09)
             bmesh.ops.rotate(bm, verts=ret["verts"], cent=(0,0,0), matrix=mathutils.Matrix.Rotation(math.pi/2, 3, 'X'))
-            bmesh.ops.translate(bm, verts=ret["verts"], vec=(wx, wz + 0.02, wy + 0.02))
+            bmesh.ops.translate(bm, verts=ret["verts"], vec=(wx, wz + 0.02, wy + 0.015))
             for v in ret["verts"]:
                 for f in v.link_faces:
                     f.material_index = 2
 
         # BOTH Left (-X) AND Right (+X, courtyard-facing after rotY=PI!) gable slope barrel-tile ribs & wadang!
-        n_side = int(half_z * 4.8)
+        n_side = int(half_z * 6.0)
         for eval_side, sx_sign in ((eval_left, -1.0), (eval_right, 1.0)):
             for i in range(n_side):
                 u = (i + 0.5) / n_side
-                rib_r = 0.066
+                rib_r = 0.048
                 ring_prev = None
                 for k in range(8):
                     s = k / 7.0
                     px, py, pz = eval_side(u, s)
                     ring = [
-                        bm.verts.new((px, pz - rib_r, py + 0.005)),
-                        bm.verts.new((px, pz, py + rib_r*1.95)),
-                        bm.verts.new((px, pz + rib_r, py + 0.005)),
+                        bm.verts.new((px, pz - rib_r, py + 0.004)),
+                        bm.verts.new((px, pz, py + rib_r*1.85)),
+                        bm.verts.new((px, pz + rib_r, py + 0.004)),
                     ]
                     if ring_prev is not None:
                         for j in range(2):
@@ -264,7 +264,7 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
                                 pass
                     ring_prev = ring
                 wx, wy, wz = eval_side(u, 1.0)
-                ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8, radius1=0.068, radius2=0.068, depth=0.10)
+                ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8, radius1=0.052, radius2=0.052, depth=0.09)
                 bmesh.ops.rotate(bm, verts=ret["verts"], cent=(0,0,0), matrix=mathutils.Matrix.Rotation(math.pi/2, 3, 'Y'))
                 bmesh.ops.translate(bm, verts=ret["verts"], vec=(wx + sx_sign * 0.02, wz, wy + 0.02))
                 for v in ret["verts"]:
@@ -335,17 +335,17 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
                     for f in v.link_faces:
                         f.material_index = 2
 
-    # Refined proportional Ming ceramic dragon-curl Chiwen (鸱吻) harmonized cleanly with Target A's upper-right palace roofline!
+    # Ornate sculpted Ming ceramic dragon-curl Chiwen (鸱吻) harmonized cleanly with Target A's upper-right palace roofline!
     for sx in (-1.0, 1.0):
-        cx = sx * (r_half - 0.14)
-        cy = eval_y(0.0, sx) + 0.10
+        cx = sx * (r_half - 0.12)
+        cy = eval_y(0.0, sx) + 0.12
         profile = [
-            (0.0, 0.0, 0.17, 0.08),
-            (-sx * 0.04, 0.12, 0.15, 0.075),
-            (-sx * 0.07, 0.25, 0.13, 0.068),
-            (-sx * 0.02, 0.37, 0.10, 0.056),
-            (sx * 0.06, 0.45, 0.075, 0.044),
-            (sx * 0.11, 0.40, 0.045, 0.030),
+            (0.0, 0.0, 0.22, 0.10),
+            (-sx * 0.05, 0.16, 0.20, 0.095),
+            (-sx * 0.09, 0.34, 0.17, 0.085),
+            (-sx * 0.03, 0.50, 0.13, 0.070),
+            (sx * 0.08, 0.62, 0.095, 0.055),
+            (sx * 0.16, 0.56, 0.060, 0.038),
         ]
         prev_ring = None
         for (ox, oy, rx, ry) in profile:
@@ -373,6 +373,7 @@ def build_xieshan_roof(name, width, half_z, rise, y_base, corner_lift=0.62, ridg
     obj.data.materials.append(mat_tile)
     obj.data.materials.append(mat_wood)
     obj.data.materials.append(mat_ridge)
+    obj.data.materials.append(mat_gold)
     bpy.context.collection.objects.link(obj)
     return obj
 
@@ -395,31 +396,32 @@ for v in ret["verts"]:
             u_coord = (co.x + 5.8) * 0.30 if abs(f.normal.y) >= abs(f.normal.x) else (co.y + 2.7) * 0.36
             loop[uv_f].uv = (u_coord, (co.z + 0.40) / 2.25)
 
-# Authentic stepped Ming 斗拱 bracket clusters (spaced cleanly in paired bays with warm cedar cantilevered ang arms + polychrome carved tie-beams — ZERO uniform blue comb teeth!)
-for i in range(-12, 13):
-    dx = i * 0.46
-    for tier, (w, d, h, z_off, y_off, mat_i) in enumerate([
-        (0.16, 0.30, 0.09, 1.30, 2.78, 2),
-        (0.28, 0.48, 0.09, 1.40, 2.88, 1),
-        (0.22, 0.66, 0.095, 1.50, 3.00, 2),
-        (0.36, 0.84, 0.095, 1.60, 3.12, 0),
-    ]):
-        ret = bmesh.ops.create_cube(bm_f, size=1.0)
-        bmesh.ops.scale(bm_f, verts=ret["verts"], vec=(w, d, h))
-        bmesh.ops.translate(bm_f, verts=ret["verts"], vec=(dx, y_off, z_off))
-        for v in ret["verts"]:
-            for f in v.link_faces:
-                f.material_index = mat_i
+# Authentic stepped Ming 斗拱 bracket clusters on BOTH front (+Y) AND back (-Y, visible after rotY=PI!)
+for sy_f in (-1.0, 1.0):
+    for i in range(-12, 13):
+        dx = i * 0.46
+        for tier, (w, d, h, z_off, y_off, mat_i) in enumerate([
+            (0.14, 0.28, 0.085, 1.28, sy_f * 2.76, 2),
+            (0.24, 0.46, 0.085, 1.38, sy_f * 2.86, 1),
+            (0.18, 0.64, 0.09, 1.48, sy_f * 2.98, 2),
+            (0.32, 0.80, 0.09, 1.58, sy_f * 3.10, 0),
+        ]):
+            ret = bmesh.ops.create_cube(bm_f, size=1.0)
+            bmesh.ops.scale(bm_f, verts=ret["verts"], vec=(w, d, h))
+            bmesh.ops.translate(bm_f, verts=ret["verts"], vec=(dx, y_off, z_off))
+            for v in ret["verts"]:
+                for f in v.link_faces:
+                    f.material_index = mat_i
 
-# Stepped authentic Ming 斗拱 clusters along courtyard-facing (+X after rotY=PI!) AND far (-X) gables!
+# Stepped authentic Ming 斗拱 clusters along BOTH (+X) AND (-X) gables!
 for sx in (-1.0, 1.0):
     for j in range(-6, 7):
         dy = j * 0.44
         for tier, (w, d, h, z_off, x_off, mat_i) in enumerate([
-            (0.30, 0.16, 0.09, 1.30, sx * 5.88, 2),
-            (0.48, 0.28, 0.09, 1.40, sx * 5.98, 1),
-            (0.66, 0.22, 0.095, 1.50, sx * 6.10, 2),
-            (0.84, 0.36, 0.095, 1.60, sx * 6.22, 0),
+            (0.28, 0.14, 0.085, 1.28, sx * 5.86, 2),
+            (0.46, 0.24, 0.085, 1.38, sx * 5.96, 1),
+            (0.64, 0.18, 0.09, 1.48, sx * 6.08, 2),
+            (0.80, 0.32, 0.09, 1.58, sx * 6.20, 0),
         ]):
             ret = bmesh.ops.create_cube(bm_f, size=1.0)
             bmesh.ops.scale(bm_f, verts=ret["verts"], vec=(w, d, h))
@@ -428,8 +430,8 @@ for sx in (-1.0, 1.0):
                 for f in v.link_faces:
                     f.material_index = mat_i
 
-# Horizontal painted fascia eave purlins tying the carved dougong cleanly under the cornice (rafters now hug the curved soffit directly inside build_xieshan_roof!)
-for (px, py, sx_l, sy_l) in [(0.0, 3.18, 12.6, 0.22), (6.18, 0.0, 0.22, 6.4)]:
+# Horizontal carved fascia eave purlins on all 4 sides tying the carved dougong cleanly under the cornice
+for (px, py, sx_l, sy_l) in [(0.0, 3.16, 12.6, 0.20), (0.0, -3.16, 12.6, 0.20), (6.16, 0.0, 0.20, 6.4), (-6.16, 0.0, 0.20, 6.4)]:
     ret = bmesh.ops.create_cube(bm_f, size=1.0)
     bmesh.ops.scale(bm_f, verts=ret["verts"], vec=(sx_l, sy_l, 0.20))
     bmesh.ops.translate(bm_f, verts=ret["verts"], vec=(px, py, 1.62))
@@ -447,8 +449,7 @@ obj_f.data.materials.append(mat_wood)
 bpy.context.collection.objects.link(obj_f)
 
 # 2. Single GRAND stately blue-glazed Ming hip-and-gable (歇山顶) palace hall roof rising behind Shot A's Nine-Bend Red Wall
-#    (Mounted lower so Camera A views 70% sweeping sunlit blue barrel-tile roof slope + 30% crisp polychrome dougong — ZERO dark overhanging claw undersides!)
-build_xieshan_roof("UpperHall_UpperRoof", width=15.4, half_z=4.25, rise=3.15, y_base=1.54, corner_lift=0.44, ridge_sag=0.22, tile_ribs=True)
+build_xieshan_roof("UpperHall_UpperRoof", width=16.0, half_z=4.65, rise=2.45, y_base=1.50, corner_lift=0.58, ridge_sag=0.28, tile_ribs=True)
 
 bpy.ops.export_scene.gltf(
     filepath=OUT_GLB,

@@ -403,8 +403,8 @@ export function buildWindowsAndBeams({
   const artifactGroup = new THREE.Group();
   artifactGroup.position.set(-2.35, 1.55, -43.2);
   // Warm golden morning rim-light sculpting the tiered Twelve Beams stand cleanly against the stairs
-  const beamsRimLight = new THREE.PointLight(0xffb448, 5.2, 5.8, 1.6);
-  beamsRimLight.position.set(-0.95, 0.65, 0.85);
+  const beamsRimLight = new THREE.PointLight(0xffcb6b, 11.5, 7.5, 1.25);
+  beamsRimLight.position.set(-1.15, 0.95, 1.15);
   artifactGroup.add(beamsRimLight);
   scene.add(artifactGroup);
 
@@ -487,7 +487,8 @@ export function buildWindowsAndBeams({
         float arcA = smoothstep(0.45, 0.96, cos(ang - uTime * 0.22)) * exp(-(dArc * dArc)) * 0.65;
 
         float mask = ringIn + ringMid + ringOut + tick12 + tick36 + arcA;
-        float boost = 0.44 + 0.34 * uFocus + 0.28 * uExplode;
+        // Strictly hidden while resting so Shot A/B water around the antique bronze stand has ZERO aliased bright gold pixel specks; blooms smoothly on hover/inspect/explode!
+        float boost = clamp(uFocus * 0.72 + uExplode * 0.58, 0.0, 0.92);
         float alpha = clamp(mask * boost, 0.0, 0.82);
         if (alpha < 0.006) discard;
         vec3 col = mix(vec3(0.84, 0.69, 0.40), vec3(1.00, 0.91, 0.66), clamp(uFocus * 0.55 + uExplode * 0.45 + arcA * 0.4, 0.0, 1.0));
@@ -644,31 +645,31 @@ export function buildWindowsAndBeams({
     vermilion: new THREE.MeshPhysicalMaterial({
       map: woodDiff,
       normalMap: woodNor,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.4, 1.4),
       roughnessMap: woodRough,
-      color: 0x6c3c26,
-      emissive: new THREE.Color(0x160a04),
-      emissiveIntensity: 0.16,
-      roughness: 0.28,
-      metalness: 0.76,
-      clearcoat: 0.62,
-      clearcoatRoughness: 0.24,
-      envMapIntensity: 2.6,
+      color: 0x764c34,
+      emissive: new THREE.Color(0x1c0d06),
+      emissiveIntensity: 0.2,
+      roughness: 0.36,
+      metalness: 0.68,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 2.2,
       vertexColors: true,
     }),
     nanmu: new THREE.MeshPhysicalMaterial({
       map: woodDiff,
       normalMap: woodNor,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      normalScale: new THREE.Vector2(1.3, 1.3),
       roughnessMap: woodRough,
-      color: 0xb07644,
-      emissive: new THREE.Color(0x321a0a),
-      emissiveIntensity: 0.3,
-      roughness: 0.36,
-      metalness: 0.46,
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: 0.94,
+      color: 0x845838,
+      emissive: new THREE.Color(0x221208),
+      emissiveIntensity: 0.24,
+      roughness: 0.42,
+      metalness: 0.52,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.32,
+      envMapIntensity: 1.4,
       vertexColors: true,
     }),
   };
