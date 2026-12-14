@@ -1306,6 +1306,8 @@ export function attachZixiaoBlenderAssets({
           }
 
           // Main Wudang Song-Shanshui Quartzite Cliff Rock (crisp faceted sunlit warm ochre-limestone strata, deep chiseled crevices & subtle mossy ledges — matching Target B!)
+          // Render in transparent bucket -1 (after distant -3/-2 plates, before 0/+ foreground pines, waterfalls & mist) so depthWrite=true cliff rock never overwrites closer transparent layers.
+          obj.renderOrder = -1;
           m.envMapIntensity = 0.24;
           m.roughness = 0.88;
           m.metalness = 0.0;

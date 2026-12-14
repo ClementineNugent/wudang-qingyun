@@ -964,43 +964,13 @@ export function buildMountainEnvironment({
     const foreLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 9.8), foreLeftPineMat);
     foreLeftPine.position.set(-10.8, 3.0, -10.5);
     foreLeftPine.rotation.y = Math.PI * 0.5 - 0.22;
-    foreLeftPine.renderOrder = -1;
+    foreLeftPine.renderOrder = 0;
     act1EnvGroup.add(foreLeftPine);
     mountainMats.push(foreLeftPineMat);
 
-    // Crisp dark-emerald sculptural gnarled Wudang cliff pines hugging the rock crags beside the left stair edge (kept cleanly east of CloudSeaTaijiMaster sightlines!)
-    const midCragPineMat = makePhotoCypressMat(cypressLeftTex, 0.06, 0.98);
-    const midCragPine = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 5.8), midCragPineMat);
-    midCragPine.position.set(-8.2, 3.25, -46.6);
-    midCragPine.rotation.y = 0.36;
-    midCragPine.renderOrder = -1;
-    act1EnvGroup.add(midCragPine);
-    mountainMats.push(midCragPineMat);
-
-    const gateLeftPineMat = makePhotoCypressMat(cypressRightTex, 0.05, 0.99);
-    const gateLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 6.2), gateLeftPineMat);
-    gateLeftPine.position.set(-5.8, 3.6, -49.5);
-    gateLeftPine.rotation.y = 0.24;
-    gateLeftPine.renderOrder = -1;
-    act1EnvGroup.add(gateLeftPine);
-    mountainMats.push(gateLeftPineMat);
-
-    // Deep shadowed emerald Wudang pine & lower flanking foliage completely concealing the angular pale-grey rock wedge right of the stairs in Shot B!
-    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.05, 0.99);
-    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.2), gateRightPineMat);
-    gateRightPine.position.set(5.0, 2.25, -50.8);
-    gateRightPine.rotation.y = -0.22;
-    gateRightPine.renderOrder = -1;
-    act1EnvGroup.add(gateRightPine);
-    mountainMats.push(gateRightPineMat);
-
-    const gateRightLowPineMat = makePhotoCypressMat(cypressRightTex, 0.04, 0.99);
-    const gateRightLowPine = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.2), gateRightLowPineMat);
-    gateRightLowPine.position.set(4.55, 1.35, -50.2);
-    gateRightLowPine.rotation.y = -0.18;
-    gateRightLowPine.renderOrder = -1;
-    act1EnvGroup.add(gateRightLowPine);
-    mountainMats.push(gateRightLowPineMat);
+    // Bridge-head 2D photo-cypress planes (z ≈ -46.6..-50.8) were removed because they clipped
+    // through the Nine-Bend Red Wall end, Stairway 1 cheek walls/red pillars, and Twelve Beams
+    // while zixiao_cliff_island.glb already supplies genuine 3D sculpted pines & waterfalls behind them.
 
     // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (100% off-screen in Shot B, zero blurry mist smear along wall tiles!)
     const rightPalacePineMat = makePhotoCypressMat(cypressRightTex, 0.1, 0.96);
