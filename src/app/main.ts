@@ -1284,7 +1284,11 @@ function bootWudangApp(): void {
 
     let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0028, morningMix);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0032, nanyanEnter);
-    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.00085, Math.max(warmFogMix, summitMix * 0.65));
+    baseDensity = THREE.MathUtils.lerp(
+      baseDensity,
+      0.00085,
+      Math.max(warmFogMix, summitMix * 0.65),
+    );
     const gateMistDensity = Math.min(dawn.coldMistDensity, 0.0064);
     const finalDensity = THREE.MathUtils.lerp(baseDensity, gateMistDensity, mistGateMix);
 
