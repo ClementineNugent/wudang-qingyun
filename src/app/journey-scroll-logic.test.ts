@@ -4,6 +4,8 @@ import {
   DWELL_TOP_ARTWORK_MIN_SEC,
   EPILOGUE_ENTER_RAW_FRAC,
   EPILOGUE_FADE_VIEWPORT_RATIO,
+  EPILOGUE_LOAD_MAX_PASSIVE_RETRIES,
+  EPILOGUE_LOAD_RETRY_COOLDOWN_MS,
   EPILOGUE_PAUSE_FRAC,
   INSPECT_WHEEL_EXIT_COOLDOWN_MS,
   INSPECT_WHEEL_EXIT_MIN_DELTA,
@@ -18,6 +20,7 @@ import {
   normalizeWheelDeltaY,
   selectTopArtworkFromDwell,
   shouldCaptureSummitTouch,
+  shouldStartEpilogueLoad,
 } from './journey-scroll-logic';
 
 describe('src/app/journey-scroll-logic — summit & epilogue transitions', () => {
@@ -499,6 +502,80 @@ describe('src/app/journey-scroll-logic — summit & epilogue transitions', () =>
           nanyan_cliff: 2.1,
         }),
       ).toEqual({ topArtworkId: 'zixiao_palace', topSec: 3.8 });
+    });
+  });
+
+  describe('shouldStartEpilogueLoad', () => {
+    const baseGate = {
+      disposed: false,
+      mounted: false,
+      inFlight: false,
+      failedAttempts: 0,
+      retryAfterMs: 0,
+      nowMs: 1_000,
+      force: false,
+    };
+
+    it('allows initial load and blocks whenever disposed, mounted, or in flight (even with force)', () => {
+      expect(shouldStartEpilogueLoad(baseGate)).toBe(true);
+      expect(shouldStartEpilogueLoad({ ...baseGate, disposed: true, force: true })).toBe(false);
+      expect(shouldStartEpilogueLoad({ ...baseGate, mounted: true, force: true })).toBe(false);
+      expect(shouldStartEpilogueLoad({ ...baseGate, inFlight: true, force: true })).toBe(false);
+    });
+
+    it('enforces cooldown and bounded passive retries after failure while allowing explicit force retries', () => {
+      const retryAfterMs = 1_000 + EPILOGUE_LOAD_RETRY_COOLDOWN_MS;
+
+      // During cooldown: passive scroll retries are blocked, explicit user action is allowed
+      expect(
+        shouldStartEpilogueLoad({
+          ...baseGate,
+          failedAttempts: 1,
+          retryAfterMs,
+          nowMs: retryAfterMs - 1,
+          force: false,
+        }),
+      ).toBe(false);
+      expect(
+        shouldStartEpilogueLoad({
+          ...baseGate,
+          failedAttempts: 1,
+          retryAfterMs,
+          nowMs: retryAfterMs - 1,
+          force: true,
+        }),
+      ).toBe(true);
+
+      // Once cooldown expires: passive retries allowed up to EPILOGUE_LOAD_MAX_PASSIVE_RETRIES
+      expect(
+        shouldStartEpilogueLoad({
+          ...baseGate,
+          failedAttempts: EPILOGUE_LOAD_MAX_PASSIVE_RETRIES,
+          retryAfterMs,
+          nowMs: retryAfterMs,
+          force: false,
+        }),
+      ).toBe(true);
+
+      // Exceeding passive cap stops automatic polling loops, but explicit user action still retries
+      expect(
+        shouldStartEpilogueLoad({
+          ...baseGate,
+          failedAttempts: EPILOGUE_LOAD_MAX_PASSIVE_RETRIES + 1,
+          retryAfterMs,
+          nowMs: retryAfterMs + 60_000,
+          force: false,
+        }),
+      ).toBe(false);
+      expect(
+        shouldStartEpilogueLoad({
+          ...baseGate,
+          failedAttempts: EPILOGUE_LOAD_MAX_PASSIVE_RETRIES + 1,
+          retryAfterMs,
+          nowMs: retryAfterMs + 60_000,
+          force: true,
+        }),
+      ).toBe(true);
     });
   });
 });

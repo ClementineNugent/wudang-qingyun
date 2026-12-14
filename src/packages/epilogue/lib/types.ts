@@ -44,6 +44,7 @@ export interface EpilogueMountOptions {
   readonly onToggleAudio?: (() => void) | null;
   readonly onPlayBell?: () => void;
   readonly onSealChargeChange?: ((charge: number, phase: SealChargePhase) => void) | null;
+  readonly onModalOpened?: (() => void) | null;
   readonly getBehaviorStats?: () => EpilogueBehaviorStats;
   readonly captureLive3DSnapshot?: (() => unknown) | null;
   readonly audio?: SpatialAudioEngine;
@@ -342,6 +343,7 @@ export interface EpilogueAtelierController {
   readonly openShichenModal: (opts?: OpenShichenModalOptions) => EpilogueState;
   readonly closeShichenModal: () => void;
   readonly scrollToEpilogue: () => void;
+  readonly gotoShop: () => Promise<void>;
   readonly exportShichen: (format?: ShichenExportFormat) => ShichenExportMeta | null;
   readonly ensureEpiloguePreloaded: () => void;
   readonly getState: () => EpilogueState;

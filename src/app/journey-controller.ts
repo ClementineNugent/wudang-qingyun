@@ -33,6 +33,7 @@ import {
 import type { MirrorWaterSystem } from '../packages/water';
 import type { AppEventBus } from './event-bus';
 import {
+  EPILOGUE_LOAD_RETRY_COOLDOWN_MS,
   computeSummitTriggerPolicy,
   decideScrollTriggerUpdate,
   decideTouchMoveAction,
@@ -40,6 +41,7 @@ import {
   evaluateEpilogueScrollPhase,
   selectTopArtworkFromDwell,
   shouldCaptureSummitTouch,
+  shouldStartEpilogueLoad,
 } from './journey-scroll-logic';
 import type { AppStore } from './store';
 
@@ -116,7 +118,7 @@ export interface JourneyController {
   isModalOpen(): boolean;
   getMemory(): MemorySelection | null;
   getBehaviorStats(): BehaviorSnapshot;
-  ensureEpilogueLoaded(): void;
+  ensureEpilogueLoaded(opts?: { readonly force?: boolean }): void;
   syncSummitTriggerVisibility(): void;
   cancelEntryGlide(): void;
   cancelScrollTween(): void;
@@ -220,6 +222,8 @@ export function createJourneyController({
   let epilogueModPromise: Promise<{
     readonly mountEpilogueAtelier: typeof mountEpilogueAtelier;
   }> | null = null;
+  let epilogueFailedAttempts = 0;
+  let epilogueRetryAfterMs = 0;
   let realEpilogue: EpilogueAtelierController | null = null;
   let pendTrig = false;
   let pendScroll = false;
@@ -348,15 +352,31 @@ export function createJourneyController({
     return trackEl ? Math.max(1, trackEl.offsetHeight - winH) : 1;
   }
 
-  function ensureEpilogueLoaded(): void {
-    if (disposed || realEpilogue) return;
-    if (!epilogueModPromise) {
-      epilogueModPromise = import('../packages/epilogue');
+  function ensureEpilogueLoaded({ force = false }: { readonly force?: boolean } = {}): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (
+      !shouldStartEpilogueLoad({
+        disposed,
+        mounted: Boolean(realEpilogue),
+        inFlight: Boolean(epilogueModPromise),
+        failedAttempts: epilogueFailedAttempts,
+        retryAfterMs: epilogueRetryAfterMs,
+        nowMs: now,
+        force,
+      })
+    ) {
+      return;
     }
-    void epilogueModPromise
+
+    const pending = import('../packages/epilogue');
+    epilogueModPromise = pending;
+    void pending
       .then((mod) => {
-        if (disposed || realEpilogue) return;
-        realEpilogue = mod.mountEpilogueAtelier({
+        if (disposed || realEpilogue) {
+          if (epilogueModPromise === pending) epilogueModPromise = null;
+          return;
+        }
+        const mounted = mod.mountEpilogueAtelier({
           onReturnTo3D: () => restore3DFromEpilogue(0.88),
           onReturnToGate: () => restore3DFromEpilogue(0.0),
           onToggleAudio: () => audioAdapter.toggleAudio(),
@@ -371,9 +391,14 @@ export function createJourneyController({
             state.interaction.sealCharge = u;
             eventBus.emit('seal:charge-updated', { charge: u });
           },
+          onModalOpened: () => closeDrawer(),
           getBehaviorStats,
           audio: wudangAudio,
         });
+        realEpilogue = mounted;
+        if (epilogueModPromise === pending) epilogueModPromise = null;
+        epilogueFailedAttempts = 0;
+        epilogueRetryAfterMs = 0;
         if (pendTrig) realEpilogue.setSummitTriggerVisible(true);
         if (pendScroll) {
           pendScroll = false;
@@ -388,12 +413,16 @@ export function createJourneyController({
           realEpilogue.openShichenModal();
         } else if (pendingEpilogueAction === 'shop') {
           pendingEpilogueAction = null;
-          const shopEl =
-            typeof document !== 'undefined' ? document.getElementById('epiShopSection') : null;
-          shopEl?.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
+          void realEpilogue.gotoShop();
         }
       })
       .catch((err: unknown) => {
+        if (epilogueModPromise === pending) {
+          epilogueModPromise = null;
+          epilogueFailedAttempts += 1;
+          const failNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          epilogueRetryAfterMs = failNow + EPILOGUE_LOAD_RETRY_COOLDOWN_MS;
+        }
         console.error('[epilogue lazy load]', err);
       });
   }
@@ -995,7 +1024,7 @@ export function createJourneyController({
     state.runtime.inEpilogue = true;
     if (typeof document !== 'undefined') document.body.classList.add('in-epilogue');
     syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });
-    ensureEpilogueLoaded();
+    ensureEpilogueLoaded({ force: true });
     setSummitTriggerVisible(false);
     ScrollTrigger.refresh();
     const maxS = getTrackMaxScroll();
@@ -1407,10 +1436,10 @@ export function createJourneyController({
     const id = target.id;
     if (id === 'epiOpenShichenBtn' || id === 'epiTopShichenBtn' || id === 'epiFinShichenBtn') {
       pendingEpilogueAction = 'shichen';
-      ensureEpilogueLoaded();
+      ensureEpilogueLoaded({ force: true });
     } else if (id === 'epiGotoShopBtn' || id === 'epiTopShopBtn' || id === 'epiFinShopBtn') {
       pendingEpilogueAction = 'shop';
-      ensureEpilogueLoaded();
+      ensureEpilogueLoaded({ force: true });
     } else if (id === 'epiReturn3DBtn' || id === 'epiTopReturnBtn') {
       restore3DFromEpilogue(0.88);
     } else if (id === 'epiFinGateBtn') {
