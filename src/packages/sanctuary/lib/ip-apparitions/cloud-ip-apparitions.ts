@@ -433,10 +433,16 @@ export function buildCloudIpApparitions({
     serpent: createXuanwuMonumentMaterial({ partKind: 2, fogColor: fogAct1, depthPrePass: true }),
   };
 
-  // Single ultra-soft cloud-throne mist veil cradling Xuanwu's base (leaving carapace, head & serpent 100% crisp, ZERO plane edge line!)
+  // Primary cloud-throne mist veil built eagerly (preserves cold-start RNG sequence); 4 extra feathered trail veils mount lazily inside ensureXuanwuLoaded()
   const mistVeilSpecs = [
     // [lx, ly, lz, w, h, baseOp, seed, driftAmp]
-    [0.0, -0.45, 2.2, 17.5, 3.4, 0.16, 0.4, 0.55],
+    [0.0, -0.35, 2.2, 18.5, 4.0, 0.34, 0.4, 0.65],
+  ] as const;
+  const extraMistVeilSpecs = [
+    [-4.6, 0.65, 1.4, 12.5, 3.6, 0.28, 1.9, 0.85],
+    [4.8, 0.85, 1.5, 13.0, 3.8, 0.28, 3.1, 0.8],
+    [-1.8, 1.85, -1.8, 15.0, 4.4, 0.32, 4.7, 0.72],
+    [2.6, 2.35, -1.6, 14.0, 4.2, 0.26, 6.2, 0.75],
   ] as const;
   const xuanwuVeils: XuanwuVeilEntry[] = mistVeilSpecs.map(
     ([lx, ly, lz, w, h, baseOp, seed, driftAmp], i) => {
@@ -461,6 +467,15 @@ export function buildCloudIpApparitions({
           disposeObjectTree(gltf.scene);
           return;
         }
+        extraMistVeilSpecs.forEach(([lx, ly, lz, w, h, baseOp, seed, driftAmp], k) => {
+          const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
+          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+          mesh.position.set(lx, ly, lz);
+          mesh.renderOrder = 7;
+          mesh.visible = false;
+          xuanwuMesh.add(mesh);
+          xuanwuVeils.push({ mesh, mat, baseX: lx, baseOp, seed, driftAmp, idx: k + 1 });
+        });
         const model = gltf.scene;
         let matchedAny = false;
         const depthMeshes: Array<{ readonly parent: THREE.Object3D; readonly mesh: THREE.Mesh }> =
