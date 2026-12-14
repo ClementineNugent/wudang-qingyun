@@ -5,6 +5,7 @@ import { buildNanyanFeishuEcosystem, type FeishuFlockEntry } from './feishu-ecos
 import {
   createSongInkCloudMaterial,
   createTaijiQiRibbonMaterial,
+  createXuanwuCumulusCloudMaterial,
   createXuanwuMistVeilMaterial,
   createXuanwuMonumentMaterial,
 } from './ip-shaders';
@@ -408,17 +409,18 @@ export function buildCloudIpApparitions({
   } = feishuSys;
 
   /* ==========================================================================
-     3. ACT 4 TIANZHU 1612M CLIMAX ETHEREAL 3D XUANWU CLOUD-MIRAGE
-        Half-submerged in rolling 1612m sunrise clouds behind the Golden Hall
-        ('云深半藏 · 若隐若现 · 水火既济') + Northern Seven Mansions (玄武七宿).
+     3. ACT 4 TIANZHU 1612M CLIMAX PURE VOLUMETRIC CUMULUS CLOUD-ART XUANWU
+        Sculpted from 64 overlapping backlit volumetric cumulus cloud puffs +
+        gossamer silver-indigo star-mist ribbons (Shot A) transforming into a
+        monumental backlit sunrise cumulus dragon-tortoise & serpent (Shot B),
+        backed by an ultra-subtle ghostly 3D core veil + Northern Seven Stars.
      ========================================================================== */
-  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 12.25, -246.8);
+  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 10.95, -246.8);
   const xuanwuMesh = new THREE.Group();
   xuanwuMesh.name = 'TianzhuMonumentalXuanwu';
   xuanwuMesh.position.copy(XUANWU_POS);
-  xuanwuMesh.rotation.x = 0.1;
-  // Scaled down ~20% (2.18 -> 1.74) & lifted cleanly above Golden Hall roof so celestial cloud spirit floats serenely without crowding Chiwen!
-  xuanwuMesh.scale.setScalar(1.74);
+  xuanwuMesh.rotation.x = 0.08;
+  xuanwuMesh.scale.setScalar(2.16);
   xuanwuMesh.visible = false;
   root.add(xuanwuMesh);
 
@@ -433,19 +435,17 @@ export function buildCloudIpApparitions({
     body: createXuanwuMonumentMaterial({ partKind: 1, fogColor: fogAct1, depthPrePass: true }),
     serpent: createXuanwuMonumentMaterial({ partKind: 2, fogColor: fogAct1, depthPrePass: true }),
   };
+  const xuanwuCumulusMat = createXuanwuCumulusCloudMaterial({ fogColor: fogAct1 });
+  let xuanwuCumulusMesh: THREE.Mesh | null = null;
 
-  // Primary cloud-throne mist veil built eagerly (preserves cold-start RNG sequence); 6 volumetric cumulus-billow clusters mount lazily inside ensureXuanwuLoaded()!
+  // Primary cloud-throne mist veil built eagerly (preserves cold-start RNG sequence)
   const mistVeilSpecs = [
     // [lx, ly, lz, w, h, baseOp, seed, driftAmp]
-    [0.0, -0.25, 1.8, 16.0, 4.4, 0.36, 0.4, 0.55],
+    [0.0, -0.35, 1.8, 15.0, 3.8, 0.22, 0.4, 0.55],
   ] as const;
   const extraMistVeilSpecs = [
-    [-3.6, 0.45, 1.3, 10.5, 4.2, 0.34, 1.9, 0.75],
-    [3.8, 0.65, 1.4, 11.0, 4.4, 0.34, 3.1, 0.72],
-    [-1.6, 1.55, -1.6, 13.5, 4.8, 0.38, 4.7, 0.68],
-    [2.4, 2.25, -1.4, 12.5, 4.6, 0.34, 6.2, 0.68],
-    [0.2, 0.75, 0.6, 11.5, 4.4, 0.36, 7.8, 0.6],
-    [1.8, 3.15, 0.9, 9.2, 3.8, 0.28, 9.4, 0.65],
+    [-3.4, 0.35, 1.3, 9.5, 3.6, 0.18, 1.9, 0.7],
+    [3.5, 0.45, 1.4, 9.5, 3.6, 0.18, 3.1, 0.7],
   ] as const;
   const xuanwuVeils: XuanwuVeilEntry[] = mistVeilSpecs.map(
     ([lx, ly, lz, w, h, baseOp, seed, driftAmp], i) => {
@@ -462,6 +462,14 @@ export function buildCloudIpApparitions({
   function ensureXuanwuLoaded(): void {
     if (xuanwuLoadStarted || isDisposed) return;
     xuanwuLoadStarted = true;
+    // Mount single-canvas continuous domain-warped SDF + 3-step raymarched volumetric cumulus cloud-art Xuanwu (1 quad, 1x overdraw, zero bubble artifacts!)
+    if (!xuanwuCumulusMesh) {
+      xuanwuCumulusMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), xuanwuCumulusMat);
+      xuanwuCumulusMesh.name = 'XuanwuCumulusCloudArt';
+      xuanwuCumulusMesh.renderOrder = 6;
+      xuanwuCumulusMesh.frustumCulled = false;
+      xuanwuMesh.add(xuanwuCumulusMesh);
+    }
     deferredGltfLoader.load(
       '/models/wudang_xuanwu.glb',
       (gltf) => {
@@ -781,7 +789,11 @@ export function buildCloudIpApparitions({
 
     const animT = reducedMotion ? 0.0 : t;
     if (!xuanwuMatList) {
-      xuanwuMatList = [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)];
+      xuanwuMatList = [
+        ...Object.values(xuanwuMats),
+        ...Object.values(xuanwuDepthMats),
+        xuanwuCumulusMat,
+      ];
     }
     for (const m of xuanwuMatList) {
       m.uniforms.uTime!.value = animT;
@@ -884,6 +896,7 @@ export function buildCloudIpApparitions({
     for (const m of [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)]) {
       m.dispose?.();
     }
+    xuanwuCumulusMat.dispose();
     for (const v of xuanwuVeils) v.mat?.dispose?.();
     starGeo.dispose();
     starMat.dispose();
