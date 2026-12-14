@@ -227,10 +227,10 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
       expect(hb.classList.contains('is-live')).toBe(false);
     }
 
-    // Deeper into Zixiao Square (camZ=-78.0): all 3 Zixiao Main Hall tags are now live
-    store.state.route.currentP = 0.47;
-    camera.position.set(0.4, 6.1, -78.0);
-    camera.lookAt(0, 9.1, -95.1);
+    // Stepping into the 780M 紫霄崇台 view (p=0.44, camZ=-74.1): all 3 Zixiao Main Hall tags are now live
+    store.state.route.currentP = 0.44;
+    camera.position.set(-1.55, 5.55, -74.1);
+    camera.lookAt(0.2, 8.7, -95.1);
     camera.updateMatrixWorld();
     adapter.updateFloatingArtworkLabels();
 

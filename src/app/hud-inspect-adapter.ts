@@ -980,7 +980,7 @@ export function createHudInspectAdapter({
       ) {
         continue;
       }
-      if (k === 'zixiao_hotspot' && (camera.position.z > -72.8 || camera.position.z < -94.5)) {
+      if (k === 'zixiao_hotspot' && (camera.position.z > -69.8 || camera.position.z < -94.5)) {
         continue;
       }
       if (k === 'zixiao_censer' && (camera.position.z > -62.5 || camera.position.z < -94.5)) {
@@ -1404,7 +1404,7 @@ export function createHudInspectAdapter({
         maxDist = 26.0;
         minDist = 3.5;
       } else if (item.kind === 'zixiao_hotspot' && item.hotspotPos) {
-        if (camera.position.z > -72.8 || camera.position.z < -91.5) {
+        if (camera.position.z > -69.8 || camera.position.z < -91.5) {
           hideTag(item);
           continue;
         }
@@ -1465,12 +1465,12 @@ export function createHudInspectAdapter({
       const act2CurtainClear =
         1.0 - THREE.MathUtils.smoothstep(state.interaction.act2CurtainVis || 0, 0.0, 0.08);
       // Act 2 entry pacing: foreground 紫霄宝鼎 reveals first upon entering the courtyard (-62.5 -> -67.5),
-      // while the 3 Zixiao Main Hall detail tags reveal after stepping deeper toward the hall (-72.8 -> -76.5).
+      // while the 3 Zixiao Main Hall detail tags reveal slightly ahead of the 780M stop (-69.8 -> -73.2).
       const act2Gate =
         item.kind === 'zixiao_censer'
           ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -67.5, -62.5)) * act2CurtainClear
           : isAct2Tag
-            ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -76.5, -72.8)) * act2CurtainClear
+            ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -73.2, -69.8)) * act2CurtainClear
             : 1.0;
       const xuanwuVisGate =
         item.kind === 'xuanwu'

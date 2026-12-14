@@ -351,8 +351,8 @@ export function buildZixiaoHotspotsAndLoupe({
   }): void {
     const act2Clear = 1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08);
     const spotVis =
-      camZ < -72.8 && camZ > -92.0 && !inspectingZixiao
-        ? (1.0 - THREE.MathUtils.smoothstep(camZ, -76.5, -72.8)) *
+      camZ < -69.8 && camZ > -92.0 && !inspectingZixiao
+        ? (1.0 - THREE.MathUtils.smoothstep(camZ, -73.2, -69.8)) *
           THREE.MathUtils.smoothstep(camZ, -92.0, -88.5) *
           act2Clear
         : 0.0;
