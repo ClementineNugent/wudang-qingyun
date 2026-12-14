@@ -172,8 +172,8 @@ export interface Acts34SharedCraft {
   readonly act3DragonStoneMat: THREE.ShaderMaterial;
   readonly act3AntiqueBronzeMat: THREE.MeshStandardMaterial;
   readonly act3IronMat: THREE.MeshStandardMaterial;
-  readonly act3DoorWoodMat: THREE.MeshStandardMaterial;
-  readonly act3WarmLanternCoreMat: THREE.MeshStandardMaterial;
+  readonly act3DoorWoodMat: THREE.ShaderMaterial;
+  readonly act3WarmLanternCoreMat: THREE.ShaderMaterial;
   readonly act3CaihuaMat: THREE.MeshStandardMaterial;
   readonly fogAwareMats: THREE.ShaderMaterial[];
   readonly photoFallbackTex: THREE.DataTexture;
@@ -369,7 +369,6 @@ export function createActs34SharedCraft({
     (redShaderU?.uRoughMap?.value as THREE.Texture | undefined) ?? roughFallbackTex;
 
   const tileStd = glazedTileMat as THREE.MeshPhysicalMaterial;
-  const timberStd = timberMat as THREE.MeshStandardMaterial | null | undefined;
 
   /* --------------------------------------------------------------------------
      Scene 3 Bespoke Ming Architectural Materials (Mossy Dressed Ashlar,
@@ -528,12 +527,12 @@ export function createActs34SharedCraft({
           float wetEdge = poolZone * (1.0 - smoothstep(0.0, 0.30, relY)) * (1.0 - an.y);
           albedo *= mix(1.0, 0.44, wetEdge * 0.78);
 
-          // DEEP COOL PROSCENIUM SHADOW on Foreground Arch (Ertianmen front portal z in [-172.6, -170.6])!
-          // Makes Shot B frame the bright sunlit midground arch, golden god-rays & Santianmen with dramatic cinema depth!
-          float inFgArch = smoothstep(170.3, 170.9, nz) * (1.0 - smoothstep(172.4, 173.1, nz));
-          float fgArchDark = mix(1.0, mix(0.38, 0.54, smoothstep(2.6, 4.6, abs(vW.x))), inFgArch);
-          // Soft shadow on immediate bottom 3 foreground treads directly under Ertianmen's arch overhang
-          float fgStepShade = mix(1.0, 0.56, smoothstep(166.0, 171.6, nz) * (1.0 - smoothstep(171.8, 174.5, nz)) * onStair3);
+          // DEEP CINEMATIC PROSCENIUM SHADOW on Foreground Arch (Ertianmen front portal z in [-172.6, -170.6])!
+          // Frames sunlit upper steps & Santianmen with dramatic chiaroscuro depth so amber lanterns illuminate dark stone jambs!
+          float inFgArch = smoothstep(170.2, 170.9, nz) * (1.0 - smoothstep(172.5, 173.3, nz));
+          float fgArchDark = mix(1.0, mix(0.14, 0.27, smoothstep(2.6, 4.6, abs(vW.x))), inFgArch);
+          // Rich architectural arch shadow across immediate foreground landing treads directly under Ertianmen's vault
+          float fgStepShade = mix(1.0, 0.42, smoothstep(166.2, 171.6, nz) * (1.0 - smoothstep(172.2, 175.0, nz)) * onStair3);
 
           // Directional golden morning sunlight from upper-left-front + cool mountain sky fill
           vec3 L = normalize(vec3(-0.56, 0.66, 0.50));
@@ -548,26 +547,26 @@ export function createActs34SharedCraft({
           // Crisp stair tread vs deep shadowed riser chiaroscuro (matches act3_target_b!)
           float isStepTread = onStair3 * smoothstep(0.72, 0.92, an.y);
           float isStepRiser = onStair3 * smoothstep(0.72, 0.92, an.z);
-          float treadLift = mix(1.0, 1.22, isStepTread);
-          float riserShade = mix(1.0, 0.28, isStepRiser);
+          float treadLift = mix(1.0, 1.24, isStepTread);
+          float riserShade = mix(1.0, 0.24, isStepRiser);
 
-          // Dramatic diagonal golden morning sunbeam pools slanting from upper-left across Stairway 3 steps & foreground threshold!
-          float bDist1 = ((vW.x + (nz - 175.6) * 0.50) - 0.10) / 1.65;
-          float bDist2 = ((vW.x + (nz - 179.6) * 0.52) + 0.35) / 1.95;
-          float bDistFg = ((vW.x + (nz - 168.8) * 0.48) - 0.45) / 2.20;
+          // Crisp diagonal golden morning sunlight strips slashing across shadowed stone stairs & foreground threshold flagstones!
+          float bDist1 = ((vW.x + (nz - 175.8) * 0.52) - 0.18) / 1.35;
+          float bDist2 = ((vW.x + (nz - 179.4) * 0.54) + 0.40) / 1.55;
+          float bDistFg = ((vW.x + (nz - 168.4) * 0.48) - 0.35) / 1.95;
           float beamBand1 = exp(-(bDist1 * bDist1));
           float beamBand2 = exp(-(bDist2 * bDist2));
-          float beamBandFg = exp(-(bDistFg * bDistFg)) * smoothstep(166.5, 168.0, nz) * (1.0 - smoothstep(170.8, 171.8, nz));
-          float beamZone = smoothstep(171.8, 174.2, nz) * (1.0 - smoothstep(183.4, 185.2, nz));
-          float sunShaft = clamp(((beamBand1 * 0.92 + beamBand2 * 1.05) * beamZone + beamBandFg * 0.72) * (0.35 + 0.65 * max(N.y, 0.0)), 0.0, 1.15);
+          float beamBandFg = exp(-(bDistFg * bDistFg)) * smoothstep(166.0, 167.5, nz) * (1.0 - smoothstep(170.8, 172.0, nz));
+          float beamZone = smoothstep(172.5, 174.4, nz) * (1.0 - smoothstep(183.2, 184.8, nz));
+          float sunShaft = clamp(((beamBand1 * 0.96 + beamBand2 * 1.12) * beamZone + beamBandFg * 0.92) * (0.30 + 0.70 * max(N.y, 0.0)), 0.0, 1.25);
 
-          vec3 skyFill = mix(vec3(0.28, 0.34, 0.40), vec3(0.46, 0.50, 0.52), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-          vec3 sunCol = vec3(1.12, 0.98, 0.78);
-          vec3 lightAcc = (skyFill * 0.54
-                        + sunCol * (ndl * 0.68 + wrapNdl * 0.32) * 0.82 * treadLift * riserShade) * fgArchDark * fgStepShade
-                        + vec3(1.24, 0.90, 0.42) * sunShaft * 1.05;
+          vec3 skyFill = mix(vec3(0.24, 0.30, 0.36), vec3(0.44, 0.48, 0.50), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+          vec3 sunCol = vec3(1.14, 0.98, 0.76);
+          vec3 lightAcc = (skyFill * 0.50
+                        + sunCol * (ndl * 0.70 + wrapNdl * 0.30) * 0.84 * treadLift * riserShade) * fgArchDark * fgStepShade
+                        + vec3(1.30, 0.92, 0.40) * sunShaft * 1.15;
 
-          // Smooth inverse-square warm amber glow from hanging palace lanterns grazing nearby stonework
+          // Vivid warm amber candle-lantern pools illuminating the deep shadowed stone piers & arch jambs!
           float lampGlow = 0.0;
           vec3 dE1 = vW - vec3(-3.36, 15.07, -170.55);
           vec3 dE2 = vW - vec3( 3.36, 15.07, -170.55);
@@ -575,10 +574,10 @@ export function createActs34SharedCraft({
           vec3 dS2 = vW - vec3( 2.78, 16.70, -183.10);
           vec3 dY1 = vW - vec3(-4.38, 10.22, -162.65);
           vec3 dY2 = vW - vec3( 4.38, 10.22, -162.65);
-          lampGlow += (1.0 / (1.0 + dot(dE1, dE1) * 1.15) + 1.0 / (1.0 + dot(dE2, dE2) * 1.15)) * 0.72;
-          lampGlow += (1.0 / (1.0 + dot(dS1, dS1) * 1.15) + 1.0 / (1.0 + dot(dS2, dS2) * 1.15)) * 0.72;
-          lampGlow += (1.0 / (1.0 + dot(dY1, dY1) * 1.60) + 1.0 / (1.0 + dot(dY2, dY2) * 1.60)) * 0.45;
-          lightAcc += vec3(1.35, 0.74, 0.24) * lampGlow * 0.52;
+          lampGlow += (1.0 / (1.0 + dot(dE1, dE1) * 1.45) + 1.0 / (1.0 + dot(dE2, dE2) * 1.45)) * 1.08;
+          lampGlow += (1.0 / (1.0 + dot(dS1, dS1) * 1.15) + 1.0 / (1.0 + dot(dS2, dS2) * 1.15)) * 0.82;
+          lampGlow += (1.0 / (1.0 + dot(dY1, dY1) * 1.60) + 1.0 / (1.0 + dot(dY2, dY2) * 1.60)) * 0.48;
+          lightAcc += vec3(1.52, 0.72, 0.18) * lampGlow * 0.68;
 
           float trimHighlight = uIsTrim * (0.03 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0) + 0.03 * ndl) * fgArchDark;
           vec3 col = albedo * lightAcc + sunCol * spec * treadLift * fgArchDark * fgStepShade + vec3(0.84, 0.80, 0.72) * trimHighlight;
@@ -702,63 +701,67 @@ export function createActs34SharedCraft({
         vec3 N = normalize(N0 + worldPerturb * 1.18);
 
         vec2 pUv = an.x > an.z ? vW.zy : vW.xy;
-        float mottle = cFbm(pUv * 0.44 + vec2(1.9, 3.3));
-        float finePat = cNoise(pUv * 4.0 + vec2(5.1, 2.7));
-        float rainStreak = cFbm(vec2(pUv.x * 5.0, pUv.y * 0.42 + 2.1));
+        // Fine-grained historic weathered Ming limewash plaster (ZERO large blurry blotch spots!)
+        float broadVar = cFbm(pUv * 0.34 + vec2(1.9, 3.3));
+        float finePlaster = cFbm(pUv * 1.85 + vec2(4.1, 2.7));
+        float microGrain = cNoise(pUv * 7.8 + vec2(6.3, 1.4));
+        float rainStreak = cFbm(vec2(pUv.x * 7.2, pUv.y * 0.65 + 2.1));
 
-        // Authentic historic muted Ming cinnabar-terracotta limewash (warm aged earth-oxide plaster — matches target!)
+        // Authentic historic weathered Ming lime-cinnabar plaster (#8e4435 warm earth-oxide!)
         float txLuma = dot(tx, vec3(0.299, 0.587, 0.114));
-        vec3 mutedPlaster = mix(vec3(txLuma) * vec3(0.95, 0.78, 0.68), tx * vec3(0.94, 0.75, 0.64), 0.54);
-        vec3 cinnabarBase = mutedPlaster * vec3(0.45, 0.28, 0.22);
-        cinnabarBase = mix(cinnabarBase * vec3(0.74, 0.71, 0.68), cinnabarBase * vec3(1.14, 1.09, 1.02), mottle);
-        // Subtle aged dusty limewash chalk patina & dark rainwater streaks
-        float limeFlake = smoothstep(0.60, 0.84, mottle * 0.62 + finePat * 0.38);
-        vec3 albedo = mix(cinnabarBase, vec3(0.28, 0.21, 0.17), limeFlake * 0.44);
-        albedo = mix(albedo, albedo * vec3(0.58, 0.54, 0.52), smoothstep(0.48, 0.80, rainStreak) * 0.42);
+        vec3 mutedPlaster = mix(vec3(txLuma) * vec3(0.96, 0.79, 0.68), tx * vec3(0.95, 0.76, 0.64), 0.48);
+        vec3 cinnabarBase = mutedPlaster * vec3(0.46, 0.28, 0.21);
+        cinnabarBase *= (0.86 + 0.24 * broadVar) * (0.90 + 0.18 * finePlaster) * (0.94 + 0.12 * microGrain);
+        // Subtle aged limewash chalk mineral patina & delicate dark damp streaks near roof/base
+        float limeFlake = smoothstep(0.68, 0.90, finePlaster * 0.65 + microGrain * 0.35);
+        vec3 albedo = mix(cinnabarBase, vec3(0.32, 0.24, 0.19), limeFlake * 0.34);
+        albedo = mix(albedo, albedo * vec3(0.68, 0.64, 0.62), smoothstep(0.58, 0.88, rainStreak) * 0.26);
 
         float nz = -vW.z;
         float onStair3 = smoothstep(161.2, 162.4, nz) * (1.0 - smoothstep(184.4, 185.8, nz));
         float stairY = mix(9.2, 16.0, clamp((nz - 162.0) / 22.0, 0.0, 1.0));
         float floorRef = mix(9.2, stairY, onStair3);
         float relY = max(vW.y - floorRef, 0.0);
-        float dampBase = 1.0 - smoothstep(0.32, 1.40, relY);
-        albedo *= mix(1.0, 0.54, dampBase * 0.66);
-        // Deep overhanging eave shadow along top of Nanyan right gallery wall
-        float eaveAo = mix(0.34, 1.0, smoothstep(0.0, 1.45, max(5.25 - relY, 0.0)));
+        float dampBase = 1.0 - smoothstep(0.28, 1.35, relY);
+        albedo *= mix(1.0, 0.56, dampBase * 0.64);
+        // Deep overhanging walnut eave shadow along top of Nanyan right gallery wall
+        float eaveAo = mix(0.26, 1.0, smoothstep(0.0, 1.55, max(5.25 - relY, 0.0)));
         albedo *= mix(1.0, eaveAo, 1.0 - onStair3);
 
-        // Deep cool architectural shadow on Foreground Ertianmen proscenium flanking walls so lanterns bloom softly!
-        float inFgArch = smoothstep(170.3, 170.9, nz) * (1.0 - smoothstep(172.4, 173.1, nz));
-        float fgMood = mix(1.0, 0.46, inFgArch);
+        // Deep dramatic architectural shadow on Foreground Ertianmen flank walls so amber lanterns glow vibrantly!
+        float inFgArch = smoothstep(170.2, 170.9, nz) * (1.0 - smoothstep(172.5, 173.3, nz));
+        float fgMood = mix(1.0, 0.28, inFgArch);
 
         vec3 L = normalize(vec3(-0.56, 0.66, 0.50));
         float ndl = max(dot(N, L), 0.0);
         float wrapNdl = clamp((dot(N, L) + 0.34) / 1.34, 0.0, 1.0);
-        vec3 skyFill = vec3(0.32, 0.36, 0.40) * (0.52 + 0.48 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-        vec3 sunCol = vec3(1.04, 0.92, 0.76);
-        vec3 lightAcc = (skyFill * 0.56 + sunCol * (ndl * 0.62 + wrapNdl * 0.38) * 0.84) * fgMood;
+        vec3 skyFill = vec3(0.28, 0.32, 0.36) * (0.50 + 0.50 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+        // Warm golden morning sunlight grazing Nanyan right gallery wall & Santianmen crimson facade!
+        float isRightGallery = smoothstep(4.8, 5.4, vW.x) * (1.0 - onStair3);
+        vec3 sunCol = mix(vec3(1.06, 0.92, 0.74), vec3(1.26, 0.94, 0.62), isRightGallery * 0.65);
+        vec3 lightAcc = (skyFill * 0.52 + sunCol * (ndl * 0.64 + wrapNdl * 0.36) * (0.86 + 0.22 * isRightGallery)) * fgMood;
 
-        // Smooth physically-calibrated inverse-square warm amber wall-lantern light pools (ZERO harsh orange blotches!)
+        // Smooth physically-calibrated inverse-square warm amber wall-lantern firelight pools!
         float halo = 0.0;
         vec3 eL = vW - vec3(-3.36, 15.07, -170.55);
         vec3 eR = vW - vec3( 3.36, 15.07, -170.55);
-        halo += (1.0 / (1.0 + dot(eL, eL) * 1.25) + 1.0 / (1.0 + dot(eR, eR) * 1.25)) * 1.38;
+        halo += (1.0 / (1.0 + dot(eL, eL) * 0.92) + 1.0 / (1.0 + dot(eR, eR) * 0.92)) * 2.15;
         vec3 sL = vW - vec3(-2.78, 16.70, -183.10);
         vec3 sR = vW - vec3( 2.78, 16.70, -183.10);
-        halo += (1.0 / (1.0 + dot(sL, sL) * 1.35) + 1.0 / (1.0 + dot(sR, sR) * 1.35)) * 1.18;
-        // Right Nanyan gallery wall sconces + framed picture museum lights
+        halo += (1.0 / (1.0 + dot(sL, sL) * 1.25) + 1.0 / (1.0 + dot(sR, sR) * 1.25)) * 1.32;
+        // Right Nanyan gallery wall sconces + framed picture museum warm lights
         vec3 g1 = vW - vec3(5.55, 12.65, -143.8);
         vec3 g2 = vW - vec3(5.55, 12.65, -152.6);
         vec3 g3 = vW - vec3(5.55, 12.85, -153.8);
         vec3 g4 = vW - vec3(5.55, 12.85, -159.2);
-        halo += (1.0 / (1.0 + dot(g1, g1) * 1.50) + 1.0 / (1.0 + dot(g2, g2) * 1.50)
-               + 1.0 / (1.0 + dot(g3, g3) * 1.55) + 1.0 / (1.0 + dot(g4, g4) * 1.55)) * 0.82;
+        halo += (1.0 / (1.0 + dot(g1, g1) * 1.15) + 1.0 / (1.0 + dot(g2, g2) * 1.15)
+               + 1.0 / (1.0 + dot(g3, g3) * 1.20) + 1.0 / (1.0 + dot(g4, g4) * 1.20)) * 1.28;
         vec3 p1 = vW - vec3(5.65, 11.85, -139.0);
         vec3 p2 = vW - vec3(5.65, 11.85, -148.5);
         vec3 p3 = vW - vec3(5.65, 11.85, -156.5);
-        halo += (1.0 / (1.0 + dot(p1, p1) * 0.55) + 1.0 / (1.0 + dot(p2, p2) * 0.55) + 1.0 / (1.0 + dot(p3, p3) * 0.55)) * 0.42;
+        halo += (1.0 / (1.0 + dot(p1, p1) * 0.45) + 1.0 / (1.0 + dot(p2, p2) * 0.45) + 1.0 / (1.0 + dot(p3, p3) * 0.45)) * 0.56;
 
-        lightAcc += vec3(1.22, 0.68, 0.24) * halo;
+        lightAcc += vec3(1.42, 0.72, 0.22) * halo;
 
         vec3 col = albedo * lightAcc;
         float dist = length(cameraPosition - vW);
@@ -783,14 +786,14 @@ export function createActs34SharedCraft({
     normalMap: tileStd?.normalMap ?? null,
     normalScale: new THREE.Vector2(2.2, 2.2),
     roughnessMap: tileStd?.roughnessMap ?? null,
-    color: 0x208f89,
-    emissive: new THREE.Color(0x062b2a),
-    emissiveIntensity: 0.34,
-    roughness: 0.23,
-    metalness: 0.05,
-    clearcoat: 0.84,
-    clearcoatRoughness: 0.16,
-    envMapIntensity: 1.55,
+    color: 0x146e66,
+    emissive: new THREE.Color(0x04221f),
+    emissiveIntensity: 0.28,
+    roughness: 0.28,
+    metalness: 0.04,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.38,
   });
   act3PeacockTileMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -822,13 +825,13 @@ export function createActs34SharedCraft({
          float ptOm = max(1.0 - ptNdv, 0.0001);
          float ptFres = ptOm * ptOm * ptOm;
          float ptUp = smoothstep(0.05, 0.85, ptN.y);
-         // Smooth emerald-peacock turquoise glaze sheen along concave roof eaves (zero lavender cast!)
-         totalEmissiveRadiance += vec3(0.16, 0.56, 0.52) * ((0.18 + 0.72 * ptFres) * ptUp * 0.36);`,
+         // Authentic Wudang emerald-peacock turquoise ceramic glaze sheen (kills glaring cobalt edge highlight!)
+         totalEmissiveRadiance += vec3(0.10, 0.46, 0.42) * ((0.16 + 0.62 * ptFres) * ptUp * 0.34);`,
       );
   };
-  act3PeacockTileMat.customProgramCacheKey = () => 'wudang_act3_peacock_tile_v4';
+  act3PeacockTileMat.customProgramCacheKey = () => 'wudang_act3_peacock_tile_v5';
 
-  // Deep Roasted Dark-Walnut Ming Timber & Rafter Shader (100% immune to cool sky-lavender reflection!)
+  // Deep Shadowed Dark-Walnut Ming Eave Timber & Procedural 3D Rafter-Rib Soffit Shader (ZERO flat bright tan boards!)
   const act3WarmSoffitMat = new THREE.ShaderMaterial({
     transparent: false,
     depthWrite: true,
@@ -865,22 +868,34 @@ export function createActs34SharedCraft({
 
       void main() {
         vec3 N = normalize(vN);
-        float grain = wNoise(vec2(vW.z * 9.0 + vW.x * 7.0, vW.y * 24.0)) * 0.65
-                    + wNoise(vec2(vW.z * 22.0, vW.y * 5.0)) * 0.35;
-        // Rich dark roasted Ming walnut timber (#3e2618 — ZERO lavender/pinkish cast!)
-        vec3 baseWood = mix(vec3(0.095, 0.052, 0.028), vec3(0.185, 0.108, 0.058), grain);
+        float grain = wNoise(vec2(vW.z * 11.0 + vW.x * 8.0, vW.y * 28.0)) * 0.65
+                    + wNoise(vec2(vW.z * 26.0, vW.y * 6.0)) * 0.35;
+        // Deep dark shadowed Ming roasted walnut timber (#25150c — eliminates bright flat tan plastic eaves!)
+        vec3 deepShadowBay = vec3(0.022, 0.014, 0.010);
+        vec3 darkWalnut = mix(vec3(0.052, 0.030, 0.016), vec3(0.115, 0.068, 0.036), grain);
+
+        // Crisp procedural 3D eave rafter-rib shadow rhythm on downward-facing roof soffits (matches gallery & Xieshan eaves!)
+        float isUnderside = smoothstep(0.18, 0.72, -N.y);
+        float alongGallery = step(4.0, vW.x);
+        float ribCoord = mix(vW.x, vW.z, alongGallery);
+        float rafterRib = smoothstep(0.24, 0.76, sin(ribCoord * 21.0) * 0.5 + 0.5);
+        float purlinBand = smoothstep(0.32, 0.80, sin((vW.x + vW.z) * 6.5) * 0.5 + 0.5);
+        // Subtle aged Ming teal-gold caihua accent tucked deep into shadowed eave soffit bays
+        vec3 caihuaHint = vec3(0.032, 0.064, 0.058) * (1.0 - rafterRib) * purlinBand * isUnderside;
+        vec3 baseWood = mix(darkWalnut, mix(deepShadowBay, darkWalnut * 0.92, rafterRib), isUnderside * 0.86) + caihuaHint;
+
         vec3 L = normalize(vec3(-0.56, 0.68, 0.48));
         float ndl = max(dot(N, L), 0.0);
-        float wrap = clamp((dot(N, L) + 0.38) / 1.38, 0.0, 1.0);
-        // Subtle warm stone-courtyard bounce illuminating rafter undersides
-        float underWarm = smoothstep(-0.15, 0.75, -N.y);
-        vec3 lit = baseWood * (vec3(0.46, 0.40, 0.34)
-                 + vec3(1.12, 0.94, 0.72) * (ndl * 0.55 + wrap * 0.45) * 0.85
-                 + vec3(0.38, 0.26, 0.14) * underWarm * 0.52);
+        float wrap = clamp((dot(N, L) + 0.30) / 1.30, 0.0, 1.0);
+        // Deep atmospheric under-eave shadow with restrained warm stone bounce ONLY on rafter ribs
+        float underOcclusion = mix(1.0, 0.44 + 0.36 * rafterRib, isUnderside);
+        vec3 lit = baseWood * (vec3(0.36, 0.31, 0.26)
+                 + vec3(1.04, 0.86, 0.64) * (ndl * 0.58 + wrap * 0.42) * 0.76) * underOcclusion;
+
         float dist = length(cameraPosition - vW);
         float effD = min(uFogDensity, 0.0048);
         float fd = effD * dist;
-        vec3 col = mix(lit, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.28));
+        vec3 col = mix(lit, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.26));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1044,44 +1059,134 @@ export function createActs34SharedCraft({
   });
   fogAwareMats.push(act3DragonStoneMat);
 
-  // Muted patinated antique temple bronze (rich weathered bronze patina — zero neon yellow!)
+  // Dark oxidized antique temple bronze (rich weathered dark antique gold — ZERO bright yellow candy beads!)
   const act3AntiqueBronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x7a6239,
-    roughness: 0.48,
-    metalness: 0.64,
-    envMapIntensity: 0.72,
+    color: 0x5c4727,
+    roughness: 0.46,
+    metalness: 0.68,
+    envMapIntensity: 0.38,
   });
 
-  // Dark forged iron for Ertianmen strap hinges, lantern brackets & mullions
+  // Deep forged wrought iron for Ertianmen strap hinges, lantern brackets & intricate mullions
   const act3IronMat = new THREE.MeshStandardMaterial({
-    color: 0x26221f,
-    roughness: 0.54,
-    metalness: 0.72,
-    envMapIntensity: 0.68,
+    color: 0x171412,
+    roughness: 0.56,
+    metalness: 0.74,
+    envMapIntensity: 0.34,
   });
 
-  // Weathered rustic vermilion painted timber planks for Ertianmen's open recessed doors (readable vermilion, NOT dark purple!)
-  const act3DoorWoodMat = new THREE.MeshStandardMaterial({
-    map: timberStd?.map ?? null,
-    normalMap: timberStd?.normalMap ?? null,
-    normalScale: new THREE.Vector2(1.75, 1.75),
-    roughnessMap: timberStd?.roughnessMap ?? null,
-    color: 0xa63c29,
-    emissive: new THREE.Color(0x2c0e07),
-    emissiveIntensity: 0.38,
-    roughness: 0.76,
-    metalness: 0.02,
-    envMapIntensity: 0.3,
-  });
+  // Weathered Vertical-Grain Ming Cinnabar-Lacquer Timber Door Shader (crisp wood planks + recessed bevels + warm lantern firelight!)
+  const act3DoorWoodMat = new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    uniforms: {
+      uFogColor: { value: baseFogColor.clone() },
+      uFogDensity: { value: 0.0044 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vW;
+      varying vec3 vN;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vW;
+      varying vec3 vN;
 
-  // Warm golden-amber candle-paper palace lantern core (rich glowing amber — never clipped flat white!)
-  const act3WarmLanternCoreMat = new THREE.MeshStandardMaterial({
-    color: 0xffd27a,
-    emissive: new THREE.Color(0xff9224),
-    emissiveIntensity: 1.55,
-    roughness: 0.3,
-    metalness: 0.02,
+      float dwHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float dwNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(dwHash(i), dwHash(i + vec2(1.0, 0.0)), f.x),
+          mix(dwHash(i + vec2(0.0, 1.0)), dwHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      void main() {
+        vec3 N = normalize(vN);
+        // Strong vertical aged timber wood-grain streaks + dry flaking Ming lacquer patina
+        float woodGrain = dwNoise(vec2(vW.z * 38.0 + vW.x * 16.0, vW.y * 4.2)) * 0.58
+                        + dwNoise(vec2(vW.z * 85.0, vW.y * 11.0)) * 0.42;
+        float plankVar = dwHash(vec2(floor(vW.z * 4.4), 3.1));
+        float wear = dwNoise(vec2(vW.z * 6.0, vW.y * 2.8));
+
+        // Rich weathered deep Ming cinnabar-umber lacquer timber planks (matches act3_target_b — never bright orange!)
+        vec3 dryVermilion = mix(vec3(0.135, 0.040, 0.026), vec3(0.245, 0.080, 0.048), woodGrain);
+        dryVermilion *= (0.84 + 0.30 * plankVar);
+        // Aged exposed raw-wood dry brushing along grain ridges & ground dampness at bottom threshold
+        vec3 rawWood = vec3(0.12, 0.075, 0.048);
+        vec3 albedo = mix(dryVermilion, rawWood, smoothstep(0.62, 0.90, wear * 0.65 + woodGrain * 0.35) * 0.42);
+        float botDamp = 1.0 - smoothstep(11.35, 12.6, vW.y);
+        albedo *= mix(1.0, 0.52, botDamp * 0.72);
+
+        vec3 L = normalize(vec3(-0.42, 0.56, 0.70));
+        float ndl = max(dot(N, L), 0.0);
+        vec3 lightAcc = vec3(0.20, 0.19, 0.19) + vec3(0.80, 0.68, 0.52) * ndl * 0.54;
+
+        // Warm amber candle-lantern glow grazing the upper open doors from BOTH Ertianmen bracket lanterns!
+        vec3 dL = vW - vec3(-3.36, 15.07, -170.55);
+        vec3 dR = vW - vec3( 3.36, 15.07, -170.55);
+        float glow = (1.0 / (1.0 + dot(dL, dL) * 1.15) + 1.0 / (1.0 + dot(dR, dR) * 1.15)) * 0.88;
+        // Soft sunlit floor bounce reflecting upward onto the lower half of the open gate doors
+        float bounce = (1.0 - smoothstep(11.4, 14.4, vW.y)) * 0.24;
+        lightAcc += vec3(1.48, 0.72, 0.20) * glow + vec3(0.82, 0.68, 0.48) * bounce;
+
+        vec3 col = albedo * lightAcc;
+        float dist = length(cameraPosition - vW);
+        float fd = min(uFogDensity, 0.0044) * dist;
+        col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.20));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  fogAwareMats.push(act3DoorWoodMat);
+
+  // Warm Glowing Candle-Heart Palace Lantern Glass Shader (incandescent candle center -> rich burnt-amber edges, NEVER flat cream box!)
+  const act3WarmLanternCoreMat = new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
     toneMapped: false,
+    uniforms: {},
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vN;
+      varying vec3 vW;
+      void main() {
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 N = normalize(vN);
+        float facing = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float dy = (vUv.y - 0.44) * 2.0;
+        float candleHeart = exp(-(dy * dy) * 3.8) * (0.45 + 0.55 * pow(max(facing, 0.0001), 1.4));
+        vec3 edgeAmber = vec3(0.76, 0.28, 0.04);
+        vec3 midGold = vec3(1.32, 0.76, 0.22);
+        vec3 hotFlame = vec3(1.95, 1.62, 0.92);
+        vec3 col = mix(edgeAmber, midGold, smoothstep(0.08, 0.62, candleHeart));
+        col = mix(col, hotFlame, smoothstep(0.58, 0.96, candleHeart));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
   });
 
   // Polychrome Ming HeXi Caihua dragon frieze (hydrated lazily via ensureAct3CraftTexturesLoaded!)
