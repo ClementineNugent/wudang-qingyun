@@ -1425,8 +1425,10 @@ export function buildMountainEnvironment({
         float r = length(c);
         if (r > 0.5) discard;
         float soft = exp(-r * r * 12.0);
+        // Restrict sunlit morning motes strictly to Act 1 courtyard (eliminates floating white-yellow pixel dust dots across Act 2's Zixiao doors, stairs & water!)
+        float act1Only = 1.0 - smoothstep(0.05, 0.28, uMorningMix);
         vec3 col = mix(vec3(1.24, 0.92, 0.42), vec3(1.06, 0.92, 0.66), uMorningMix);
-        gl_FragColor = vec4(col, soft * vAlpha * 0.72);
+        gl_FragColor = vec4(col, soft * vAlpha * 0.72 * act1Only);
       }
     `,
   }) as TypedShaderMat<MistMoteUniforms>;
