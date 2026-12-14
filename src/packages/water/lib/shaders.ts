@@ -260,25 +260,26 @@ export function buildMirrorWaterShaderConfig({
         vec2 n1 = texture2D(uNormalMap, vec2(pw.x * 0.58, pw.y * 0.74) + vec2(wt * 0.002, wt * 0.003)).rg * 2.0 - 1.0;
         vec2 n2 = texture2D(uNormalMap, vec2(pw.x * 1.32, pw.y * 1.68) - vec2(wt * 0.003, wt * 0.004)).rg * 2.0 - 1.0;
         vec2 nCap = texture2D(uNormalMap, vec2(pw.x * 2.75, pw.y * 3.45) + vec2(wt * 0.004, -wt * 0.005)).rg * 2.0 - 1.0;
-        // Organic multi-scale wind-driven capillary ripples across ALL 4 Acts (lively shimmering water in Acts 1-3 + ultra-delicate sacred ripples in Act 4 Sky-Mirror — NEVER dead-flat chrome glass!)
+        // Organic multi-scale wind-driven capillary ripples across ALL 4 Acts (lively shimmering water in Acts 1-3 + glassy ultra-fine surface-tension micro-ripples in Act 4 Sky-Mirror — zero broad smeary blotches!)
         float isAct2Pool = step(-98.0, vWorldPos.z) * step(vWorldPos.z, -54.0);
         float isAct3Pool = step(-170.0, vWorldPos.z) * step(vWorldPos.z, -98.0);
         float summitWarm = isAct4Pool * smoothstep(0.045, 0.165, uWaterTint.r);
-        float act4Calm = mix(1.0, 0.38, isAct4Pool);
+        float act4Calm = mix(1.0, 0.24, isAct4Pool);
         float breezeWeight = mix(0.66, 1.44, windPatch) * calmFar * mix(1.0, 0.74, calmPortalB) * act4Calm;
-        float rippleAmp = mix(mix(1.16, 1.24, isAct3Pool), 1.34, shotAWater);
-        // Finer high-frequency wind capillary breakup on Act 3 & Act 4 so reflections shimmer like living water (never oily blobs or flat glass!)
-        vec2 nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.2, pw.y * 6.4) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
-        float fineCapGain = mix(0.0, 0.34, isAct3Pool) + mix(0.0, 0.24, isAct4Pool);
-        vec2 nMix = (nWave * mix(0.46, 0.32, isAct3Pool) + n1 * 0.22 + n2 * 0.22 * (0.55 + 0.45 * detailFade) + nCap * mix(0.26, 0.42, isAct3Pool) * (0.48 + 0.52 * detailFade) + nCapFine * fineCapGain * (0.45 + 0.55 * detailFade)) * breezeWeight * rippleAmp;
+        float rippleAmp = mix(mix(1.16, 1.38, isAct3Pool), 1.34, shotAWater);
+        // Dense multi-directional wind capillary ripples on Act 3 + delicate ultra-fine micro-tension ripples on Act 4!
+        vec2 nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.8, pw.y * 7.2) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
+        float fineCapGain = mix(0.0, 0.56, isAct3Pool) + mix(0.0, 0.34, isAct4Pool);
+        float nWaveW = mix(mix(0.46, 0.28, isAct3Pool), 0.12, isAct4Pool);
+        vec2 nMix = (nWave * nWaveW + n1 * mix(0.22, 0.08, isAct4Pool) + n2 * mix(0.22, 0.12, isAct4Pool) * (0.55 + 0.45 * detailFade) + nCap * mix(0.26, 0.48, isAct3Pool) * (0.48 + 0.52 * detailFade) + nCapFine * fineCapGain * (0.45 + 0.55 * detailFade)) * breezeWeight * rippleAmp;
         // Soft damped concentric water ring around brazier pedestal (zero bright pixel rim!)
         vec2 dBraz = p - vec2(-2.35, -43.2);
         float rBraz = length(dBraz);
         float brazRing = exp(-(rBraz - 1.2) * (rBraz - 1.2) * 0.45) * smoothstep(0.65, 1.05, rBraz) * sin(rBraz * 7.5 - wt * 1.2) * (1.0 - uMorningMix);
         nMix += (dBraz / (rBraz + 0.001)) * brazRing * 0.06;
-        // Multi-scale organic horizontal capillary wave-band breakup (calibrated to R63 Best-of-N across Acts 1-3 + delicate mountain-water micro-ripples on Act 4!)
-        float swayX = mix(mix(0.0064, 0.0086, isAct3Pool), 0.0086, shotAWater) * (0.68 + 0.32 * nearSmooth);
-        float stretchY = mix(mix(0.0245, 0.0285, isAct3Pool), 0.0325, shotAWater);
+        // Multi-scale organic horizontal capillary wave-band breakup (calibrated to R63 Best-of-N on Act 1, rich wind-rippled dark emerald on Act 3, glassy micro-rippled Sky-Mirror on Act 4!)
+        float swayX = mix(mix(0.0064, 0.0115, isAct3Pool), 0.0086, shotAWater) * (0.68 + 0.32 * nearSmooth);
+        float stretchY = mix(mix(0.0245, 0.0360, isAct3Pool), 0.0325, shotAWater);
         vec2 distort = vec2(nMix.x * swayX, nMix.y * stretchY);
 
         // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
@@ -375,7 +376,7 @@ export function buildMirrorWaterShaderConfig({
         // Clean obsidian-emerald water depth without muddy olive tint; luminous unbroken Sky-Mirror clarity on Terrace 4!
         float rightWallAbsorb = isAct1Pool * smoothstep(0.6, 3.8, vWorldPos.x) * (1.0 - uMorningMix);
         vec3 cleanColor = mix(vec3(0.88, 0.91, 0.92), color, 0.18);
-        vec3 act4ReflTint = mix(vec3(0.88, 0.94, 1.04), vec3(1.10, 0.94, 0.76), summitWarm);
+        vec3 act4ReflTint = mix(vec3(0.84, 0.92, 1.02), vec3(1.06, 0.94, 0.80), summitWarm);
         vec3 moodyRefl = richRefl * cleanColor * mix(vec3(1.0), act4ReflTint, isAct4Pool) * mix(0.86, 0.96, max(max(shotAWater, isAct2Pool), isAct4Pool)) * mix(1.0, 0.80, rightWallAbsorb);
         // Organic liquid capillary-wavelet trough/crest shading breaking flat reflection planes into painterly liquid shimmers!
         float waveSlope = clamp(dot(Nw, normalize(vec3(-0.28, 0.68, 0.68))), 0.0, 1.0);
@@ -387,28 +388,28 @@ export function buildMirrorWaterShaderConfig({
         float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
         float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
         vec3 subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
-        vec3 act4DeepCol = mix(vec3(0.024, 0.052, 0.092), vec3(0.082, 0.048, 0.022), summitWarm);
+        vec3 act4DeepCol = mix(vec3(0.014, 0.028, 0.052), vec3(0.036, 0.022, 0.012), summitWarm);
         vec3 deepWater = mix(
           mix(vec3(0.010, 0.022, 0.022), uWaterTint * 0.24, mix(0.26, 0.62, max(isAct2Pool, isAct3Pool))),
           act4DeepCol,
           isAct4Pool
         );
-        // Deep emerald-teal spring water absorption on Act 2 & Act 3 steep angles + cool-teal to burnished-amber Fresnel on Act 4!
-        vec3 act23Tint = mix(vec3(0.014, 0.036, 0.034), vec3(0.008, 0.040, 0.036), isAct3Pool);
-        deepWater = mix(deepWater, act23Tint, max(isAct2Pool, isAct3Pool) * 0.72);
+        // Deep emerald-teal spring water absorption on Act 2 & Act 3 steep angles + deep obsidian-indigo to burnished-bronze Fresnel on Act 4 (zero caramel mud or cobalt neon!)
+        vec3 act23Tint = mix(vec3(0.014, 0.036, 0.034), vec3(0.006, 0.036, 0.030), isAct3Pool);
+        deepWater = mix(deepWater, act23Tint, max(isAct2Pool, isAct3Pool) * 0.78);
         vec3 waterBase = mix(deepWater, subStone, shallowMask * 0.92);
-        // Act 4 cool slate-indigo twilight mirror (Shot A) transforming cleanly into crisp dark-burnished molten-gold Sky-Mirror (Shot B) keeping Golden Hall reflection razor-contrasted!
-        vec3 act4Floor = mix(vec3(0.030, 0.052, 0.084), vec3(0.052, 0.032, 0.016), summitWarm);
+        // Act 4 deep starlit obsidian-indigo mirror (Shot A) transforming into crisp dark-bronze vs molten-gold Sky-Mirror (Shot B)!
+        vec3 act4Floor = mix(vec3(0.018, 0.030, 0.052), vec3(0.032, 0.020, 0.012), summitWarm);
         vec3 finalRefl = mix(moodyRefl, max(moodyRefl, act4Floor), isAct4Pool);
-        float reflWeight = clamp(0.14 + 0.78 * fres, 0.14, mix(mix(0.88, mix(0.84, 0.78, isAct3Pool), max(isAct2Pool, isAct3Pool)), 0.92, isAct4Pool));
+        float reflWeight = clamp(0.14 + 0.78 * fres, 0.14, mix(mix(0.88, mix(0.84, 0.72, isAct3Pool), max(isAct2Pool, isAct3Pool)), 0.92, isAct4Pool));
         vec3 waterCol = mix(waterBase, finalRefl, reflWeight) * shoreAO * waveShade;
         waterCol = max(waterCol, deepWater * 0.62 * shoreAO);
         // Warm broken amber shimmer on lantern & archway reflections + subtle Act 4 Shot B molten golden sun-path across the unbroken Sky-Mirror!
         vec3 reflGlint = max(safeRefl - vec3(0.54), vec3(0.0));
         float waveCrest = smoothstep(0.14, 0.72, abs(nWave.y) + abs(nCap.y) * 0.35);
         waterCol += reflGlint * vec3(1.12, 0.86, 0.46) * waveCrest * 0.18 * (1.0 - uMorningMix * 0.45);
-        float summitGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.026) * summitWarm * (0.45 + 0.55 * fres);
-        waterCol += vec3(0.11, 0.058, 0.014) * summitGoldPath * (0.72 + 0.28 * waveCrest);
+        float summitGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.028) * summitWarm * (0.45 + 0.55 * fres);
+        waterCol += vec3(0.075, 0.042, 0.010) * summitGoldPath * (0.72 + 0.28 * waveCrest);
         float centerGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.16) * (1.0 - smoothstep(-48.0, -5.0, vWorldPos.z)) * isAct1Pool * (1.0 - uMorningMix) * shotAWater;
         waterCol += vec3(0.10, 0.075, 0.032) * centerGoldPath * (0.65 + 0.35 * waveCrest);
         // Subtle sunlit ground mist softening only the very edge of the stair base (100% consistent with crisp reflected stairs!)

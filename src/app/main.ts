@@ -92,7 +92,8 @@ const FOG_ACT1 = new THREE.Color(0xe5decb);
 const FOG_ACT2 = new THREE.Color(0xd9dfd6);
 const FOG_ACT3 = new THREE.Color(0xd6d4ca);
 const FOG_MIST_GATE = new THREE.Color(0xe3d6be);
-const FOG_ACT4 = new THREE.Color(0xeccba0);
+const FOG_ACT4 = new THREE.Color(0xe6b882);
+const FOG_ACT4_COOL = new THREE.Color(0x455a7c);
 
 const TINT_ACT1 = new THREE.Color(0x161f21);
 const TINT_ACT2 = new THREE.Color(0x202e28);
@@ -1277,12 +1278,13 @@ function bootWudangApp(): void {
 
     curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
     curFog.lerp(FOG_ACT3, nanyanEnter);
+    curFog.lerp(FOG_ACT4_COOL, summitMix * (1.0 - warmFogMix) * 0.78);
     curFog.lerp(FOG_ACT4, warmFogMix);
     curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68);
 
     let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0028, morningMix);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0032, nanyanEnter);
-    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0014, warmFogMix);
+    baseDensity = THREE.MathUtils.lerp(baseDensity, 0.00085, Math.max(warmFogMix, summitMix * 0.65));
     const gateMistDensity = Math.min(dawn.coldMistDensity, 0.0064);
     const finalDensity = THREE.MathUtils.lerp(baseDensity, gateMistDensity, mistGateMix);
 
