@@ -784,8 +784,9 @@ export function createJourneyController({
 
     setActiveTerrace(1, camera.position.z);
     mirrorWater.ancientMirror?.onTerrace1Prepare?.();
-    if (!mirrorWater.ancientMirror && !prefersReduced) {
-      triggerRipple(mirrorTerrace1, 0.0, -3.5, 0.72, state.camera.simTime);
+    if (!prefersReduced) {
+      // Carry the prologue's final ginkgo-on-water ripple directly onto Terrace 1's live Sky-Mirror surface.
+      triggerRipple(mirrorTerrace1, 0.12, -4.4, 0.68, state.camera.simTime);
     }
     updateStageUI(pStart, s0.alt);
     wakeAltRuler();

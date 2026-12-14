@@ -159,8 +159,8 @@ export function createPrologueDirector({
     if (!videoFilm || videoFilm.hasFailed() || !edit.video) return;
     const vidDur = videoFilm.getDuration();
     const curSec = clamp01(curPos / DISSOLVE_START) * edit.duration;
-    // Smooth 1.5s tail volume crossfade (13.2s..14.7s) into Terrace 1 Act 1 stream & Daoist qing
-    const fadeStart = Math.max(0, vidDur - 1.6);
+    // Smooth 1.9s tail volume crossfade into Terrace 1 Act 1 stream & Daoist qing
+    const fadeStart = Math.max(0, vidDur - 1.9);
     const tailScale = 1 - ramp(fadeStart, vidDur - 0.08, curSec);
     videoFilm.setVolumeScale(crossingStarted ? 0 : tailScale);
   }
