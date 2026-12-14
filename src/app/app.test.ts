@@ -468,6 +468,32 @@ describe('src/app/adaptive-quality — AdaptiveQualityController', () => {
     expect(swMirrorWater.setReflectionResolution).toHaveBeenLastCalledWith(256);
     expect(swMirrorWater.setVogelTaps).toHaveBeenLastCalledWith(4);
   });
+  it('never raises pixel ratio above maxDpr when stepping down on low-DPR desktops', () => {
+    const renderer = {
+      setPixelRatio: vi.fn(),
+      shadowMap: { autoUpdate: true, needsUpdate: false },
+    };
+    // Standard 1.0-DPR desktop display: maxDpr = 1.
+    const ctrl = createAdaptiveQualityController({
+      isMobile: false,
+      maxDpr: 1.0,
+      renderer,
+    });
+    ctrl.attachTargets();
+    expect(ctrl.getTier()).toBe('high');
+    expect(ctrl.getCurDpr()).toBe(1.0);
+
+    // Sustained slow frames step down high -> balanced -> saver; the pixel
+    // ratio must never exceed the display maximum while degrading quality.
+    for (let i = 0; i < 240; i += 1) {
+      ctrl.sampleFrame(0.045);
+      expect(ctrl.getCurDpr()).toBeLessThanOrEqual(1.0);
+    }
+    expect(ctrl.getTier()).toBe('saver');
+    for (const call of renderer.setPixelRatio.mock.calls) {
+      expect(call[0]).toBeLessThanOrEqual(1.0);
+    }
+  });
 });
 
 describe('src/app/bagua-cursor & ibl-and-recovery', () => {
