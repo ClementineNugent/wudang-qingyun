@@ -375,7 +375,7 @@ export function buildMirrorWaterShaderConfig({
         // Clean obsidian-emerald water depth without muddy olive tint; luminous unbroken Sky-Mirror clarity on Terrace 4!
         float rightWallAbsorb = isAct1Pool * smoothstep(0.6, 3.8, vWorldPos.x) * (1.0 - uMorningMix);
         vec3 cleanColor = mix(vec3(0.88, 0.91, 0.92), color, 0.18);
-        vec3 act4ReflTint = mix(vec3(0.88, 0.94, 1.04), vec3(1.16, 0.96, 0.72), summitWarm);
+        vec3 act4ReflTint = mix(vec3(0.88, 0.94, 1.04), vec3(1.10, 0.94, 0.76), summitWarm);
         vec3 moodyRefl = richRefl * cleanColor * mix(vec3(1.0), act4ReflTint, isAct4Pool) * mix(0.86, 0.96, max(max(shotAWater, isAct2Pool), isAct4Pool)) * mix(1.0, 0.80, rightWallAbsorb);
         // Organic liquid capillary-wavelet trough/crest shading breaking flat reflection planes into painterly liquid shimmers!
         float waveSlope = clamp(dot(Nw, normalize(vec3(-0.28, 0.68, 0.68))), 0.0, 1.0);
@@ -387,7 +387,7 @@ export function buildMirrorWaterShaderConfig({
         float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
         float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
         vec3 subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
-        vec3 act4DeepCol = mix(vec3(0.024, 0.052, 0.092), vec3(0.115, 0.062, 0.026), summitWarm);
+        vec3 act4DeepCol = mix(vec3(0.024, 0.052, 0.092), vec3(0.082, 0.048, 0.022), summitWarm);
         vec3 deepWater = mix(
           mix(vec3(0.010, 0.022, 0.022), uWaterTint * 0.24, mix(0.26, 0.62, max(isAct2Pool, isAct3Pool))),
           act4DeepCol,
@@ -397,18 +397,18 @@ export function buildMirrorWaterShaderConfig({
         vec3 act23Tint = mix(vec3(0.014, 0.036, 0.034), vec3(0.008, 0.040, 0.036), isAct3Pool);
         deepWater = mix(deepWater, act23Tint, max(isAct2Pool, isAct3Pool) * 0.72);
         vec3 waterBase = mix(deepWater, subStone, shallowMask * 0.92);
-        // Act 4 cool slate-indigo twilight mirror (Shot A) transforming cleanly into incandescent burnished molten-gold Sky-Mirror (Shot B)!
-        vec3 act4Floor = mix(vec3(0.030, 0.052, 0.084), vec3(0.135, 0.082, 0.038), summitWarm);
+        // Act 4 cool slate-indigo twilight mirror (Shot A) transforming cleanly into crisp dark-burnished molten-gold Sky-Mirror (Shot B) keeping Golden Hall reflection razor-contrasted!
+        vec3 act4Floor = mix(vec3(0.030, 0.052, 0.084), vec3(0.052, 0.032, 0.016), summitWarm);
         vec3 finalRefl = mix(moodyRefl, max(moodyRefl, act4Floor), isAct4Pool);
         float reflWeight = clamp(0.14 + 0.78 * fres, 0.14, mix(mix(0.88, mix(0.84, 0.78, isAct3Pool), max(isAct2Pool, isAct3Pool)), 0.92, isAct4Pool));
         vec3 waterCol = mix(waterBase, finalRefl, reflWeight) * shoreAO * waveShade;
         waterCol = max(waterCol, deepWater * 0.62 * shoreAO);
-        // Warm broken amber shimmer on lantern & archway reflections + Act 4 Shot B molten golden sun-path across the unbroken Sky-Mirror!
+        // Warm broken amber shimmer on lantern & archway reflections + subtle Act 4 Shot B molten golden sun-path across the unbroken Sky-Mirror!
         vec3 reflGlint = max(safeRefl - vec3(0.54), vec3(0.0));
         float waveCrest = smoothstep(0.14, 0.72, abs(nWave.y) + abs(nCap.y) * 0.35);
         waterCol += reflGlint * vec3(1.12, 0.86, 0.46) * waveCrest * 0.18 * (1.0 - uMorningMix * 0.45);
-        float summitGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.022) * summitWarm * (0.45 + 0.55 * fres);
-        waterCol += vec3(0.28, 0.145, 0.035) * summitGoldPath * (0.72 + 0.28 * waveCrest);
+        float summitGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.026) * summitWarm * (0.45 + 0.55 * fres);
+        waterCol += vec3(0.11, 0.058, 0.014) * summitGoldPath * (0.72 + 0.28 * waveCrest);
         float centerGoldPath = exp(-(vWorldPos.x * vWorldPos.x) * 0.16) * (1.0 - smoothstep(-48.0, -5.0, vWorldPos.z)) * isAct1Pool * (1.0 - uMorningMix) * shotAWater;
         waterCol += vec3(0.10, 0.075, 0.032) * centerGoldPath * (0.65 + 0.35 * waveCrest);
         // Subtle sunlit ground mist softening only the very edge of the stair base (100% consistent with crisp reflected stairs!)
