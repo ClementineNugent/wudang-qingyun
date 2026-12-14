@@ -236,6 +236,12 @@ body.inspecting .brand-name {
   color: rgba(246, 241, 231, 0.96);
   text-shadow: 0 1px 16px rgba(6, 10, 16, 0.90);
 }
+body.inspecting .brand-seal-outer {
+  stroke: rgba(212, 175, 106, 0.68);
+}
+body.inspecting .brand-dot {
+  color: var(--gold);
+}
 body.inspecting .audio-ico {
   filter: drop-shadow(0 1px 12px rgba(6, 10, 16, 0.90));
 }

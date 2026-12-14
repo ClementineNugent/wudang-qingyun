@@ -32,7 +32,33 @@ body.locked .top-bar {
   align-items: center;
 }
 .hero-identity, body.locked #routeBtn, .hero-foot, .wdi-root { text-shadow: var(--pr-shadow); }
-.hero-identity img { width: clamp(104px, 8.8vw, 146px); height: auto; opacity: 0.9; filter: drop-shadow(0 2px 10px rgba(6, 16, 28, 0.52)); }
+.hero-identity {
+  gap: 10px;
+  color: var(--pr-ivory);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hero-seal {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 10px rgba(6, 16, 28, 0.56));
+}
+.hero-seal .brand-seal-outer { stroke: rgba(212, 175, 106, 0.68); }
+.hero-brand-name {
+  font-family: var(--serif);
+  font-size: clamp(14px, 1.05vw, 15.5px);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  white-space: nowrap;
+  color: var(--pr-ivory);
+}
+.hero-identity .brand-dot { color: var(--gold); }
 body.locked #routeBtn, #entryScreen, .wdi-root button, .hero-veil button {
   background: none;
   border: 0;
@@ -522,7 +548,9 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 }
 @media (max-width: 700px), (max-height: 520px) and (orientation: landscape) {
   :root { --pr-offset: 20px; }
-  .hero-identity img { width: 94px; }
+  .hero-identity { gap: 8px; }
+  .hero-seal { width: 26px; height: 26px; }
+  .hero-brand-name { font-size: 13.5px; letter-spacing: 0.18em; margin-right: -0.18em; }
   body.locked #routeBtn { font-size: 12.5px; padding: 0; letter-spacing: .16em; }
   body.locked .top-actions { gap: 16px; }
   #entryScreen::before { left: -4px; }
@@ -538,6 +566,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 }
 @media (max-width: 384px) {
   body:not(.locked) .brand-name { display: none; }
+  .hero-brand-name { font-size: 12.5px; letter-spacing: 0.12em; margin-right: -0.12em; }
   .hero-copy { width: 92vw; }
   .hero-title-text { font-size: clamp(33px, 9.6vw, 42px); letter-spacing: .14em; margin-right: -.14em; }
   .hero-sub { letter-spacing: .18em; margin-right: -.18em; }
