@@ -11,12 +11,13 @@
 .summit-recall .alt-ruler.visible:not(:hover, :focus-within) {
   opacity: 0.16;
 }
-.summit-recall .alt-ruler:not(:hover, :focus-within)::before {
-  opacity: 0;
-}
-.summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop {
+.summit-recall .alt-ruler:not(:hover, :focus-within) :is(.alt-stop, .alt-stop.active) {
   color: transparent;
   text-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
 
 /* At 96.0%-99.0% solidified finale (after all phantoms dissolve at 94.8%):

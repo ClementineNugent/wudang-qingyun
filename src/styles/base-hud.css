@@ -340,7 +340,7 @@ body.inspecting .brand-tag::before {
 }
 
 /* =====================================================================
-   RIGHT-SIDE AUTO-FADE ALTITUDE RULER (ZERO white block! Pure floating hairline!)
+   RIGHT-SIDE AUTO-FADE ALTITUDE RULER (ZERO dark blotch! Pure floating hairline + subtle active backing!)
    ===================================================================== */
 .alt-ruler {
   position: fixed;
@@ -359,25 +359,6 @@ body.inspecting .brand-tag::before {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.alt-ruler::before {
-  content: "";
-  position: absolute;
-  left: -68px;
-  right: -36px;
-  top: -78px;
-  bottom: -78px;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.56;
-  transition: opacity 0.45s ease;
-  /* Strict <50% vertical ellipse radius so alpha reaches exact 0.000 INSIDE top/bottom bounds — ZERO 1px cut-off edge; deeper ink backing prevents bright Act 2/4 mist & Act 1 red-wall washout! */
-  background: radial-gradient(ellipse 66% 49% at 72% 50%, rgba(6, 10, 16, 0.88) 0%, rgba(6, 10, 16, 0.62) 52%, rgba(6, 10, 16, 0.22) 78%, rgba(6, 10, 16, 0) 97%);
-}
-.alt-ruler.awake::before,
-.alt-ruler:hover::before,
-.alt-ruler:focus-within::before {
-  opacity: 1;
 }
 .alt-ruler.visible {
   opacity: 0.86;
@@ -398,14 +379,14 @@ body.inspecting .brand-tag::before {
   color: #F6F1E7;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(5, 9, 15, 0.98), 0 1px 6px rgba(6, 10, 17, 0.95), 0 0 16px rgba(6, 10, 17, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.42);
 }
 .alt-place {
   font-size: 10.5px;
   letter-spacing: 1.6px;
   color: rgba(246, 241, 231, 0.92);
   margin-top: 2px;
-  text-shadow: 0 1px 2px rgba(5, 9, 15, 0.98), 0 1px 8px rgba(6, 10, 17, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8), 0 2px 10px rgba(0, 0, 0, 0.38);
   opacity: 0;
   transform: translateX(6px);
   transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -431,8 +412,8 @@ body.inspecting .brand-tag::before {
   bottom: 4px;
   right: 3px;
   width: 1px;
-  background: rgba(246, 241, 231, 0.42);
-  box-shadow: 0 0 6px rgba(20, 28, 38, 0.35);
+  background: rgba(246, 241, 231, 0.58);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.78), 0 0 8px rgba(0, 0, 0, 0.42);
 }
 .alt-fill {
   position: absolute;
@@ -447,48 +428,58 @@ body.inspecting .brand-tag::before {
 }
 .alt-stop {
   position: relative;
-  background: none;
+  background: transparent;
   border: none;
+  border-radius: 3px;
   color: transparent;
   font-family: var(--sans);
-  font-size: 10.8px;
+  font-size: 11.5px;
+  font-weight: 500;
   letter-spacing: 0.8px;
   cursor: pointer;
   touch-action: manipulation;
-  padding: 2px 6px 2px 0;
+  padding: 2px 7px;
   text-align: right;
   text-shadow: none;
-  transition: color 0.42s ease, text-shadow 0.42s ease;
+  transition:
+    color 0.35s ease,
+    text-shadow 0.35s ease,
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
 }
 .alt-ruler.awake .alt-stop,
 .alt-ruler:hover .alt-stop,
 .alt-ruler:focus-within .alt-stop {
-  color: rgba(252, 248, 240, 0.94);
-  text-shadow:
-    0 1px 2px rgba(4, 7, 12, 0.99),
-    0 1px 8px rgba(5, 9, 15, 0.98),
-    0 0 18px rgba(5, 9, 15, 0.94);
+  color: rgba(252, 248, 240, 0.96);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.alt-ruler.awake .alt-stop.upcoming:not(.active),
+.alt-ruler:hover .alt-stop.upcoming:not(.active):not(:hover) {
+  color: rgba(252, 248, 240, 0.8);
+}
+.alt-ruler:hover .alt-stop:hover:not(.active) {
+  color: #f8e6ba;
+  background: rgba(12, 16, 22, 0.26);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 .alt-ruler.awake .alt-stop.active,
 .alt-ruler:hover .alt-stop.active,
-.alt-ruler:hover .alt-stop:hover,
 .alt-ruler:focus-within .alt-stop.active,
 .alt-stop:focus-visible {
-  color: #f5dc9c;
+  color: #f7e1a6;
   font-weight: 600;
-  text-shadow:
-    0 1px 2px rgba(5, 9, 15, 0.98),
-    0 1px 6px rgba(6, 10, 17, 0.96),
-    0 0 14px rgba(6, 10, 17, 0.88);
+  background: rgba(12, 16, 22, 0.44);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 106, 0.24),
+    0 2px 10px rgba(0, 0, 0, 0.24);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 .alt-stop:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
-  border-radius: 2px;
-}
-.alt-ruler.awake .alt-stop.upcoming,
-.alt-ruler:hover .alt-stop.upcoming {
-  color: rgba(248, 244, 236, 0.68);
+  border-radius: 3px;
 }
 /* Keep the tiny milestone dots always faintly visible along the right edge hairline even when labels auto-fade! */
 .alt-stop::after {
@@ -500,14 +491,14 @@ body.inspecting .brand-tag::before {
   height: 5px;
   border-radius: 50%;
   transform: translateY(-50%);
-  background: rgba(246, 241, 231, 0.55);
-  box-shadow: 0 0 6px rgba(16, 24, 34, 0.45);
+  background: rgba(246, 241, 231, 0.8);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.74);
   transition: background 0.3s, transform 0.3s, box-shadow 0.3s;
 }
 .alt-stop.active::after {
   background: var(--cinnabar);
   transform: translateY(-50%) scale(1.55);
-  box-shadow: 0 0 10px rgba(140, 45, 35, 0.85), 0 0 0 3px rgba(246, 241, 231, 0.35);
+  box-shadow: 0 0 10px rgba(140, 45, 35, 0.88), 0 0 0 3px rgba(246, 241, 231, 0.42);
 }
 .alt-stop.upcoming {
   cursor: default;
