@@ -126,9 +126,18 @@ export function attachZixiaoBlenderAssets({
   let loadStarted = false;
   let isDisposed = false;
 
-  const hallWarmLight = new THREE.PointLight(0xffb462, 0.0, 11.5, 1.6);
-  hallWarmLight.position.set(0.0, hallBaseY + 3.2, HALL_Z - 4.25);
+  const hallWarmLight = new THREE.PointLight(0xffa84c, 0.0, 15.0, 1.45);
+  hallWarmLight.position.set(0.0, hallBaseY + 2.85, HALL_Z - 3.35);
   root.add(hallWarmLight);
+  const hallDeepWarmLight = new THREE.PointLight(0xff9636, 0.0, 12.0, 1.5);
+  hallDeepWarmLight.position.set(0.0, hallBaseY + 2.05, HALL_Z - 5.95);
+  root.add(hallDeepWarmLight);
+  let doorGlowMat:
+    | (THREE.ShaderMaterial & {
+        uniforms: { uTime: THREE.IUniform<number>; uOpacity: THREE.IUniform<number> };
+      })
+    | null = null;
+  let doorGlowMesh: THREE.Mesh | null = null;
 
   const cliffUniforms = {
     uTime: { value: 0 },
@@ -166,14 +175,16 @@ export function attachZixiaoBlenderAssets({
       }
       const model = gltf.scene;
       let validHall = false;
+      const patchedGlazeMats = new Set<THREE.Material>();
       model.traverse((obj) => {
+        const ownOrParent = obj.name || obj.parent?.name || '';
+        if (ownOrParent.startsWith('Hall_')) validHall = true;
         if (!isRenderableMesh(obj)) return;
-        if (obj.name.startsWith('Hall_')) validHall = true;
 
         const isMajor =
-          obj.name === 'Hall_Walls_Columns' ||
-          obj.name === 'Hall_Roof_Lower' ||
-          obj.name === 'Hall_Roof_Upper';
+          ownOrParent === 'Hall_Walls_Columns' ||
+          ownOrParent === 'Hall_Roof_Lower' ||
+          ownOrParent === 'Hall_Roof_Upper';
         obj.castShadow = isMajor;
         obj.receiveShadow = true;
 
@@ -186,19 +197,91 @@ export function attachZixiaoBlenderAssets({
             mn.includes('DarkCedar') ||
             mn.includes('RedWall') ||
             mn.includes('GraniteSill') ||
+            mn.includes('HanbaiyuBase') ||
             mn.includes('Basalt')
           ) {
-            m.envMapIntensity = 0.14;
-          } else if (mn.includes('Lattice') || mn.includes('Dougong')) {
-            m.envMapIntensity = 0.28;
+            m.envMapIntensity = mn.includes('RedWall') ? 0.2 : 0.14;
+            if (mn.includes('DarkCedar')) {
+              m.side = THREE.DoubleSide;
+              m.roughness = 0.92;
+              m.envMapIntensity = 0.08;
+            }
+            if (mn.includes('HanbaiyuBase') || mn.includes('GraniteSill')) {
+              m.color.setHex(0x8e877c);
+              m.roughness = 0.9;
+            }
+          } else if (mn.includes('LatticeLit')) {
+            m.envMapIntensity = 0.22;
+            m.emissive = new THREE.Color(0x402008);
+            m.emissiveIntensity = 0.34;
+          } else if (
+            mn.includes('Lattice') ||
+            mn.includes('Dougong') ||
+            mn.includes('HexiCaihua')
+          ) {
+            m.envMapIntensity = 0.24;
+            if (mn.includes('HexiCaihua')) m.roughness = 0.72;
           } else if (mn.includes('CinnabarPillar')) {
-            m.envMapIntensity = 0.28;
+            m.envMapIntensity = 0.26;
+            m.roughness = 0.64;
           } else if (mn.includes('PeacockGlazeTile') || mn.includes('RidgeGoldGlaze')) {
-            m.envMapIntensity = 0.78;
+            const isRidge = mn.includes('RidgeGoldGlaze');
+            m.side = THREE.DoubleSide;
+            m.roughness = isRidge ? 0.38 : 0.38;
+            m.metalness = isRidge ? 0.08 : 0.06;
+            m.envMapIntensity = isRidge ? 0.95 : 1.15;
+            if (m.normalScale) m.normalScale.set(0.68, 0.68);
+            if (!patchedGlazeMats.has(m)) {
+              patchedGlazeMats.add(m);
+              const sheenGain = isRidge ? 0.16 : 0.26;
+              m.onBeforeCompile = (shader) => {
+                shader.vertexShader = shader.vertexShader
+                  .replace(
+                    '#include <common>',
+                    '#include <common>\nvarying vec3 vHallTileW;\nvarying vec3 vHallTileN;',
+                  )
+                  .replace(
+                    '#include <beginnormal_vertex>',
+                    `#include <beginnormal_vertex>
+                     vHallTileN = normalize(mat3(modelMatrix) * objectNormal);`,
+                  )
+                  .replace(
+                    '#include <worldpos_vertex>',
+                    `#include <worldpos_vertex>
+                     vHallTileW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+                  );
+                shader.fragmentShader = shader.fragmentShader
+                  .replace(
+                    '#include <common>',
+                    '#include <common>\nvarying vec3 vHallTileW;\nvarying vec3 vHallTileN;',
+                  )
+                  .replace(
+                    '#include <emissivemap_fragment>',
+                    `#include <emissivemap_fragment>
+                     vec3 htV = normalize(cameraPosition - vHallTileW);
+                     vec3 htN = normalize(vHallTileN);
+                     float htNdv = clamp(abs(dot(htN, htV)), 0.0, 1.0);
+                     float htOm = max(1.0 - htNdv, 0.0001);
+                     float htFres = htOm * htOm * htOm;
+                     float htSkyFace = smoothstep(0.08, 0.84, htN.y);
+                     float htSun = clamp(dot(htN, normalize(vec3(-0.52, 0.68, 0.42))), 0.0, 1.0);
+                     float htCrest = smoothstep(0.18, 0.78, dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)) * 3.6);
+                     // Smooth jewel peacock-turquoise porcelain sheen along 3D barrel-tile crests (zero spiky firefly sparkles!)
+                     diffuseColor.rgb *= mix(0.72, 1.14, htCrest);
+                     vec3 glazeTint = mix(vec3(0.16, 0.44, 0.50), vec3(0.48, 0.72, 0.78), htFres * 0.70 + htSun * 0.30);
+                     totalEmissiveRadiance += glazeTint * ((0.18 + 0.82 * htFres) * htSkyFace * (0.36 + 0.64 * htCrest) * ${sheenGain.toFixed(2)});`,
+                  );
+              };
+              m.customProgramCacheKey = () =>
+                isRidge ? 'wudang_hall_ridge_glaze_v1' : 'wudang_hall_peacock_glaze_v1';
+            }
           } else if (mn.includes('AntiqueGold') || mn.includes('PlaquesAtlas')) {
-            m.envMapIntensity = 0.56;
+            m.envMapIntensity = 0.68;
+            m.roughness = mn.includes('PlaquesAtlas') ? 0.38 : 0.34;
           } else if (mn.includes('LanternSilk')) {
-            m.envMapIntensity = 0.1;
+            m.envMapIntensity = 0.12;
+            m.emissive = new THREE.Color(0xff9e34);
+            m.emissiveIntensity = 2.65;
           } else {
             m.envMapIntensity = 0.25;
           }
@@ -239,20 +322,22 @@ export function attachZixiaoBlenderAssets({
             float r = length((vUv - 0.5) * 2.0);
             if (r > 1.0) discard;
             float flick = 0.88 + 0.12 * sin(uTime * 2.3) * cos(uTime * 1.5 + 0.7);
-            float softEdge = 1.0 - smoothstep(0.22, 1.0, r);
-            float a = exp(-r * r * 4.0) * softEdge * (0.30 + uBoost * 0.24) * flick;
-            gl_FragColor = vec4(1.0, 0.70, 0.28, a);
+            float softEdge = 1.0 - smoothstep(0.20, 1.0, r);
+            float a = exp(-r * r * 3.8) * softEdge * (0.36 + uBoost * 0.26) * flick;
+            gl_FragColor = vec4(1.0, 0.68, 0.26, a);
           }
         `,
       }) as NonNullable<ZixiaoBlenderAssetsState['haloMat']>;
 
-      const haloGeo = new THREE.PlaneGeometry(2.1, 2.1);
+      const haloGeo = new THREE.PlaneGeometry(1.9, 1.9);
       const haloMeshes: THREE.Mesh[] = [];
       const haloCoords: readonly (readonly [number, number, number])[] = [
-        [-1.88, 3.24, -2.55],
-        [1.88, 3.24, -2.55],
-        [-1.68, 3.1, -6.35],
-        [1.68, 3.1, -6.35],
+        [-1.82, 3.22, -2.45],
+        [1.82, 3.22, -2.45],
+        [-1.68, 3.08, -6.25],
+        [1.68, 3.08, -6.25],
+        [-1.72, 1.72, -2.95],
+        [1.72, 1.72, -2.95],
       ];
       for (const [lx, ly, lz] of haloCoords) {
         const h = new THREE.Mesh(haloGeo, haloMat);
@@ -261,6 +346,42 @@ export function attachZixiaoBlenderAssets({
         hallGroup.add(h);
         haloMeshes.push(h);
       }
+
+      // Warm candlelit sanctuary atmosphere inside the central doorway (fades out cleanly before camera enters the hall!)
+      doorGlowMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - vec2(0.5, 0.44)) * vec2(1.85, 1.65);
+            float r2 = dot(p, p);
+            if (r2 > 1.25) discard;
+            float flick = 0.92 + 0.08 * sin(uTime * 1.9 + 0.5);
+            float core = exp(-r2 * 2.2) * (1.0 - smoothstep(0.18, 1.15, r2));
+            float a = core * 0.42 * flick * uOpacity;
+            if (a < 0.004) discard;
+            vec3 col = mix(vec3(0.95, 0.46, 0.12), vec3(1.0, 0.76, 0.34), smoothstep(0.0, 0.72, core));
+            gl_FragColor = vec4(col, a);
+          }
+        `,
+      }) as NonNullable<typeof doorGlowMat>;
+      doorGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.8), doorGlowMat);
+      doorGlowMesh.position.set(0.0, 1.55, -2.95);
+      doorGlowMesh.renderOrder = 2;
+      hallGroup.add(doorGlowMesh);
 
       root.add(hallGroup);
       state.hallGroup = hallGroup;
@@ -286,21 +407,29 @@ export function attachZixiaoBlenderAssets({
       const model = gltf.scene;
       let validCenser = false;
       model.traverse((obj) => {
+        const ownOrParent = obj.name || obj.parent?.name || '';
+        if (ownOrParent.startsWith('Censer_')) validCenser = true;
         if (!isRenderableMesh(obj)) return;
-        if (obj.name.startsWith('Censer_')) validCenser = true;
-        obj.castShadow = obj.name !== 'Censer_Pagoda_Roof';
+        obj.castShadow = ownOrParent !== 'Censer_Pagoda_Roof';
         obj.receiveShadow = true;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
           if (!isStandardMaterial(m)) continue;
           const mn = m.name || '';
           if (mn.includes('Stone') || mn.includes('Basalt')) {
+            m.color.setHex(mn.includes('Trim') ? 0x867f74 : 0x9b9387);
             m.envMapIntensity = 0.16;
+            m.roughness = 0.92;
+            m.metalness = 0.0;
           } else if (mn.includes('Ember')) {
             m.envMapIntensity = 0.08;
             state.censerEmberMat = m;
           } else if (mn.includes('Bronze') || mn.includes('Gold')) {
-            m.envMapIntensity = 0.92;
+            m.envMapIntensity = 1.25;
+            if (mn.includes('Bronze_Antique')) {
+              m.roughness = 0.44;
+              m.metalness = 0.78;
+            }
           }
           m.needsUpdate = true;
         }
@@ -314,9 +443,10 @@ export function attachZixiaoBlenderAssets({
         const mesh = isRenderableMesh(ch) ? ch : null;
         const isWisp = mesh !== null && mesh.material === censer.incenseMat;
         const isHit = ch === censer.hitMesh;
-        if (!isWisp && !isHit) ch.visible = false;
+        const isPedestal = ch.name === 'Censer_Island_Pedestal';
+        if (!isWisp && !isHit && !isPedestal) ch.visible = false;
         if (isWisp) {
-          ch.position.y = 4.48;
+          ch.position.y = 3.75;
         }
       }
       if (censer.hitMesh) {
@@ -325,7 +455,8 @@ export function attachZixiaoBlenderAssets({
       }
 
       model.name = 'ZixiaoCenserBlender3D';
-      model.position.set(0.0, 0.0, 0.0);
+      model.scale.setScalar(0.95);
+      model.position.set(0.0, 0.08, 0.0);
       censer.group.add(model);
       state.censerModel = model;
       state.hasCenser = true;
@@ -840,12 +971,22 @@ export function attachZixiaoBlenderAssets({
             hm.lookAt(camera.position);
           }
         }
+        if (doorGlowMat && doorGlowMesh) {
+          // Subtle warm candlelit sanctuary glow across the mirror pool (fades cleanly out as viewer approaches stairs in Shot B!)
+          const doorVis =
+            showHall3D && camZ > -76.5 ? THREE.MathUtils.smoothstep(camZ, -75.8, -68.5) : 0.0;
+          doorGlowMesh.visible = doorVis > 0.01;
+          doorGlowMat.uniforms.uTime.value = t;
+          doorGlowMat.uniforms.uOpacity.value = doorVis;
+        }
       }
       if (state.hallWarmLight) {
-        state.hallWarmLight.intensity =
-          state.hasHall && camZ < -42.0 && camZ > -122.0
-            ? 6.2 + Math.sin(t * 2.1) * 0.45 + state.sunSweepVal * 4.5
-            : 0.0;
+        const warmActive = state.hasHall && camZ < -42.0 && camZ > -122.0;
+        const flick = Math.sin(t * 2.1) * 0.55;
+        state.hallWarmLight.intensity = warmActive ? 11.2 + flick + state.sunSweepVal * 5.0 : 0.0;
+        hallDeepWarmLight.intensity = warmActive
+          ? 7.4 + flick * 0.6 + state.sunSweepVal * 3.0
+          : 0.0;
       }
       if (state.censerEmberMat) {
         state.censerEmberMat.emissiveIntensity =
@@ -876,6 +1017,7 @@ export function attachZixiaoBlenderAssets({
       disposeTree(state.censerModel);
       disposeTree(state.cliffIsland);
       state.haloMat?.dispose();
+      doorGlowMat?.dispose();
       state.cliffFloatGroups.length = 0;
       state.cliffLanternGlowMats.length = 0;
     },
