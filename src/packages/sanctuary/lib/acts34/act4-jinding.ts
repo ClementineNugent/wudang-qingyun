@@ -779,20 +779,21 @@ export function buildAct4Jinding({
         float az = atan(vDir.x, -vDir.z); // 0 = north directly behind Golden Hall & Xuanwu
         float forwardMask = smoothstep(-0.30, 0.35, -vDir.z);
 
-        // TRUE LINEAR-SPACE COOL-CERULEAN vs APRICOT-GOLD DAWN CUMULUS SKY (ZERO flat beige wall!):
-        // Deep serene morning cerulean zenith -> cool lavender-slate upper sky -> blazing golden-apricot sunrise horizon!
-        vec3 zenithCol  = mix(vec3(0.08, 0.20, 0.42), vec3(0.09, 0.21, 0.42), uWarmMix);
-        vec3 upperBlue  = mix(vec3(0.20, 0.28, 0.44), vec3(0.22, 0.26, 0.40), uWarmMix);
-        vec3 peachBand  = mix(vec3(0.40, 0.42, 0.48), vec3(0.84, 0.44, 0.20), uWarmMix);
-        vec3 sunHorCol  = mix(vec3(0.56, 0.54, 0.52), vec3(1.26, 0.68, 0.24), uWarmMix);
+        // TRUE LINEAR-SPACE DUAL-PHASE SKY:
+        // uWarmMix = 0 (Shot A, p=0.855): hushed deep cool twilight sapphire-indigo (清冷星渊)!
+        // uWarmMix = 1 (Shot B, p~0.94): serene cerulean zenith vs blazing golden-apricot sunrise cumulus clouds!
+        vec3 zenithCol  = mix(vec3(0.038, 0.085, 0.21), vec3(0.09, 0.21, 0.42), uWarmMix);
+        vec3 upperBlue  = mix(vec3(0.095, 0.165, 0.31), vec3(0.22, 0.26, 0.40), uWarmMix);
+        vec3 peachBand  = mix(vec3(0.195, 0.275, 0.41), vec3(0.84, 0.44, 0.20), uWarmMix);
+        vec3 sunHorCol  = mix(vec3(0.32, 0.39, 0.50), vec3(1.26, 0.68, 0.24), uWarmMix);
 
         vec3 skyGrad = mix(sunHorCol, peachBand, smoothstep(0.02, 0.16, h));
         skyGrad = mix(skyGrad, upperBlue, smoothstep(0.14, 0.34, h));
         skyGrad = mix(skyGrad, zenithCol, smoothstep(0.28, 0.62, h));
 
-        // Subtle cool-indigo atmospheric pocket directly behind Xuanwu so golden-rimmed cloud spirit pops dramatically!
+        // Subtle cool-indigo atmospheric pocket directly behind Xuanwu so cloud spirit pops dramatically!
         float xuanwuPocket = exp(-((az * az) * 3.8 + ((h - 0.27) * (h - 0.27)) * 22.0));
-        skyGrad = mix(skyGrad, vec3(0.16, 0.22, 0.36), xuanwuPocket * 0.48 * uWarmMix);
+        skyGrad = mix(skyGrad, vec3(0.12, 0.19, 0.34), xuanwuPocket * (0.28 + 0.22 * uWarmMix));
 
         // Seamless sculpted cumulus cloud banks framing left & right sky with crisp blue sky breaks!
         vec2 cUv = vec2(vDir.x * 3.4 + uTime * 0.005, h * 6.0);
@@ -812,18 +813,19 @@ export function buildAct4Jinding({
         float selfLit = clamp((cDensity - cTowardSun) * 3.0 + 0.42, 0.0, 1.0);
         float sunProximity = exp(-sunDist * sunDist * 1.65);
 
-        // Dramatic linear-space cool plum-slate cloud bellies vs blazing apricot-gold sunlit cumulus rims!
-        vec3 cloudBelly = mix(vec3(0.14, 0.17, 0.26), vec3(0.16, 0.13, 0.21), uWarmMix);
-        vec3 cloudMid   = mix(vec3(0.38, 0.38, 0.44), vec3(0.60, 0.33, 0.24), uWarmMix);
-        vec3 cloudRim   = mix(vec3(0.72, 0.68, 0.66), vec3(1.38, 0.72, 0.24), uWarmMix);
+        // Cool twilight silver-slate clouds at p=0.855 -> blazing apricot-gold sunlit cumulus clouds at p=0.94!
+        vec3 cloudBelly = mix(vec3(0.11, 0.15, 0.24), vec3(0.16, 0.13, 0.21), uWarmMix);
+        vec3 cloudMid   = mix(vec3(0.28, 0.34, 0.44), vec3(0.60, 0.33, 0.24), uWarmMix);
+        vec3 cloudRim   = mix(vec3(0.62, 0.68, 0.76), vec3(1.38, 0.72, 0.24), uWarmMix);
         vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.16, 0.66, selfLit));
         float rimWeight = clamp(sunProximity * (0.50 + 0.50 * selfLit) + (1.0 - smoothstep(0.07, 0.32, h)) * 0.36, 0.0, 1.0);
         cloudCol = mix(cloudCol, cloudRim, rimWeight * (0.48 + 0.52 * (1.0 - smoothstep(0.45, 0.78, cDensity))));
 
         vec3 finalCol = mix(skyGrad, cloudCol, cloudMask * 0.92);
-        // Keep open blue sky softly blended so coordinator's upgraded 2K skyDomeMat also shines seamlessly when merged!
+        // Keep deep twilight indigo clean at Shot A while letting coordinator's upgraded 2K skyDomeMat stars/clouds blend seamlessly!
         float horizonFade = smoothstep(0.005, 0.065, h) * (1.0 - smoothstep(0.74, 0.96, h));
-        float alpha = clamp((0.68 + 0.28 * cloudMask) * horizonFade * forwardMask * env, 0.0, 0.94);
+        float baseAlpha = mix(0.62, 0.68, uWarmMix);
+        float alpha = clamp((baseAlpha + 0.28 * cloudMask) * horizonFade * forwardMask * env, 0.0, 0.94);
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(finalCol, alpha);
         #include <tonemapping_fragment>
@@ -1795,31 +1797,16 @@ export function buildAct4Jinding({
     const inSummitZone = camZ < -140.0;
     const coldMist = dawn ? dawn.coldMistMix : 0.0;
     const baseRimWarm = dawn ? dawn.cloudRimMix : summitMix;
-    const baseRidgeLit = dawn ? dawn.ridgeGlintMix : summitMix;
     const baseBodyLit = dawn ? dawn.hallBodyMix : summitMix;
 
-    // Downstream visual dawn remap (keeps computeSummitDawnState contract untouched):
-    // Unleashes rich golden sunrise clouds, crepuscular rays, distant peaks & soaring cranes as soon as visitor steps onto Terrace 4!
-    const camVis = THREE.MathUtils.smoothstep(-camZ, 182.5, 187.5);
-    const pVisWarm = Math.max(
-      THREE.MathUtils.smoothstep(currentP, 0.782, 0.816) * 0.86 +
-        THREE.MathUtils.smoothstep(currentP, 0.855, 0.932) * 0.14,
-      camVis * 0.88,
-    );
-    const pVisBody = Math.max(
-      THREE.MathUtils.smoothstep(currentP, 0.788, 0.817) * 0.88 +
-        THREE.MathUtils.smoothstep(currentP, 0.855, 0.932) * 0.12,
-      camVis * 0.88,
-    );
-    const rimWarm = Math.max(baseRimWarm, pVisWarm);
-    const ridgeLit = Math.max(baseRidgeLit, pVisWarm);
-    const bodyLit = Math.max(baseBodyLit, pVisBody);
-    const warmMix = Math.max(ridgeLit * 0.38 + bodyLit * 0.62, pVisWarm);
-    const visSummitMix = Math.max(summitMix, pVisWarm * 0.96);
-    const haloDrive = Math.min(
-      1.0,
-      Math.max(rimWarm * 0.42 + ridgeLit * 0.3 + bodyLit * 0.28, pVisWarm),
-    );
+    // Honor native Cool Star-Abyss (p=0.855, 清冷星渊 · 屋脊初金) -> Molten Golden Sunrise Climax (p=0.912..0.942)!
+    const camVis = THREE.MathUtils.smoothstep(-camZ, 180.0, 186.5);
+    const sunriseSurge = THREE.MathUtils.smoothstep(currentP, 0.912, 0.942);
+    const rimWarm = Math.max(baseRimWarm, sunriseSurge);
+    const bodyLit = Math.max(baseBodyLit, sunriseSurge);
+    const warmMix = Math.max(baseBodyLit, sunriseSurge);
+    const visSummitMix = Math.max(summitMix, camVis * 0.92);
+    const haloDrive = Math.max(baseBodyLit, sunriseSurge);
     const animT = reducedMotion ? 0.0 : t;
     const wantDecor = lowTier || reducedMotion ? 0.0 : 1.0;
     tierDecorScale = reducedMotion
@@ -1868,11 +1855,11 @@ export function buildAct4Jinding({
       sc.mesh.position.z = SUMMIT_CENTER_Z + Math.cos(a) * sc.rad;
       sc.mesh.lookAt(0, TERRACE4_Y + 1.8, SUMMIT_CENTER_Z);
       if (sc.mat.uniforms.uTime) sc.mat.uniforms.uTime.value = animT;
-      sc.mat.uniforms.uWarm!.value = 0.28 + 0.72 * warmMix;
+      sc.mat.uniforms.uWarm!.value = warmMix;
       sc.mat.uniforms.uStrength!.value =
-        0.92 *
+        (0.68 + 0.24 * warmMix) *
         lowTierScale *
-        THREE.MathUtils.smoothstep(Math.max(warmMix, rimWarm * 0.4), 0.02, 0.56);
+        THREE.MathUtils.smoothstep(Math.max(visSummitMix, rimWarm * 0.6), 0.04, 0.56);
     }
     const effColdMist = coldMist * (1.0 - camVis);
     summitSkyCloudsMat.uniforms.uTime!.value = animT;

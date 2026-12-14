@@ -1011,9 +1011,11 @@ export function createXuanwuMonumentMaterial({
           float softRimBand = smoothstep(0.12, 0.76, 1.0 - ndv) * (0.45 + 0.55 * cloudVol);
           float goldFiligree = clamp(softRimBand * (0.62 + 0.38 * crispRidge) + backGlow * (0.38 + 0.38 * crispRidge) + crispRidge * 0.34, 0.0, 1.0);
 
-          // Stage 1 (Shot A): Ethereal translucent golden-peach cloud-filigree apparition
-          vec3 etherealCol = mix(midCloud * 0.90, pearlHalo, clamp(0.32 + softRimBand * 0.72 + crispRidge * 0.42, 0.0, 1.0));
-          etherealCol += dawnGold * (softRimBand * 0.98 + crispRidge * 0.55 + backGlow * 0.38);
+          // Stage 1 (Shot A, p=0.855): Gossamer cool silver-frost & pale pearl-gold cloud-filigree silhouette in hushed star-abyss twilight!
+          vec3 frostTint = vec3(0.46, 0.58, 0.74);
+          vec3 frostRim  = vec3(0.98, 0.96, 0.88);
+          vec3 etherealCol = mix(frostTint, frostRim, clamp(0.26 + softRimBand * 0.78 + crispRidge * 0.44, 0.0, 1.0));
+          etherealCol += vec3(0.96, 0.82, 0.54) * (softRimBand * 0.48 + crispRidge * 0.34);
 
           // Stage 2 (Shot B): Sculpted billowing backlit dawn-cloud Tortoise & Serpent
           vec3 sculptedCol = mix(cloudBody, dawnGold, goldFiligree * (0.44 + 0.12 * uInspectMix));
