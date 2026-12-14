@@ -412,12 +412,13 @@ export function buildCloudIpApparitions({
         Half-submerged in rolling 1612m sunrise clouds behind the Golden Hall
         ('云深半藏 · 若隐若现 · 水火既济') + Northern Seven Mansions (玄武七宿).
      ========================================================================== */
-  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 10.65, -246.2);
+  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 12.25, -246.8);
   const xuanwuMesh = new THREE.Group();
   xuanwuMesh.name = 'TianzhuMonumentalXuanwu';
   xuanwuMesh.position.copy(XUANWU_POS);
-  xuanwuMesh.rotation.x = 0.12;
-  xuanwuMesh.scale.setScalar(2.18);
+  xuanwuMesh.rotation.x = 0.1;
+  // Scaled down ~20% (2.18 -> 1.74) & lifted cleanly above Golden Hall roof so celestial cloud spirit floats serenely without crowding Chiwen!
+  xuanwuMesh.scale.setScalar(1.74);
   xuanwuMesh.visible = false;
   root.add(xuanwuMesh);
 
@@ -433,16 +434,18 @@ export function buildCloudIpApparitions({
     serpent: createXuanwuMonumentMaterial({ partKind: 2, fogColor: fogAct1, depthPrePass: true }),
   };
 
-  // Primary cloud-throne mist veil built eagerly (preserves cold-start RNG sequence); 4 extra feathered trail veils mount lazily inside ensureXuanwuLoaded()
+  // Primary cloud-throne mist veil built eagerly (preserves cold-start RNG sequence); 6 volumetric cumulus-billow clusters mount lazily inside ensureXuanwuLoaded()!
   const mistVeilSpecs = [
     // [lx, ly, lz, w, h, baseOp, seed, driftAmp]
-    [0.0, -0.35, 2.2, 18.5, 4.0, 0.34, 0.4, 0.65],
+    [0.0, -0.25, 1.8, 16.0, 4.4, 0.36, 0.4, 0.55],
   ] as const;
   const extraMistVeilSpecs = [
-    [-4.6, 0.65, 1.4, 12.5, 3.6, 0.28, 1.9, 0.85],
-    [4.8, 0.85, 1.5, 13.0, 3.8, 0.28, 3.1, 0.8],
-    [-1.8, 1.85, -1.8, 15.0, 4.4, 0.32, 4.7, 0.72],
-    [2.6, 2.35, -1.6, 14.0, 4.2, 0.26, 6.2, 0.75],
+    [-3.6, 0.45, 1.3, 10.5, 4.2, 0.34, 1.9, 0.75],
+    [3.8, 0.65, 1.4, 11.0, 4.4, 0.34, 3.1, 0.72],
+    [-1.6, 1.55, -1.6, 13.5, 4.8, 0.38, 4.7, 0.68],
+    [2.4, 2.25, -1.4, 12.5, 4.6, 0.34, 6.2, 0.68],
+    [0.2, 0.75, 0.6, 11.5, 4.4, 0.36, 7.8, 0.6],
+    [1.8, 3.15, 0.9, 9.2, 3.8, 0.28, 9.4, 0.65],
   ] as const;
   const xuanwuVeils: XuanwuVeilEntry[] = mistVeilSpecs.map(
     ([lx, ly, lz, w, h, baseOp, seed, driftAmp], i) => {
@@ -555,7 +558,7 @@ export function buildCloudIpApparitions({
       void main() {
         vTwinkle = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 2.7);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((145.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.86 + 0.18 * vTwinkle), 4.0, 18.0);
+        gl_PointSize = clamp((105.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.86 + 0.16 * vTwinkle), 3.0, 11.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -788,6 +791,7 @@ export function buildCloudIpApparitions({
       if (curFog) (m.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
     }
 
+    const veilWarmMix = THREE.MathUtils.smoothstep(xuanwuReveal, 0.5, 0.94);
     const veilVis = lowTier
       ? 0.0
       : THREE.MathUtils.smoothstep(summitMix, 0.24, 0.78) *
@@ -797,21 +801,25 @@ export function buildCloudIpApparitions({
       v.mesh.visible = showVeils;
       if (showVeils) {
         v.mat.uniforms.uTime!.value = animT;
-        v.mat.uniforms.uOpacity!.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.72);
+        v.mat.uniforms.uOpacity!.value =
+          v.baseOp * (0.48 + 0.64 * veilWarmMix) * veilVis * (1.0 - xuanwuInspectMix * 0.65);
+        if (v.mat.uniforms.uWarmMix) v.mat.uniforms.uWarmMix.value = veilWarmMix;
         if (curFog) (v.mat.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
         v.mesh.position.x =
           v.baseX + (reducedMotion ? 0.0 : Math.sin(t * 0.18 + v.seed) * v.driftAmp);
       }
     }
 
-    // Northern Seven Stars: light up EARLY & BRIGHT above Xuanwu's misty silhouette in cool twilight (82.6%->85.8%)
-    // so they gather luminous frost-gold starlight right before detaching the falling star!
+    // Northern Seven Stars: sparkle delicately in Shot A twilight (p=0.855), then dissolve 100% cleanly as sunrise breaks (ZERO daytime stars in Shot B!)
     const starCharge = Math.max(
       dawn && typeof dawn.starChargeMix === 'number' && Number.isFinite(dawn.starChargeMix)
         ? dawn.starChargeMix
         : THREE.MathUtils.smoothstep(progressP, 0.826, 0.858),
       THREE.MathUtils.smoothstep(progressP, 0.808, 0.82),
     );
+    const nightFadeOut = isInspecting
+      ? 1.0
+      : 1.0 - THREE.MathUtils.smoothstep(scrollCondense, 0.22, 0.62);
     const starGate = isInspecting
       ? 1.0
       : Math.max(
@@ -819,10 +827,11 @@ export function buildCloudIpApparitions({
           THREE.MathUtils.lerp(0.55, 1.0, dawnQuiet) *
             THREE.MathUtils.smoothstep(xuanwuReveal, 0.42, 0.95),
         );
-    const starOp = Math.max(
-      starCharge * distGate * 1.0,
-      THREE.MathUtils.smoothstep(xuanwuReveal, 0.42, 0.92) * xuanwuStrength * starGate * 0.96,
-    );
+    const starOp =
+      Math.max(
+        starCharge * distGate * 0.88,
+        THREE.MathUtils.smoothstep(xuanwuReveal, 0.42, 0.92) * xuanwuStrength * starGate * 0.82,
+      ) * nightFadeOut;
     starMat.uniforms.uTime!.value = animT;
     starMat.uniforms.uOpacity!.value = starOp;
     // Pure celestial 7-star sparkles without polygon wireframe line (matches target art!)
