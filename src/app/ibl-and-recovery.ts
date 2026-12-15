@@ -121,15 +121,46 @@ export function createIblManager({
   let dawnHdriRetryAfterMs = 0;
   let sunriseHdriWanted = false;
   let sunriseHdriInFlight = false;
+  let sunriseHdriDone = false;
   let sunriseHdriFailedAttempts = 0;
   let sunriseHdriRetryAfterMs = 0;
   let iblGen = 0;
 
+  function ensurePmremGen(): PmremGeneratorLike | null {
+    if (!renderer) return null;
+    if (!pmremGen) {
+      pmremGen = createPmremGenerator(renderer);
+    }
+    return pmremGen;
+  }
+
+  function releaseCompletedGeneratorAndFallback(): void {
+    if (dawnHdriReady && sunriseHdriDone && pmremGen) {
+      pmremGen.dispose();
+      pmremGen = null;
+    }
+    if (envSwapState.activeKey !== 'fallback' && envFallbackRt) {
+      envFallbackRt.dispose();
+      envFallbackRt = null;
+      envFallbackTex = null;
+    }
+  }
+
   function ensureFallbackIbl(): void {
-    if (isSoftwareWebGL || isPageDisposed() || !renderer || !scene || envFallbackTex) return;
-    pmremGen = createPmremGenerator(renderer);
+    if (
+      isSoftwareWebGL ||
+      isPageDisposed() ||
+      !renderer ||
+      !scene ||
+      envFallbackTex ||
+      envDawnTex
+    ) {
+      return;
+    }
+    const gen = ensurePmremGen();
+    if (!gen) return;
     const roomEnv = new RoomEnvironment();
-    envFallbackRt = pmremGen.fromScene(roomEnv, 0.04);
+    envFallbackRt = gen.fromScene(roomEnv, 0.04);
     roomEnv.dispose();
     envFallbackTex = envFallbackRt.texture;
     if (envSwapState.activeKey === 'fallback') {
@@ -151,15 +182,16 @@ export function createIblManager({
       return;
     }
     ensureFallbackIbl();
-    if (!pmremGen) return;
+    const gen = ensurePmremGen();
+    if (!gen) return;
     dawnHdriWanted = true;
     dawnHdriInFlight = true;
-    pmremGen.compileEquirectangularShader();
+    gen.compileEquirectangularShader();
     const g = iblGen;
     loader.load(
       DAWN_HDRI_URL,
       (hdr) => {
-        if (isPageDisposed() || !pmremGen || g !== iblGen) {
+        if (isPageDisposed() || g !== iblGen) {
           hdr.dispose();
           return;
         }
@@ -167,8 +199,13 @@ export function createIblManager({
         dawnHdriReady = true;
         dawnHdriFailedAttempts = 0;
         dawnHdriRetryAfterMs = 0;
+        const activeGen = ensurePmremGen();
+        if (!activeGen) {
+          hdr.dispose();
+          return;
+        }
         hdr.mapping = THREE.EquirectangularReflectionMapping;
-        envDawnRt = pmremGen.fromEquirectangular(hdr);
+        envDawnRt = activeGen.fromEquirectangular(hdr);
         envDawnTex = envDawnRt.texture;
         hdr.dispose();
         if (envSwapState.activeKey === 'fallback' && scene) {
@@ -176,14 +213,21 @@ export function createIblManager({
           scene.environmentRotation.y = 0.0;
           envSwapState.activeKey = 'dawn';
         }
+        releaseCompletedGeneratorAndFallback();
       },
       undefined,
       () => {
-        if (g !== iblGen) return;
+        if (isPageDisposed() || g !== iblGen) return;
         dawnHdriInFlight = false;
-        dawnHdriReady = false;
         dawnHdriFailedAttempts += 1;
         dawnHdriRetryAfterMs = now() + HDRI_LOAD_RETRY_COOLDOWN_MS * dawnHdriFailedAttempts;
+        if (dawnHdriFailedAttempts > HDRI_LOAD_MAX_RETRIES) {
+          // Retries exhausted: settle on fallback IBL and allow generator release.
+          dawnHdriReady = true;
+          releaseCompletedGeneratorAndFallback();
+        } else {
+          dawnHdriReady = false;
+        }
       },
     );
   }
@@ -202,32 +246,44 @@ export function createIblManager({
       return;
     }
     ensureFallbackIbl();
-    if (!pmremGen) return;
+    const gen = ensurePmremGen();
+    if (!gen) return;
     sunriseHdriWanted = true;
     sunriseHdriInFlight = true;
-    pmremGen.compileEquirectangularShader();
+    gen.compileEquirectangularShader();
     const g = iblGen;
     loader.load(
       SUNRISE_HDRI_URL,
       (hdr) => {
-        if (isPageDisposed() || !pmremGen || g !== iblGen) {
+        if (isPageDisposed() || g !== iblGen) {
           hdr.dispose();
           return;
         }
         sunriseHdriInFlight = false;
+        sunriseHdriDone = true;
         sunriseHdriFailedAttempts = 0;
         sunriseHdriRetryAfterMs = 0;
+        const activeGen = ensurePmremGen();
+        if (!activeGen) {
+          hdr.dispose();
+          return;
+        }
         hdr.mapping = THREE.EquirectangularReflectionMapping;
-        envSunriseRt = pmremGen.fromEquirectangular(hdr);
+        envSunriseRt = activeGen.fromEquirectangular(hdr);
         envSunriseTex = envSunriseRt.texture;
         hdr.dispose();
+        releaseCompletedGeneratorAndFallback();
       },
       undefined,
       () => {
-        if (g !== iblGen) return;
+        if (isPageDisposed() || g !== iblGen) return;
         sunriseHdriInFlight = false;
         sunriseHdriFailedAttempts += 1;
         sunriseHdriRetryAfterMs = now() + HDRI_LOAD_RETRY_COOLDOWN_MS * sunriseHdriFailedAttempts;
+        if (sunriseHdriFailedAttempts > HDRI_LOAD_MAX_RETRIES) {
+          sunriseHdriDone = true;
+          releaseCompletedGeneratorAndFallback();
+        }
       },
     );
   }
@@ -247,9 +303,11 @@ export function createIblManager({
     if (result.swapTo === 'sunrise' && envSunriseTex && scene) {
       scene.environment = envSunriseTex;
       scene.environmentRotation.y = targetRotationY ?? 2.38;
+      releaseCompletedGeneratorAndFallback();
     } else if (result.swapTo === 'dawn' && envDawnTex && scene) {
       scene.environment = envDawnTex;
       scene.environmentRotation.y = targetRotationY ?? 0.0;
+      releaseCompletedGeneratorAndFallback();
     }
     return result;
   }
@@ -278,6 +336,7 @@ export function createIblManager({
     dawnHdriFailedAttempts = 0;
     dawnHdriRetryAfterMs = 0;
     sunriseHdriInFlight = false;
+    sunriseHdriDone = false;
     sunriseHdriFailedAttempts = 0;
     sunriseHdriRetryAfterMs = 0;
     envSwapState.activeKey = 'fallback';
@@ -298,6 +357,7 @@ export function createIblManager({
     dawnHdriRetryAfterMs = 0;
     sunriseHdriWanted = false;
     sunriseHdriInFlight = false;
+    sunriseHdriDone = false;
     sunriseHdriFailedAttempts = 0;
     sunriseHdriRetryAfterMs = 0;
     envSwapState.activeKey = 'fallback';
